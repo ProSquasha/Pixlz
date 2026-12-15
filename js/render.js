@@ -78,7 +78,9 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
   else if(q.t==='bomb'){ctx.fillStyle='#2a2a32';ctx.fillRect(q.x-4,q.y-4,8,8);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+2,q.y-6,2,2)}}
  // particles
  ctx.font='8px "Pixelify Sans",monospace';ctx.textAlign='center';for(const q of G.parts){if(q.smoke){const f=q.life/q.max;ctx.globalAlpha=Math.min(.55,f*.8);ctx.fillStyle=q.c;const s=q.s*(1+(1-f)*2.4);ctx.fillRect(q.x-s/2,q.y-s/2,s,s);ctx.globalAlpha=1;continue}if(q.flash){ctx.fillStyle=q.c;ctx.globalAlpha=q.life/4;ctx.fillRect(q.x-q.s/2,q.y-q.s/2,q.s,q.s);ctx.globalAlpha=1;continue}if(q.text){ctx.globalAlpha=Math.min(1,q.life/20);ctx.fillStyle='#000';ctx.fillText(q.text,q.x+.6,q.y+.6);ctx.fillStyle=q.c;ctx.fillText(q.text,q.x,q.y);ctx.globalAlpha=1;continue}ctx.fillStyle=q.c;ctx.fillRect(q.x-1,q.y-1,2,2)}
- drawFishing(ctx);
+ drawFishing(ctx);for(const r of G.remotes||[])if(!r.dead&&r.fishing)drawFishing(ctx,r);
+ // what the other player is mining
+ for(const r of G.remotes||[]){const mi=r.mi;if(!mi||r.dead)continue;const s=Math.floor(mi[2]*5);ctx.fillStyle='rgba(0,0,0,.55)';const cr=[[7,7,2,2],[4,5,4,1],[9,9,1,4],[2,10,5,1],[11,3,1,5],[5,12,6,1],[12,11,3,1]];for(let i=0;i<=s*1.4&&i<cr.length;i++){const c=cr[i];ctx.fillRect(mi[0]*TS+c[0],mi[1]*TS+c[1],c[2],c[3])}}
  // rain and snow
  setView(left,top,vw,vh);drawWeather(ctx);
  // cursor + mining
@@ -94,7 +96,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // tinted torches: a soft wash of their colour around the flame
  const tglow=(X,Y,col,R,a)=>{const g=ctx.createRadialGradient(X,Y,1,X,Y,R);g.addColorStop(0,col+'66');g.addColorStop(.4,col+'26');g.addColorStop(1,col+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-R,Y-R,R*2,R*2);ctx.globalAlpha=1};
  for(let ty=ty0-6;ty<=ty1+6;ty++)for(let tx=tx0-6;tx<=tx1+6;tx++){if(tx<0||ty<0||tx>=W.w||ty>=W.h)continue;const b=B[W.fg[ty*W.w+tx]];if(!b||!b.tint)continue;tglow(tx*TS+8,ty*TS+5,b.tint,TS*5.5*b.light,.9+.1*Math.sin(G.tick*.11+tx*3))}
- {const p=G.player,h=p.inv[p.sel],tb=h&&!p.dead&&!p.headWater&&B[BID[h.k]];if(tb&&tb.tint)tglow(p.x+p.w/2+p.face*8,p.y+14,tb.tint,TS*5.5*tb.light,.9)}
+ for(const p of [G.player,...(G.remotes||[])]){const h=p.inv[p.sel],tb=h&&!p.dead&&!p.headWater&&B[BID[h.k]];if(tb&&tb.tint)tglow(p.x+p.w/2+p.face*8,p.y+14,tb.tint,TS*5.5*tb.light,.9)}
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  ctx.globalCompositeOperation='source-over';
  drawBolt(ctx);drawCaveDrips(ctx);
@@ -170,7 +172,7 @@ function drawPlayer(ctx,p,hover){const s=p.inv[p.sel];const it=s?IT[s.k]:null;le
  else if(p.fishing&&it&&it.tool==='rod'&&p.useT<=0){swing=-2.35+(p.fishing.st==='reel'?Math.sin(G.tick*.5)*.1:0)}
  else if(p.useT>0){const ph=1-p.useT/p.useDur;swing=it&&it.type==='tool'&&it.tool!=='bow'?(-3.0+ph*2.7):(-1.2+ph*.6)}
  else if(it&&it.type==='gun'&&p.gun&&p.gun.mode==='reload'){swing=.35+Math.sin((1-p.gun.t/p.gun.T)*Math.PI*6)*.06}
- else if(it&&(it.tool==='bow'||it.type==='gun')&&G.mouseW){const a=Math.atan2(G.mouseW.y-(p.y+13),G.mouseW.x-(p.x+p.w/2));swing=(p.face>0?a:Math.PI-a)-Math.PI/2}
+ else if(it&&(it.tool==='bow'||it.type==='gun')&&(p.remote?p.aim!=null:G.mouseW)){const a=p.remote?p.aim:Math.atan2(G.mouseW.y-(p.y+13),G.mouseW.x-(p.x+p.w/2));swing=(p.face>0?a:Math.PI-a)-Math.PI/2}
  else if(it&&it.type==='tool')swing=-.6;
  if(p.climb)swing=-2.7+Math.sin(p.y*.2)*.35;
  if(p.inv0>0&&(p.inv0>>2)%2)ctx.globalAlpha=.5;

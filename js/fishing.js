@@ -23,7 +23,7 @@ export function updateFishing(){const p=G.player,F=p&&p.fishing,W=G.world;if(!F)
   else if(W.solid(tx,ty)||Math.hypot(F.x-t.x,F.y-t.y)>18*TS){F.st='ground';F.vx=F.vy=0}}
  else if(F.st==='wait'||F.st==='bite'){const lw=W.liq(F.tx,F.ty);if(!isWater(W,F.tx,F.ty)){stop(p);return}F.bob=Math.sin(F.t*.08)*1;
   if(Math.hypot(F.x-t.x,F.y-t.y)>22*TS){stop(p,'The line went slack');return}
-  if(!F.lured&&F.t%30===0){let best=9*TS;for(const m of G.mobs){if(!m.d.fish||m.d.fry||m.hooked||m.dead||m.landed||m.cd>0||m.lure)continue;const d2=Math.hypot(m.x+m.w/2-F.x,m.y-F.y);if(d2<best){best=d2;F.lured=m}}if(F.lured){F.lured.lure=F;F.biteT=150+Math.floor(Math.random()*330)}}
+  if(!F.lured&&F.t%30===0){let best=9*TS;for(const m of G.mobs){if(!m.d.fish||m.d.fry||m.hooked||m.dead||m.landed||m.cd>0||m.lure)continue;const d2=Math.hypot(m.x+m.w/2-F.x,m.y-F.y);if(d2<best){best=d2;F.lured=m}}if(F.lured){F.lured.lure=F;F.biteT=150+Math.floor(Math.random()*330);if(G.netClaim)G.netClaim(F.lured)}}
   if(F.lured){const m=F.lured;if(m.dead||!G.mobs.includes(m)){F.lured=null;F.st='wait';return}
    if(F.st==='wait'&&--F.biteT<=0){F.st='bite';F.win=55;sfx('plop');for(let i=0;i<6;i++)G.parts.push({x:F.x,y:F.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,c:'rgba(190,220,255,.9)',life:18,g:.15})}
    else if(F.st==='bite'&&--F.win<=0){m.lure=null;m.cd=420;F.lured=null;F.st='wait';msg('It got away... wait for another bite','#cfd8e8')}}}
@@ -35,7 +35,7 @@ export function updateFishing(){const p=G.player,F=p&&p.fishing,W=G.world;if(!F)
   if(F.D>F.max){stop(p,'Snap! The line broke and the fish got away');sfx('snap');return}
   if(F.D<20||(!isWater(W,tx,ty)&&!isWater(W,tx,ty-1))){f.hooked=false;const L=landSpot(p,fx);f.x=p.x+p.w/2-f.w/2;f.y=p.y+4;f.vy=-5.2;f.vx=Math.max(-7,Math.min(7,(L-(p.x+p.w/2))/11));f.landed=1;f.t=0;p.fishing=null;sfx('splash');depleteFish(f.x,.2);
    msg(`Landed a ${sz>=1.25?'big ':sz<.85?'small ':''}${f.d.n.toLowerCase()}! Finish it off`,'#9fe0ff')}}}
-export function drawFishing(ctx){const p=G.player,F=p&&p.fishing;if(!F)return;const t=rodTip(p),bx=F.x,by=F.y+(F.bob||0)+(F.st==='bite'?3:0);
+export function drawFishing(ctx,pp){const p=pp||G.player,F=p&&p.fishing;if(!F)return;const t=rodTip(p),bx=F.x,by=F.y+(F.bob||0)+(F.st==='bite'?3:0);
  ctx.strokeStyle='rgba(235,235,235,.75)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(t.x,t.y);const sag=F.st==='reel'?2:10;ctx.quadraticCurveTo((t.x+bx)/2,(t.y+by)/2+sag,bx,by);ctx.stroke();
  if(F.st!=='reel'){ctx.fillStyle='#e83030';ctx.fillRect(bx-1.5,by-2,3,2);ctx.fillStyle='#ffffff';ctx.fillRect(bx-1.5,by,3,1.5)}
- else if(!G.noBars){const f=F.fish,pr=Math.max(0,Math.min(1,1-(F.D-20)/(F.max-20)));ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(p.x-10,p.y-12,32,4);ctx.fillStyle=F.D>F.max-2*TS?'#ff6a5a':'#7ad0ff';ctx.fillRect(p.x-10,p.y-12,32*pr,4)}}
+ else if(!G.noBars&&!p.remote&&F.max){const f=F.fish,pr=Math.max(0,Math.min(1,1-(F.D-20)/(F.max-20)));ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(p.x-10,p.y-12,32,4);ctx.fillStyle=F.D>F.max-2*TS?'#ff6a5a':'#7ad0ff';ctx.fillRect(p.x-10,p.y-12,32*pr,4)}}

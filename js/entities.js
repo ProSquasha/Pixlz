@@ -374,7 +374,7 @@ export function interact(p,tx,ty){const W=G.world,id=W.get(tx,ty),b=B[id];if(!in
  return false}
 
 // ---------- drops, particles, text ----------
-export function dropItem(x,y,k,n){if(!IT[k]||n<=0)return;if(G.net&&G.net.client){G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0,pend:1});return}for(const d of G.drops)if(d.k===k&&Math.hypot(d.x-x,d.y-y)<12&&d.n<IT[k].stack){d.n+=n;return}G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0})}
+export function dropItem(x,y,k,n){if(!IT[k]||n<=0||G._netApply)return;if(G.net&&G.net.client){G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0,pend:1});return}for(const d of G.drops)if(d.k===k&&Math.hypot(d.x-x,d.y-y)<12&&d.n<IT[k].stack){d.n+=n;return}G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0})}
 export function part(x,y,c,sp,life){G.parts.push({x,y,vx:(Math.random()-.5)*sp,vy:(Math.random()-.7)*sp,c,life:life||25+Math.random()*15,g:.15})}
 export function addText(x,y,t,c){G.parts.push({x,y,vx:0,vy:-.6,c,life:50,text:t})}
 export function updateDrops(){for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];d.age++;if(d.net)continue;if(!d.magnet){if(d.ground&&Math.abs(d.vx)<.05&&(d.age+i)%15!==0)continue;d.vy=Math.min(d.vy+.25,6);d.vx*=d.ground?.8:.98;if(Math.abs(d.vx)<.05)d.vx=0;moveEnt(d,false)}else{d.x+=d.vx;d.y+=d.vy;d.vx*=.8;d.vy*=.8;d.magnet=0}if(d.age>36000)G.drops.splice(i,1)}
@@ -386,7 +386,7 @@ export function spawnMob(type,x,y){const d=MOB[type];const m={male:(type==='goat
  m.ph=Math.random()*6.28;if(type==='fairy')m.var=Math.floor(Math.random()*4);if(type==='jellyfish'){const s=[.7,1,1.45][Math.floor(Math.random()*3)];m.size=s;m.var=Math.floor(Math.random()*3);m.w=Math.round(d.w*s);m.h=Math.round(d.h*s);m.hp=m.maxHp=Math.round(d.hp*s);m.dmgS=Math.round(d.dmg*s)}
  if(type==='rabbit'){const W=G.world,b=W.biome[clamp(Math.floor(x/TS),0,W.w-1)];m.col=RABBIT_COL[b]||RABBIT_COL[2];m.hare=b===3}
  G.mobs.push(m);return m}
-export function hurtMob(m,dmg,kb){if(m.dead||m.tame)return;if(G.net&&G.net.client&&m.netX!=null){G.net.send({t:'hit',id:m.nid,dmg,kb});m.flash=8;sfx('hit');return}if(m.type==='sentinel')m.provoked=1;if(m.d.fish&&!m.d.dmg&&!m.landed&&!m.hooked){if(!m.flee){m.flee=1;m.fade=1;depleteFish(m.x,.25)}return}const d=Math.max(1,Math.round(dmg-(m.d.def||0)*.5));m.hp-=d;m.flash=8;m.vx+=kb;m.vy=Math.min(m.vy,-2.5);m.aggro=true;if(m.type==='deer'&&m.male)m.pursue=(m.pursue||0)+120;if(m.type==='buffalo'){for(const o of G.mobs)if(o.type==='buffalo'&&Math.hypot(o.x-m.x,o.y-m.y)<12*TS){o.angry=900;if(o.st!=='charge')o.st='stomp',o.stT=40}}
+export function hurtMob(m,dmg,kb){if(m.dead||m.tame||m.ghost)return;if(G.net&&G.net.client&&m.netX!=null){G.net.send({t:'hit',id:m.nid,dmg,kb});m.flash=8;sfx('hit');return}if(m.type==='sentinel')m.provoked=1;if(m.d.fish&&!m.d.dmg&&!m.landed&&!m.hooked){if(!m.flee){m.flee=1;m.fade=1;depleteFish(m.x,.25)}return}const d=Math.max(1,Math.round(dmg-(m.d.def||0)*.5));m.hp-=d;m.flash=8;m.vx+=kb;m.vy=Math.min(m.vy,-2.5);m.aggro=true;if(m.type==='deer'&&m.male)m.pursue=(m.pursue||0)+120;if(m.type==='buffalo'){for(const o of G.mobs)if(o.type==='buffalo'&&Math.hypot(o.x-m.x,o.y-m.y)<12*TS){o.angry=900;if(o.st!=='charge')o.st='stomp',o.stT=40}}
  addText(m.x+m.w/2,m.y-4,''+d,'#fff');sfx('hit');for(let i=0;i<4;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#a22',3);
  if(m.type==='goat'){if(m.male){if(m.st==='graze'||m.st==='rest'){m.st='stomp';m.stT=30}}else m.fear=360}
  if(m.hp<=0){m.dead=1;G.stats.kills++;if(m.keyholder){dropItem(m.x+m.w/2,m.y+m.h/2,'skystone_key',1);const C=(G.world.castles||[]).find(c=>c.x===m.castle);if(C)C.key=1;msg('The golem drops a Skystone Key','#ffe070')}if(m.male)dropItem(m.x+m.w/2,m.y+m.h/2,m.type==='deer'?'antler':'goat_horn',m.type==='deer'?1+(Math.random()<.4?1:0):1);if(m.d.fish&&!m.d.fry&&(m.size||1)>=1.25)dropItem(m.x+m.w/2,m.y+m.h/2,m.type+'_fillet',1+Math.floor(((m.size||1)-1)*4));for(const[k,a,b,ch]of m.d.drops)if(Math.random()<ch)dropItem(m.x+m.w/2,m.y+m.h/2,k,a+Math.floor(Math.random()*(b-a+1)));for(let i=0;i<10;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#888',4);sfx('mobdie')}}
@@ -409,8 +409,8 @@ function slimeWeather(m,W,mx,my){const t=m.type;m.docile=false;if(t!=='slime'&&t
  m.docile=true;m.quiver=1;m.vx*=.8;m.vy=Math.min(m.vy+.35,10);moveEnt(m,false);
  if(m.t%(m.d.desert?6:9)===0){if(m.d.desert)steam(mx,m.y,1);else G.parts.push({x:mx+(Math.random()<.5?-4:4),y:m.y+4,vx:(Math.random()-.5)*.3,vy:.4,c:m.d.col,life:30,g:.12})}
  return true}
-export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math.abs(p.vx)<.08&&p.ground&&!p.dead)?(G.pStill||0)+1:0;if(G.tick%90===0)trySpawnBird();if(G.tick%100===50)trySpawnFish();
- for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead){G.mobs.splice(i,1);continue}p=(G.pickTarget&&G.pickTarget(m))||P0;G._tgt=p===P0?null:p;m.t++;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
+export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math.abs(p.vx)<.08&&p.ground&&!p.dead)?(G.pStill||0)+1:0;if(!G.net||G.net.host){if(G.tick%90===0)trySpawnBird();if(G.tick%100===50)trySpawnFish()}
+ for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead){G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;G._tgt=p===P0?null:p;m.t++;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
   const px=p.x+p.w/2,py=p.y+p.h/2,mx=m.x+m.w/2,my=m.y+m.h/2,dx=px-mx,dy=py-my,dist=Math.hypot(dx,dy);
   if(dist>120*TS&&!m.tame){G.mobs.splice(i,1);continue}
   const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&m.aggro&&dist<34*TS&&!calm;const ai=m.d.ai,dir=Math.sign(dx)||1;

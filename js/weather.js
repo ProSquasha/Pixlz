@@ -62,7 +62,7 @@ function strike(tx){const W=G.world;if(tx<2||tx>W.w-3)return;let ty=0;while(ty<W
  WX.thunder.push({t:Math.round(4+dist*1.6),v:clamp(1.25-dist/70,.25,1.25)});
  if(dist<2.6)hurtPlayer(26,null);
  for(const m of G.mobs)if(!m.dead&&Math.hypot(m.x+m.w/2-gx,m.y+m.h/2-gy)<3*TS)hurtMob(m,40,0);
- for(let i=0;i<14;i++)G.parts.push({x:gx,y:gy-2,vx:(Math.random()-.5)*4,vy:-Math.random()*3,c:i%2?'#fff6c0':'#ffd040',life:20+Math.random()*15,g:.15})}
+ for(let i=0;i<14;i++)G.parts.push({wx:1,x:gx,y:gy-2,vx:(Math.random()-.5)*4,vy:-Math.random()*3,c:i%2?'#fff6c0':'#ffd040',life:20+Math.random()*15,g:.15})}
 
 // precipitation particles live in world space around the camera
 let view={l:0,t:0,w:800,h:600};export function setView(l,t,w,h){view={l,t,w,h}}
@@ -94,7 +94,7 @@ function updateCaveDrips(W,p){const D=WX.cdrips,storm=WX.type===3&&WX.p>.5;
    D.push({x:tx*TS+3+Math.random()*10,y:ty*TS,vy:0,hang:40+Math.random()*80,s:0});break}}
  for(let i=D.length-1;i>=0;i--){const d=D[i];if(d.hang>0){d.hang--;d.s=Math.min(1,d.s+.02);continue}d.vy=Math.min(d.vy+.22,6);d.y+=d.vy;
   const tx=Math.floor(d.x/TS),ty=Math.floor(d.y/TS);if(SOLID[W.get(tx,ty)]||(W.liq(tx,ty)&15)){const gy=(W.liq(tx,ty)&15)&&!SOLID[W.get(tx,ty)]?d.y:ty*TS;
-   for(let j=0;j<3;j++)G.parts.push({x:d.x,y:gy-1,vx:(Math.random()-.5)*1.2,vy:-Math.random()*1.2,c:'rgba(150,190,240,.8)',life:10,g:.15});
+   for(let j=0;j<3;j++)G.parts.push({wx:1,x:d.x,y:gy-1,vx:(Math.random()-.5)*1.2,vy:-Math.random()*1.2,c:'rgba(150,190,240,.8)',life:10,g:.15});
    if(Math.abs(d.x-p.x)<18*TS&&Math.abs(d.y-p.y)<12*TS)sfx('drip',1-Math.hypot(d.x-p.x,d.y-p.y)/(20*TS));D.splice(i,1)}else if(d.y>view.t+view.h+200)D.splice(i,1)}}
 export function drawWeather(ctx){const W=G.world;
  if(!WX.drops.length&&!WX.splash.length)return;

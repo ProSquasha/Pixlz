@@ -88,7 +88,7 @@ async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G
 function startGame(){resetChunks();menu.className='';menu.innerHTML='';state='play';paused=false;if(!document.getElementById('hud'))buildUI();document.getElementById('hud').style.display='';cam.x=G.player.x;cam.y=G.player.y;G.world.onBreak=(x,y,id)=>{for(const[k,n]of dropsFor(id))dropItem(x*TS+8,y*TS+8,k,n)};G.world.onSet=noteCell;lightRegion(true);updateHUD(true)}
 function setPause(v){paused=v;if(v){if(UI.open)toggleInv(false);const vol=getVol();menu.className='on dim';menu.innerHTML=`<div class=card><h2>Paused</h2><button class=big data-a=resume>Resume</button><button data-a=save>Save world</button>
  <label class=vol>Music <input id=mv type=range min=0 max=100 value=${Math.round(vol.music*100)}></label><label class=vol>Sound effects <input id=sv type=range min=0 max=100 value=${Math.round(vol.sfx*100)}></label>
- ${NET.client?'<p class=mut>You are a guest in a friend\'s world. Your items are kept in this browser; the world is saved by the host.</p><button data-a=quit>Leave world</button>':`<p class=mut>World saves automatically every two minutes, in this browser.</p>${NET.on?'<button data-a=stophost>Stop hosting</button>':'<button data-a=host>Host co-op</button>'}<p id=netst class=mut>${NET.status||''}</p><button data-a=quit>Save and quit to title</button>`}</div>`}else{menu.className='';menu.innerHTML=''}}
+ ${NET.client?'<p class=mut>You are a guest in a friend\'s world. Your items are kept in this browser; the world is saved by the host.</p><button data-a=quit>Leave world</button>':`<p class=mut>World saves automatically every two minutes, in this browser.${hostLive()?' Your friend is connected, so the world keeps running while you are paused.':''}</p>${NET.on?'<button data-a=stophost>Stop hosting</button>':'<button data-a=host>Host co-op</button>'}<p id=netst class=mut>${NET.status||''}</p><button data-a=quit>Save and quit to title</button>`}</div>`}else{menu.className='';menu.innerHTML=''}}
 // ---------- input ----------
 // ---------- playtest cheats: up up down down left right left right space space space ----------
 const CODE=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','Space','Space','Space'];let codePos=0;
@@ -156,7 +156,8 @@ function lightRegion(){const W=G.world,z=cam.z,vw=VW/z,vh=VH/z;const rx=Math.flo
  const px=Math.floor((p.x+6)/TS)-rx,py=Math.floor((p.y+16)/TS)-ry;const held=p.inv[p.sel];const wet=p.headWater,flame=held&&(held.k==='torch'||held.k==='blue_torch'||held.k==='flame_torch');if(flame&&wet&&!p._fizz){p._fizz=1;msg('Your torch sputters out underwater. A lantern keeps burning','#9ac8e8');sfx('plop')}if(!wet||!flame)p._fizz=0;
  const torch=flame?(wet?0:held.k==='flame_torch'?1.7:held.k==='blue_torch'?.7:1):held&&held.k==='lantern'?(wet?1:.8):held&&held.k==='glowshroom'?(wet?.5:.8):0;
  const TR=8.5*Math.max(1,torch),TI=Math.ceil(TR);for(let dy=-TI;dy<=TI;dy++)for(let dx=-TI;dx<=TI;dx++){const x=px+dx,y=py+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const d=Math.hypot(dx,dy);const v=Math.max(.16*(1-d/3.5),torch*(1-d/TR));if(v>L[y*rw+x])L[y*rw+x]=v}
- boatLights(L,rx,ry,rw,rh);if(px>=0&&py>=0&&px<rw&&py<rh)G.playerLight=Math.max(L[py*rw+px],L[Math.max(0,py-1)*rw+px]);
+ boatLights(L,rx,ry,rw,rh);
+ for(const r of G.remotes||[]){if(r.dead||!r.inv[0])continue;const k=r.inv[0].k,tv=k==='flame_torch'?1.7:k==='blue_torch'?.7:k==='torch'?1:k==='lantern'?.8:k==='glowshroom'?.8:0;if(!tv)continue;const qx=Math.floor((r.x+6)/TS)-rx,qy=Math.floor((r.y+16)/TS)-ry,TR=8.5*Math.max(1,tv),TI=Math.ceil(TR);for(let dy=-TI;dy<=TI;dy++)for(let dx=-TI;dx<=TI;dx++){const x=qx+dx,y=qy+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const v=tv*(1-Math.hypot(dx,dy)/TR);if(v>L[y*rw+x])L[y*rw+x]=v}}if(px>=0&&py>=0&&px<rw&&py<rh)G.playerLight=Math.max(L[py*rw+px],L[Math.max(0,py-1)*rw+px]);
  const fl=Math.min(1,(p.vision||0)/10);if(fl>0){const n=rw*rh;for(let i=0;i<n;i++)if(L[i]<fl)L[i]=fl}
  G._lightRegion={rx,ry,rw,rh}}
 function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS),z=zoneAt(tx,ty);
@@ -164,16 +165,17 @@ function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx
  if(G.combatT>0){m=z==='hell'?'combat_hell':(z==='abyss'||z==='basalt')?'combat_deep':(z==='cave'||z==='slate')?'combat_cave':z==='sky'?'combat_sky':b===3?'combat_desert':(b===4||b===6)?'combat_frost':(b===5||b===7)?'combat_wild':isNight()?'combat_night':'combat'}
  else if(storm)m='none';else if(p.headWater)m='water';else if(z==='hell')m='hell';else if(z==='sky')m='sky';else if(z==='surface')m=isNight()?(dayKey%2?'night_b':'night_a'):(dayKey%2?'day_b':'day_a');else m='cave';
  setMusic(m,p.headWater)}
+const IDLE={keys:{},mouseL:false,mouseR:false,jump:false,space:false,dropTap:false};
 function update(){G.tick++;const p=G.player,W=G.world;
  if(G.sleep){sleepStep(p,W);return}
  G.time=(G.time+1/(60*60*14))%1;const nk=Math.floor(G.time*2+G.tick/(60*60*14)*2);dayKey=Math.floor(G.tick/(60*60*7));
  const mw=mouseWorld();G.mouseW=mw;const ht=hoverTile();
  const blockInput=UI.open&&UI.hoverPanel;
- updatePlayer(input);updateBoats(input,mw);if(!p.dead)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
+ const idle=paused||G._bg,inp=idle?IDLE:input;updatePlayer(inp);updateBoats(inp,mw);if(!p.dead&&!idle)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
  input.jump=false;input.space=false;input.dropTap=false;
  {const p=G.player;if(p.jarHold>0){if(!input.mouseR||!isJar(p))p.jarHold=0;else if(++p.jarHold>=180){p.jarHold=0;jarRelease(p,mouseWorld())}}}
  const host=!G.net||G.net.host;
- if(host)updateMobs();else clientMobStep();updateProj();updateDrops();updateWeather();updateFishing();if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);checkChestClose(VW/cam.z/TS);
+ if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);checkChestClose(VW/cam.z/TS);
  if(host&&G.tick%2===0)W.stepLiquids(2500,G.tick%8===0);
  // now and then, nudge resting shallow water near the player so films left on slopes keep sliding down
  if(host&&G.tick%40===20){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);for(let y=Math.max(1,cy-45);y<Math.min(W.h-1,cy+45);y++)for(let x=Math.max(1,cx-70);x<Math.min(W.w-1,cx+70);x++){const i=y*W.w+x,v=W.lq[i]&15;if(v&&v<8&&!W.lqIn[i])W.qL(i)}}
@@ -198,11 +200,19 @@ function sleepStep(p,W){const s=G.sleep;s.t++;p.vx=0;
   if(WX.type===3&&Math.random()<.5)setWeather(1,120);lightRegion();G._lightVer=(G._lightVer||0)+1;musicContext()}
  if(s.t>=262){G.sleep=null;sleepEl.style.display='none';msg('Good morning!','#ffe08a');updateHUD()}}
 let last=performance.now(),acc=0,fpsT=0,frames=0;const PERF=[];
-function frame(t){acc+=Math.min(100,t-last);last=t;
- if(state==='play'){const t0=performance.now();let n=0;while(acc>=1000/60){acc-=1000/60;if(!paused){update();n++}}const t1=performance.now();try{draw(ctx,VW,VH,DPR,UI.hoverPanel?null:hoverTile(),!G.fullbright)}catch(e){console.error(e)}const t2=performance.now();PERF.push([t1-t0,t2-t1,n]);if(PERF.length>600)PERF.shift()}
+let lastFrameAt=0,bgDrove=false;
+function frame(t){lastFrameAt=performance.now();if(bgDrove){bgDrove=false;acc=0;last=t}acc+=Math.min(100,t-last);last=t;
+ if(state==='play'){const t0=performance.now();let n=0;while(acc>=1000/60){acc-=1000/60;if(!paused||hostLive()){update();n++}}const t1=performance.now();try{draw(ctx,VW,VH,DPR,UI.hoverPanel?null:hoverTile(),!G.fullbright)}catch(e){console.error(e)}const t2=performance.now();PERF.push([t1-t0,t2-t1,n]);if(PERF.length>600)PERF.shift()}
  else if(state!=='cine'&&!introRunning()){acc=0;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0e0b14';ctx.fillRect(0,0,C.width,C.height)}else acc=0;
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+// while a friend is connected, the host's world keeps running: through the pause menu, and when the tab is hidden
+// (a hidden tab gets no animation frames, so a worker's timer drives the game instead)
+function hostLive(){return NET.on&&NET.host&&!!NET.conn}
+let bgLast=0,bgAcc=0;
+try{const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));
+ wk.onmessage=()=>{const now=performance.now();if(!(document.hidden||now-lastFrameAt>120)||state!=='play'||!hostLive()){bgLast=now;bgAcc=0;return}
+  bgAcc+=Math.min(250,now-bgLast);bgLast=now;let n=0;G._bg=true;try{while(bgAcc>=1000/60&&n<15){bgAcc-=1000/60;update();n++}}finally{G._bg=false}bgDrove=true}}catch(e){}
 addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')saveGame();pauseAudio(document.hidden)});
 // first screen: a click is needed before the browser lets the game play sound, then the intro rolls
 function startIntro(){menu.className='';menu.innerHTML='';state='cine';initAudio();document.body.classList.remove('menubg');playIntro(ctx,()=>[VW,VH],()=>{state='title';document.body.classList.add('menubg');showTitle()})}
