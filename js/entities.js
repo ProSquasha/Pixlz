@@ -124,6 +124,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  // pick up drops
  for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];if(d.age<30)continue;const dx=cx-d.x,dy=p.y+p.h/2-d.y,dist=Math.hypot(dx,dy);
   if(dist<56&&hasSpace(p,d.k)){d.vx+=dx/dist*.6;d.vy+=dy/dist*.6;d.magnet=1}
+  if(d.net){if(dist<14&&(!d.req||G.tick-d.req>60)){d.req=G.tick;G.net.send({t:'pick',id:d.nid})}continue}
   if(dist<14){const left=addItem(p,d.k,d.n);if(left<d.n){sfx('pickup');}if(left<=0)G.drops.splice(i,1);else d.n=left}}}
 
 // ---------- using items ----------
@@ -373,10 +374,10 @@ export function interact(p,tx,ty){const W=G.world,id=W.get(tx,ty),b=B[id];if(!in
  return false}
 
 // ---------- drops, particles, text ----------
-export function dropItem(x,y,k,n){if(!IT[k]||n<=0)return;if(G._loot){G._loot.push([k,n,x,y]);return}for(const d of G.drops)if(d.k===k&&Math.hypot(d.x-x,d.y-y)<12&&d.n<IT[k].stack){d.n+=n;return}G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0})}
+export function dropItem(x,y,k,n){if(!IT[k]||n<=0)return;if(G.net&&G.net.client){G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0,pend:1});return}for(const d of G.drops)if(d.k===k&&Math.hypot(d.x-x,d.y-y)<12&&d.n<IT[k].stack){d.n+=n;return}G.drops.push({x:x-4,y:y-4,w:8,h:8,vx:(Math.random()-.5)*2,vy:-2-Math.random()*1.5,k,n,age:0})}
 export function part(x,y,c,sp,life){G.parts.push({x,y,vx:(Math.random()-.5)*sp,vy:(Math.random()-.7)*sp,c,life:life||25+Math.random()*15,g:.15})}
 export function addText(x,y,t,c){G.parts.push({x,y,vx:0,vy:-.6,c,life:50,text:t})}
-export function updateDrops(){for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];d.age++;if(!d.magnet){if(d.ground&&Math.abs(d.vx)<.05&&(d.age+i)%15!==0)continue;d.vy=Math.min(d.vy+.25,6);d.vx*=d.ground?.8:.98;if(Math.abs(d.vx)<.05)d.vx=0;moveEnt(d,false)}else{d.x+=d.vx;d.y+=d.vy;d.vx*=.8;d.vy*=.8;d.magnet=0}if(d.age>36000)G.drops.splice(i,1)}
+export function updateDrops(){for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];d.age++;if(d.net)continue;if(!d.magnet){if(d.ground&&Math.abs(d.vx)<.05&&(d.age+i)%15!==0)continue;d.vy=Math.min(d.vy+.25,6);d.vx*=d.ground?.8:.98;if(Math.abs(d.vx)<.05)d.vx=0;moveEnt(d,false)}else{d.x+=d.vx;d.y+=d.vy;d.vx*=.8;d.vy*=.8;d.magnet=0}if(d.age>36000)G.drops.splice(i,1)}
  for(let i=G.parts.length-1;i>=0;i--){const q=G.parts[i];if(q.swirl){q.a+=.22;q.r*=.985;q.cy-=.35;q.x=q.cx+Math.cos(q.a)*q.r;q.y=q.cy+Math.sin(q.a)*q.r*.45;if(--q.life<=0)G.parts.splice(i,1);continue}q.x+=q.vx;q.y+=q.vy;if(!q.text)q.vy+=q.g;if(--q.life<=0)G.parts.splice(i,1)}if(G.parts.length>600)G.parts.splice(0,G.parts.length-600)}
 
 // ---------- mobs ----------
