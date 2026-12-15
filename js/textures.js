@@ -1,0 +1,271 @@
+// Pixlz — procedural pixel textures (block atlas, wall atlas, item icons)
+import {B,BID,WL,IT,TS} from './data.js';
+import {mulberry32,shade} from './util.js';
+export const VAR=4,AC=32;
+export let atlas=null,wallAtlas=null;
+const cellXY=i=>[(i%AC)*TS,Math.floor(i/AC)*TS];
+export const atlasXY=(id,v)=>cellXY(id*VAR+v);
+
+function g8(fn){const g=new Array(64);for(let y=0;y<8;y++)for(let x=0;x<8;x++)g[y*8+x]=fn(x,y);return g}
+const pick=(r,c)=>{const v=r();return v<.5?c[0]:v<.75?c[1]:c[2]};
+const ST={
+ noise:(c,r)=>g8(()=>pick(r,c)),
+ stone:(c,r)=>{const g=g8(()=>pick(r,c));const n=1+(r()*2|0);for(let k=0;k<n;k++){let x=r()*8|0,y=r()*8|0;for(let s=0;s<3;s++){g[y*8+x]=shade(c[1],.82);x=(x+(r()<.5?1:0))&7;y=(y+(r()<.5?1:-1)+8)&7}}return g},
+ cobble:(c,r)=>{const pts=[];for(let i=0;i<5;i++)pts.push([r()*8,r()*8,r()<.5?c[0]:c[2]]);return g8((x,y)=>{let d1=99,d2=99,col=c[0];for(const[px,py,pc]of pts)for(const ox of[-8,0,8])for(const oy of[-8,0,8]){const d=Math.hypot(x+.5-px-ox,y+.5-py-oy);if(d<d1){d2=d1;d1=d;col=pc}else if(d<d2)d2=d}return d2-d1<.9?c[1]:col})},
+ gravel:(c,r)=>g8(()=>{const v=r();return v<.3?c[0]:v<.55?c[1]:v<.8?c[2]:shade(c[0],.7)}),
+ grass:(c,r)=>{const h=[];for(let x=0;x<8;x++)h.push(2+(r()<.5?1:0));return g8((x,y)=>y<h[x]?(r()<.6?c[3]:c[4]):pick(r,c))},
+ strata:(c,r)=>g8((x,y)=>{const b=[c[0],c[2],c[0],c[1]][(y>>1)&3];return r()<.15?pick(r,c):b}),
+ marble:(c,r)=>{const g=g8(()=>r()<.7?c[0]:c[2]);let x=r()*8|0;for(let y=0;y<8;y++){g[y*8+x]=c[1];x=(x+(r()<.5?1:7))&7}return g},
+ moss:(c,r)=>{const g=ST.stone(c,r);for(let y=0;y<3;y++)for(let x=0;x<8;x++)if(r()<(.8-y*.3))g[y*8+x]=r()<.5?c[2]:shade(c[2],.8);return g},
+ basalt:(c,r)=>g8((x,y)=>(x===((y>>2)&1?2:6)||x===((y>>2)&1?6:2)&&y%4===0)?c[1]:r()<.12?c[2]:c[0]),
+ obsidian:(c,r)=>g8(()=>{const v=r();return v<.6?c[0]:v<.94?c[1]:c[2]}),
+ cloud:(c,r)=>g8((x,y)=>{const v=r();return v<.5?c[0]:v<.8?c[2]:c[1]}),
+ ice:(c,r)=>g8((x,y)=>((x+y)%5===0&&r()<.8)?c[2]:(x===0||y===7)?c[1]:c[0]),
+ farmland:(c,r)=>g8((x,y)=>y<2?((x+y)%2?c[1]:c[0]):(y%3===2?c[1]:(r()<.3?c[2]:c[0]))),
+ plankx:(o,r)=>{const t=o[0],c=o.slice(1);
+  if(t==='birch'){const off=[r()*8|0,r()*8|0];return g8((x,y)=>{const b=y>>2;if(y%4===3)return c[1];if(x===off[b])return c[1];if(r()<.07)return c[3];return r()<.12?c[2]:c[0]})}
+  if(t==='pine'){const off=[r()*8|0,r()*8|0,r()*8|0],kx=1+(r()*5|0),ky=r()<.5?0:3;return g8((x,y)=>{const b=Math.floor(y/3);if(y%3===2)return c[1];if(x===off[b%3])return c[1];if(y===ky&&x===kx)return c[3];if(y===ky&&(x===kx-1||x===kx+1))return c[1];return x%2&&r()<.25?c[2]:c[0]})}
+  if(t==='palm'){const off=[r()*8|0,r()*8|0,r()*8|0];return g8((x,y)=>{const b=Math.floor(x/3);if(x%3===2)return c[1];if(y===off[b%3])return c[3];return y%2?c[0]:(r()<.5?c[2]:c[0])})}
+  return g8((x,y)=>{const bx=x>>2,by=y>>2,hz=(bx+by)%2===0,lx=x&3,ly=y&3;if((hz&&ly===3)||(!hz&&lx===3))return c[1];return (hz?lx:ly)%2?c[0]:(r()<.4?c[2]:c[0])})},
+ metal:(c,r)=>g8((x,y)=>(x===0||y===0)?c[2]:(x===7||y===7)?c[1]:(r()<.1?c[2]:c[0])),
+ log:(c,r)=>{const p=[c[1],c[0],c[0],c[2],c[0],c[1],c[0],c[2]];return g8((x,y)=>r()<.08?c[1]:p[x])},
+ leaf:(c,r)=>g8(()=>r()<.2?null:pick(r,c)),
+ plank:(c,r)=>{const off=[r()*8|0,r()*8|0,r()*8|0];return g8((x,y)=>{const b=Math.floor(y/3);if(y%3===2)return c[1];if(x===off[b%3])return c[1];return r()<.15?c[2]:c[0]})},
+ brick:(c,r)=>g8((x,y)=>{if(y%4===3)return c[1];const o=((y>>2)&1)?1:5;if(x===o)return c[1];return r()<.2?c[2]:c[0]}),
+ cactus:(c,r)=>g8((x,y)=>(x===0||x===7)?((y%3===0)?c[2]:null):(x===2||x===5)?c[1]:c[0]),
+};
+function host(k,r){const b=B[BID[k]];return ST[b.tx[0]](b.tx.slice(1),r)}
+ST.ore=(c,r)=>{const g=host(c[0],r);const n=2+(r()*2|0);for(let k=0;k<n;k++){const cx=r()*7|0,cy=r()*7|0;const cells=[[0,0],[1,0],[0,1],[1,1],[2,1],[1,2]];const m=3+(r()*3|0);for(let i=0;i<m;i++){const[dx,dy]=cells[i];const x=(cx+dx)&7,y=(cy+dy)&7;g[y*8+x]=i===0?c[2]:c[1]}}return g};
+ST.gemore=(c,r)=>{const g=host(c[0],r);const n=1+(r()*2|0);for(let k=0;k<n;k++){const cx=1+(r()*5|0),cy=1+(r()*5|0);for(const[dx,dy]of[[0,-1],[-1,0],[1,0],[0,1]])g[(cy+dy)*8+cx+dx]=c[1];g[cy*8+cx]=c[2]}return g};
+
+function drawGrid(ctx,ox,oy,g,alpha){for(let i=0;i<64;i++){const c=g[i];if(!c)continue;ctx.fillStyle=c;ctx.fillRect(ox+(i&7)*2,oy+(i>>3)*2,2,2)}}
+function px(ctx,ox,oy,c,x,y,w=1,h=1){ctx.fillStyle=c;ctx.fillRect(ox+x,oy+y,w,h)}
+// nodding wild onion: grass-like hollow leaves, one tall scape with a loose globe of purple bells
+const WILD_ONION=[
+"......c.c.......",
+".....cbwbc......",
+"....bcbcbcb.....",
+"....abcbcba.....",
+"....babab.a.....",
+"....a.aba.a.....",
+"...b...s...b....",
+"...a...s...a....",
+".G.....s.....G..",
+"..G...Gs....G...",
+"..G..G.s...G..G.",
+"...GG..sG..G.G..",
+"...GG.GsG.G.G...",
+"....GgGsgGG.G...",
+"....gGlsgGg.....",
+"....gglgggg.....",
+];
+// wild carrot (Queen Anne's lace): domed lacy umbel of little white clusters, dark centre floret, rays, ferny leaves
+const WILD_CARROT=[
+"................",
+"....cbc.cbc.....",
+"..bcbcbcbcbcbc..",
+".cbcbcbcdcbcbcb.",
+".abab.abab.abab.",
+"..a.r..aba..r.a.",
+"....r.r.r.r.r...",
+".....r.rrr.r....",
+"......r.s.r.....",
+".......s........",
+"..l....s....l...",
+".l.G...s...G.l..",
+"..lGl..s..lGl...",
+".l.G.G.s.G.G.l..",
+"...GlG.s.GlG....",
+"....GGgsgGG.....",
+];
+// detailed 16px sprites
+const DET={
+ glass:(c,o,x,y)=>{c.fillStyle='rgba(190,230,245,.28)';c.fillRect(x,y,16,16);c.fillStyle='rgba(230,248,255,.85)';c.fillRect(x,y,16,1);c.fillRect(x,y,1,16);c.fillStyle='rgba(120,160,180,.8)';c.fillRect(x,y+15,16,1);c.fillRect(x+15,y,1,16);c.fillStyle='rgba(255,255,255,.7)';c.fillRect(x+4,y+3,1,4);c.fillRect(x+5,y+3,1,2)},
+ tallgrass:(c,o,x,y,r)=>{for(let i=0;i<5;i++){const bx=1+i*3+(r()*2|0),h=6+(r()*7|0);px(c,x,y,i%2?o[1]:o[0],bx,16-h,1,h);px(c,x,y,o[0],bx+1,16-h+2,1,h-2)}},
+ flower:(c,o,x,y)=>{px(c,x,y,'#3f8a2c',7,8,2,8);px(c,x,y,'#3f8a2c',9,11,2,1);px(c,x,y,o[0],5,3,6,5);px(c,x,y,shade(o[0],1.3),6,4,2,2);px(c,x,y,'#f6e27a',7,5,2,2)},
+ mushroom:(c,o,x,y)=>{px(c,x,y,'#efe6d6',6,9,4,7);px(c,x,y,o[0],3,5,10,5);px(c,x,y,shade(o[0],1.3),4,4,8,1);px(c,x,y,'#fff',5,6,2,1);px(c,x,y,'#fff',10,7,1,1)},
+ bush:(c,o,x,y)=>{c.fillStyle=o[0];c.beginPath();c.arc(x+8,y+11,6,0,7);c.arc(x+4,y+12,4,0,7);c.arc(x+12,y+12,4,0,7);c.fill();for(const[a,b]of[[5,9],[10,10],[8,13],[12,13],[3,12]])px(c,x,y,o[1],a,b,2,2)},
+ deadbush:(c,o,x,y)=>{c.strokeStyle=o[0];c.lineWidth=1;c.beginPath();c.moveTo(x+8,y+16);c.lineTo(x+8,y+8);c.lineTo(x+4,y+4);c.moveTo(x+8,y+10);c.lineTo(x+12,y+5);c.moveTo(x+8,y+12);c.lineTo(x+3,y+9);c.stroke()},
+ vine:(c,o,x,y,r)=>{for(const vx of[4,11]){for(let vy=0;vy<16;vy++)px(c,x,y,vy%5===0?o[1]:o[0],vx+(vy%6<3?0:1),vy,1,1);px(c,x,y,o[1],vx-1,6,2,2)}},
+ torch:(c,o,x,y)=>{const b=o[0]==='blue',f=o[0]==='flame';px(c,x,y,'#7a5230',7,7,2,9);if(f){px(c,x,y,'#5a3a20',6,7,4,1);px(c,x,y,'#ff6a1a',5,2,6,5);px(c,x,y,'#ffa030',6,3,4,4);px(c,x,y,'#fff2a0',7,4,2,2);px(c,x,y,'#ff4a10',7,0,2,2);px(c,x,y,'#ff8a2a',6,1,1,1);px(c,x,y,'#ff8a2a',9,1,1,1);return}
+  px(c,x,y,b?'#3a8af0':'#ffb02a',6,3,4,4);px(c,x,y,b?'#d8f0ff':'#fff2a0',7,4,2,2);px(c,x,y,b?'#2a5ae0':'#ff6a1a',7,2,2,1)},
+ lantern:(c,o,x,y)=>{px(c,x,y,'#2e2e32',7,0,2,3);px(c,x,y,'#3a3a40',4,3,8,2);px(c,x,y,'#ffd27a',5,5,6,7);px(c,x,y,'#fff6c8',6,6,4,4);px(c,x,y,'#3a3a40',4,12,8,2);px(c,x,y,'#3a3a40',4,5,1,7);px(c,x,y,'#3a3a40',11,5,1,7)},
+ crystal:(c,o,x,y)=>{px(c,x,y,'#4a4a52',3,13,10,3);c.fillStyle=o[0];c.beginPath();c.moveTo(x+8,y+1);c.lineTo(x+12,y+7);c.lineTo(x+8,y+13);c.lineTo(x+4,y+7);c.fill();px(c,x,y,'#f4e8ff',7,4,2,4)},
+ workbench:(c,o,x,y)=>{px(c,x,y,'#8a6236',0,6,16,3);px(c,x,y,'#b0804a',0,5,16,2);px(c,x,y,'#6a4a28',1,9,2,7);px(c,x,y,'#6a4a28',13,9,2,7);px(c,x,y,'#8a8f93',3,2,4,3);px(c,x,y,'#5a3a22',9,1,1,4);px(c,x,y,'#a8aeb6',8,1,3,1)},
+ furnace:(c,o,x,y)=>{px(c,x,y,'#6a6d71',1,2,14,14);px(c,x,y,'#8a8d91',1,2,14,2);px(c,x,y,'#2a2a2e',4,7,8,6);px(c,x,y,'#ff8a2a',5,10,6,3);px(c,x,y,'#ffd27a',6,11,4,1);for(const a of[[2,5],[9,4],[12,8],[3,13]])px(c,x,y,'#55585c',a[0],a[1],2,1)},
+ anvil:(c,o,x,y)=>{px(c,x,y,'#4a4e54',1,6,14,3);px(c,x,y,'#6a6e74',1,5,14,1);px(c,x,y,'#3a3e44',0,6,2,2);px(c,x,y,'#3a3e44',6,9,4,4);px(c,x,y,'#4a4e54',3,13,10,3)},
+ forge:(c,o,x,y)=>{px(c,x,y,'#3a3236',1,4,14,12);px(c,x,y,'#5a4a46',0,2,16,3);px(c,x,y,'#1a1416',3,7,10,6);px(c,x,y,'#ff5a1a',4,9,8,4);px(c,x,y,'#ffd040',5,10,6,2);px(c,x,y,'#7a8696',12,0,2,3)},
+ altar:(c,o,x,y)=>{px(c,x,y,'#3a3a52',2,10,12,6);px(c,x,y,'#5a5a7a',1,9,14,2);px(c,x,y,'#ffe070',7,2,2,6);px(c,x,y,'#ffe070',5,4,6,2);px(c,x,y,'#fffbe0',7,4,2,2);px(c,x,y,'#9aeeff',3,11,2,2);px(c,x,y,'#9aeeff',11,11,2,2)},
+ chest:(c,o,x,y)=>{px(c,x,y,'#8a5a2a',1,5,14,11);px(c,x,y,'#a86e36',1,5,14,4);px(c,x,y,'#5a3a1a',1,9,14,1);px(c,x,y,'#c8a040',7,8,2,3);px(c,x,y,'#5a3a1a',1,5,1,11);px(c,x,y,'#5a3a1a',14,5,1,11)},
+ bed:(c,o,x,y)=>{px(c,x,y,'#6a4a28',0,8,2,8);px(c,x,y,'#6a4a28',14,11,2,5);px(c,x,y,'#c84a4a',2,10,14,4);px(c,x,y,'#efe6d6',2,8,5,3);px(c,x,y,'#8a6236',0,14,16,2)},
+ door:(c,o,x,y)=>{const a=o[0]||'#b0804a',d=o[1]||'#8a6236';px(c,x,y,d,3,0,10,16);px(c,x,y,a,4,0,8,16);px(c,x,y,d,4,5,8,1);px(c,x,y,d,4,11,8,1);px(c,x,y,'#c8a040',10,7,1,2)},
+ door_open:(c,o,x,y)=>{const a=o[0]||'#b0804a',d=o[1]||'#8a6236';px(c,x,y,d,2,0,3,16);px(c,x,y,a,2,0,2,16)},
+ fence:(c,o,x,y,r,v)=>{const[a,d,l]=o;if(v&1){px(c,x,y,d,0,4,7,3);px(c,x,y,a,0,4,7,2);px(c,x,y,d,0,11,7,3);px(c,x,y,a,0,11,7,2)}if(v&2){px(c,x,y,d,9,4,7,3);px(c,x,y,a,9,4,7,2);px(c,x,y,d,9,11,7,3);px(c,x,y,a,9,11,7,2)}
+  px(c,x,y,d,5,0,6,16);px(c,x,y,a,6,0,4,16);px(c,x,y,l,6,0,1,16)},
+ prairiegrass:(c,o,x,y,r)=>{const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'];for(let i=0;i<7;i++){const bx=i*2+(r()*2|0),h=10+(r()*6|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,cols[(i+k)%4<2?0:i%4],bx+(k>h*.6?lean:0),16-k-1,1,1);if(r()<.5)px(c,x,y,'#e2d49a',bx+lean,16-h-1,1,2)}},
+ hemp:(c,o,x,y)=>{const wild=o[0]==='w',st=wild?3:o[0],S='#4a7a2a',G='#4f9a34',L='#78c050',D='#36702a';
+  const put=(X,Y,col)=>{X=Math.round(X);Y=Math.round(Y);if(X>=0&&X<16&&Y>=0&&Y<16)px(c,x,y,col,X,Y)};
+  // a palm-shaped leaf: long middle leaflet, shorter ones fanning out to the sides
+  const fan=(cx,cy,sz)=>{const LF=[[-2.75,.5],[-2.25,.8],[-1.85,1],[-1.57,1.15],[-1.29,1],[-.89,.8],[-.39,.5]];for(const[a,f]of LF){const n=Math.max(1,Math.round(sz*f));for(let k=1;k<=n;k++){put(cx+Math.cos(a)*k,cy+Math.sin(a)*k,k===n?L:G);if(k>1&&k<n&&n>2)put(cx+Math.cos(a)*k+Math.cos(a+1.57)*.8,cy+Math.sin(a)*k+Math.sin(a+1.57)*.8,D)}}};
+  const H=[4,8,12,15][st];px(c,x,y,S,8,16-H,1,H);
+  if(st===0){fan(8,13,2);return}
+  const tiers=st===1?[[11,-1,2.4]]:st===2?[[13,1,3.2],[9,-1,3]]:[[13,1,3.6],[10,-1,3.6],[7,1,3]];
+  for(const[ty,sd,sz]of tiers){px(c,x,y,S,sd>0?9:6,ty,2,1);fan(8+sd*3.5,ty,sz)}
+  fan(8,16-H+3,st>1?3:2.2);if(st===3){px(c,x,y,L,7,16-H,3,3);px(c,x,y,'#b8d070',8,16-H,1,2);px(c,x,y,'#d8c870',7,16-H+1,1,1)}},
+ dock:(c,o,x,y)=>{const[a,d,l]=o;px(c,x,y,d,2,6,3,10);px(c,x,y,d,11,6,3,10);px(c,x,y,shade(d,.8),3,6,1,10);px(c,x,y,shade(d,.8),12,6,1,10);px(c,x,y,a,0,0,16,6);px(c,x,y,l,0,0,16,1);px(c,x,y,d,0,5,16,1);px(c,x,y,d,5,0,1,5);px(c,x,y,d,11,0,1,5);px(c,x,y,shade(d,.85),2,2,1,1);px(c,x,y,shade(d,.85),13,3,1,1)},
+ skychest:(c,o,x,y)=>{const L=o[0];px(c,x,y,'#7e8eb0',1,4,14,12);px(c,x,y,'#b4c2e0',2,5,12,10);px(c,x,y,'#d4def4',2,5,12,3);px(c,x,y,'#7e8eb0',1,9,14,1);px(c,x,y,'#e0b040',1,4,1,12);px(c,x,y,'#e0b040',14,4,1,12);px(c,x,y,'#e0b040',1,4,14,1);px(c,x,y,'#e0b040',1,15,14,1);
+  px(c,x,y,'#8e9ec0',5,11,6,1);px(c,x,y,'#8e9ec0',4,12,1,1);px(c,x,y,'#8e9ec0',11,12,1,1);px(c,x,y,'#5a4a20',6,8,4,4);px(c,x,y,'#ffe070',7,9,2,2);if(L){px(c,x,y,'#5a6680',6,6,4,2);px(c,x,y,'#5a6680',6,6,1,3);px(c,x,y,'#5a6680',9,6,1,3);px(c,x,y,'#2a2018',7,10,2,1)}else px(c,x,y,'#fff6c0',7,9,1,1)},
+ warppillar:(c,o,x,y)=>{const top=o[0]==='t',lit=o[1],en=lit?'#ffe070':'#7e8eb0',en2=lit?'#fff6c0':'#8e9ec0';
+  if(top){px(c,x,y,'#7e8eb0',1,1,14,4);px(c,x,y,'#c4d0ec',2,1,12,3);px(c,x,y,'#d4def4',1,1,14,1);px(c,x,y,'#7e8eb0',3,5,10,2);px(c,x,y,'#b4c2e0',4,5,8,1);px(c,x,y,'#9aaacc',4,7,8,9);px(c,x,y,'#c4d0ec',5,7,6,9);px(c,x,y,'#d4def4',5,7,1,9);
+   px(c,x,y,lit?'#ffe070':'#6a7aa0',7,2,2,2);if(lit)px(c,x,y,'#fffbe0',7,2,1,1);for(let i=0;i<4;i++){px(c,x,y,en,7-(i%2),8+i*2,1,1);px(c,x,y,en,8+(i%2),8+i*2,1,1)}px(c,x,y,en2,7,15,2,1)}
+  else{px(c,x,y,'#9aaacc',4,0,8,11);px(c,x,y,'#c4d0ec',5,0,6,11);px(c,x,y,'#d4def4',5,0,1,11);px(c,x,y,'#7e8eb0',3,11,10,2);px(c,x,y,'#b4c2e0',4,11,8,1);px(c,x,y,'#7e8eb0',1,13,14,3);px(c,x,y,'#c4d0ec',2,13,12,2);px(c,x,y,'#d4def4',1,13,14,1);
+   for(let i=0;i<5;i++){px(c,x,y,en,7-(i%2),i*2,1,1);px(c,x,y,en,8+(i%2),i*2,1,1)}px(c,x,y,en,6,5,4,1);px(c,x,y,en2,7,4,2,3);px(c,x,y,en,4,14,1,1);px(c,x,y,en,11,14,1,1);px(c,x,y,en,7,14,2,1)}},
+ jar:(c,o,x,y)=>{const k=o[0],G='rgba(200,230,245,.55)',E='#e8f6ff',D='#8aa8b8';
+  if(k==='fish'){px(c,x,y,'rgba(60,130,220,.75)',5,8,6,6);px(c,x,y,'rgba(150,200,255,.8)',5,8,6,1);px(c,x,y,'#e8a040',7,10,3,2);px(c,x,y,'#c87828',6,10,1,2);px(c,x,y,'#101010',9,10,1,1)}
+  else{const C={blue:['#7ad0ff','#d8f4ff'],green:['#8ef09a','#dcffe0'],yellow:['#ffe680','#fffbe0'],pink:['#ffa0dc','#ffe4f6']}[k];px(c,x,y,C[0],6,8,4,4);px(c,x,y,C[1],7,9,2,2);px(c,x,y,C[0]+'aa',5,7,1,2);px(c,x,y,C[0]+'aa',10,7,1,2);px(c,x,y,C[1]+'66',4,6,8,8)}
+  px(c,x,y,G,5,7,6,7);px(c,x,y,D,4,7,1,7);px(c,x,y,D,11,7,1,7);px(c,x,y,D,5,14,6,1);px(c,x,y,E,5,8,1,4);px(c,x,y,D,5,6,6,1);px(c,x,y,'#8a5a30',5,4,6,2);px(c,x,y,'#b07a48',5,4,6,1)},
+ carvedsky:(c,o,x,y)=>{px(c,x,y,'#b4c2e0',0,0,16,16);px(c,x,y,'#7e8eb0',0,15,16,1);px(c,x,y,'#7e8eb0',15,0,1,16);px(c,x,y,'#d4def4',0,0,16,1);px(c,x,y,'#d4def4',0,0,1,16);
+  px(c,x,y,'#8e9ec0',2,2,12,12);px(c,x,y,'#c4d0ec',3,3,10,10);for(let i=0;i<4;i++){px(c,x,y,'#7e8eb0',7-i,4+i,1,1);px(c,x,y,'#7e8eb0',8+i,4+i,1,1);px(c,x,y,'#7e8eb0',7-i,11-i,1,1);px(c,x,y,'#7e8eb0',8+i,11-i,1,1)}px(c,x,y,'#ffe070',7,7,2,2)},
+ brazier:(c,o,x,y)=>{px(c,x,y,'#9aa4b4',6,12,4,4);px(c,x,y,'#c8d0dc',7,12,1,4);px(c,x,y,'#7a8494',4,15,8,1);px(c,x,y,'#b8c0cc',2,9,12,3);px(c,x,y,'#e8eef6',2,9,12,1);px(c,x,y,'#7a8494',3,11,10,1);
+  px(c,x,y,'#3a7ad8',4,4,8,5);px(c,x,y,'#5aa8f0',5,2,6,6);px(c,x,y,'#9ad8ff',6,3,4,5);px(c,x,y,'#e8f8ff',7,5,2,3);px(c,x,y,'#5aa8f0',7,0,2,2);px(c,x,y,'#3a7ad8',3,6,1,2);px(c,x,y,'#3a7ad8',12,6,1,2)},
+ shellsand:(c,o,x,y,r)=>{px(c,x,y,'#e2cf8f',0,0,16,16);for(let i=0;i<26;i++)px(c,x,y,r()<.5?'#d2bd7a':'#efdfa6',r()*16|0,r()*16|0,1,1);
+  const fan=(sx,sy,a,b)=>{px(c,x,y,a,sx,sy,4,1);px(c,x,y,a,sx-1,sy+1,6,1);px(c,x,y,b,sx,sy+1,1,1);px(c,x,y,b,sx+2,sy+1,1,1);px(c,x,y,a,sx,sy+2,4,1);px(c,x,y,b,sx+1,sy+3,2,1)};
+  fan(2,2,'#f6dccc','#c8988a');fan(10,9,'#fff0e4','#d0a890');px(c,x,y,'#e8c0a8',4,11,3,2);px(c,x,y,'#b08070',5,12,1,1);px(c,x,y,'#f4e4d4',11,3,2,2);px(c,x,y,'#c0907e',12,4,1,1)},
+ seagrass:(c,o,x,y,r)=>{for(let i=0;i<5;i++){const bx=1+i*3+(r()*2|0),h=4+(r()*6|0);for(let k=0;k<h;k++)px(c,x,y,k>h-3?'#5aa86a':(i%2?'#2e7a4e':'#3a8a5a'),bx+(k>h/2?(i%2?1:-1):0),15-k,1,1)}},
+ kelp:(c,o,x,y)=>{const top=o[0]===1,st='#6a7a2a',lf='#7a9a34',dk='#4e5e1e',bl='#b09a3a';
+  for(const[bx,ph]of[[6,0],[10,2]]){for(let k=0;k<16;k++){if(top&&k>12-ph*2)break;const X=bx+(((k+ph)>>2)%2?1:0);px(c,x,y,st,X,15-k,1,1);if((k+ph)%5===0){px(c,x,y,lf,X+1,15-k,3,1);px(c,x,y,dk,X+1,14-k,2,1)}if((k+ph)%5===2){px(c,x,y,lf,X-3,15-k,3,1);px(c,x,y,dk,X-2,14-k,2,1)}if((k+ph)%7===3)px(c,x,y,bl,X,14-k,1,1)}}
+  if(top){px(c,x,y,lf,5,3,2,3);px(c,x,y,lf,10,1,2,3);px(c,x,y,bl,6,2,1,1)}},
+ coral:(c,o,x,y)=>{const k=o[0];
+  if(k==='red'){const a='#e0503a',b='#a8302a',l='#ff8a6a';const br=(x0,y0,dx,n)=>{let X=x0,Y=y0;for(let i=0;i<n;i++){px(c,x,y,a,X,Y,2,1);px(c,x,y,b,X,Y+1,1,1);Y--;if(i%2)X+=dx}px(c,x,y,l,X,Y+1,2,1)};px(c,x,y,b,7,12,3,4);br(7,12,-1,8);br(9,12,1,9);br(8,10,0,9);br(5,13,-1,4);br(11,13,1,5)}
+  else if(k==='pink'){const a='#e88ab8',b='#b0587e',l='#ffc0dc';for(let j=0;j<8;j++)for(let i=0;i<12;i++){const dx=(i-5.5)/6,dy=(j-7)/7;if(dx*dx+dy*dy>1)continue;px(c,x,y,(i+((j>>1)%2?1:0))%3===0?b:(j<2?l:a),2+i,8+j)}}
+  else if(k==='yellow'){const a='#f0c040',b='#b88a20';for(let j=0;j<11;j++){const w=Math.round(1+j*.6);for(let i=-w;i<=w;i++)if((i+j)%2===0||j%3===0)px(c,x,y,j%3===0?b:a,8+i,15-j-1)}px(c,x,y,b,7,14,2,2)}
+  else{const a='#8a5ad0',b='#5e3a98',l='#c8a8f8';for(const[bx,h]of[[3,7],[6,11],[9,9],[12,6]]){px(c,x,y,b,bx,16-h,2,h);px(c,x,y,a,bx+1,16-h,1,h);px(c,x,y,l,bx,16-h,2,1);px(c,x,y,'#2a1a40',bx,16-h+1,2,1)}}},
+ cattail:(c,o,x,y,r)=>{for(const[bx,h]of[[4,13],[8,15],[11,11]]){px(c,x,y,'#4a7a3a',bx,16-h,1,h);px(c,x,y,'#6a4224',bx-1,16-h+1,3,4);px(c,x,y,'#8a5a32',bx-1,16-h+1,1,4);px(c,x,y,'#c8b878',bx,16-h-1,1,2)}for(const[bx,h,d]of[[2,8,-1],[6,10,1],[13,7,1]])for(let k=0;k<h;k++)px(c,x,y,'#3e6a32',bx+(k>h/2?d:0),15-k,1,1)},
+ sapling:(c,o,x,y)=>{const[l,t]=o;px(c,x,y,t,7,9,2,7);px(c,x,y,l,4,6,4,3);px(c,x,y,l,8,4,4,3);px(c,x,y,l,6,2,3,3);px(c,x,y,'#ffffff30',7,3,1,1);px(c,x,y,l,3,9,3,2);px(c,x,y,l,10,8,3,2)},
+ pricklypear:(c,o,x,y)=>{const g='#5aa04a',d='#3e7e36',l='#82c46a',f='#d0407a';
+  const pad=(px0,py0,w,h)=>{px(c,x,y,d,px0,py0,w,h);px(c,x,y,g,px0+1,py0,w-2,h);px(c,x,y,g,px0,py0+1,w,h-2);px(c,x,y,l,px0+1,py0+1,1,1)};
+  pad(5,9,6,7);pad(2,5,5,5);pad(9,3,5,6);pad(6,1,4,4);for(const[a,b]of[[3,4],[11,2],[7,0],[13,5]])px(c,x,y,f,a,b,2,2);for(const[a,b]of[[7,11],[4,7],[11,6],[9,13]])px(c,x,y,'#e8f0c8',a,b,1,1)},
+ aloe:(c,o,x,y)=>{const g='#6aa880',d='#4a8460',l='#9cd4ac';for(const[a,b,h,dx]of[[7,4,12,0],[5,7,9,-1],[10,6,10,1],[3,10,6,-2],[12,9,7,2],[8,8,8,0]]){for(let k=0;k<h;k++){const xx=a+Math.round(dx*(k/h)*-1.5);px(c,x,y,k%3===1?d:g,xx,b+k,2,1)}px(c,x,y,l,a,b,1,1)}
+  for(const[a,b]of[[6,10],[10,9],[8,12],[4,13]])px(c,x,y,'#e8f4ea',a,b,1,1);px(c,x,y,d,4,15,9,1)},
+ statue:(c,o,x,y)=>{const s='#c8a870',d='#9a7c4c',l='#e2c690',k='#5a4630';const p=o[0];
+  if(p==='base'){px(c,x,y,d,0,0,16,16);px(c,x,y,s,1,1,14,14);px(c,x,y,l,1,1,14,2);px(c,x,y,d,2,6,12,1);px(c,x,y,d,2,10,12,1);for(let i=3;i<13;i+=3)px(c,x,y,k,i,8,1,1)}
+  else if(p==='body'){px(c,x,y,d,3,0,10,16);px(c,x,y,s,4,0,8,16);px(c,x,y,l,4,0,2,16);px(c,x,y,d,2,3,12,4);px(c,x,y,s,3,3,10,3);px(c,x,y,'#d8b048',5,1,6,2);px(c,x,y,d,6,8,4,1);px(c,x,y,d,7,8,1,8);px(c,x,y,k,5,14,6,1)}
+  else{const lit=p==='headlit';px(c,x,y,'#3e5a8a',1,3,14,13);px(c,x,y,'#d8b048',1,3,14,2);for(let i=6;i<16;i+=3)px(c,x,y,'#d8b048',1,i,3,1),px(c,x,y,'#d8b048',12,i,3,1);
+   px(c,x,y,d,4,2,8,14);px(c,x,y,s,5,3,6,12);px(c,x,y,l,5,3,2,6);px(c,x,y,'#d8b048',4,1,8,2);px(c,x,y,'#e8c860',7,0,2,2);
+   px(c,x,y,lit?'#ff3020':k,5,7,2,1);px(c,x,y,lit?'#ff3020':k,9,7,2,1);px(c,x,y,d,7,9,2,2);px(c,x,y,k,7,12,2,1);px(c,x,y,d,6,15,4,1)}},
+ urn:(c,o,x,y,r)=>{const b='#a0703a',d='#6e4820',l='#c89458';px(c,x,y,d,6,12,4,4);px(c,x,y,b,7,12,2,4);px(c,x,y,d,4,15,8,1);px(c,x,y,d,2,7,12,5);px(c,x,y,b,3,7,10,4);px(c,x,y,l,3,7,10,1);px(c,x,y,d,1,6,14,1);
+  if(o[0]){px(c,x,y,'#ff4a10',4,5,8,2);px(c,x,y,'#ff8a20',5,2,6,4);px(c,x,y,'#ffd040',6,0,4,4);px(c,x,y,'#fff4b0',7,2,2,2);px(c,x,y,'#ff6a18',3,4,2,2);px(c,x,y,'#ff6a18',11,3,2,3)}
+  else{px(c,x,y,'#2a2420',3,5,10,2);for(const[a,bb]of[[4,5],[7,5],[10,5],[6,4],[9,4]])px(c,x,y,'#3e3630',a,bb,2,1);px(c,x,y,'#8a3a1a',8,6,1,1)}},
+ spikes:(c,o,x,y)=>{px(c,x,y,'#3a3a40',0,13,16,3);px(c,x,y,'#55555e',0,13,16,1);for(let i=0;i<4;i++){const bx=i*4;for(let k=0;k<9;k++){const w=Math.max(1,Math.round((k/9)*3));px(c,x,y,k<2?'#e8e8f0':'#9a9aa8',bx+2-(w>>1),4+k,w,1)}px(c,x,y,'#6a6a76',bx+2,12,1,1)}},
+ remains:(c,o,x,y)=>{const b='#e8e0cc',d='#b8ae96';px(c,x,y,b,1,11,5,4);px(c,x,y,d,1,14,5,1);px(c,x,y,'#3a3226',2,12,1,1);px(c,x,y,'#3a3226',4,12,1,1);px(c,x,y,b,6,14,9,1);px(c,x,y,b,8,12,1,3);px(c,x,y,b,10,12,1,3);px(c,x,y,b,12,12,1,3);px(c,x,y,b,7,11,7,1);px(c,x,y,d,14,13,2,2);px(c,x,y,b,13,15,3,1)},
+ crop:(c,o,x,y)=>{const t=o[0],st=o[1];
+  if(t==='wheat'){const h=[4,8,12,14][st],col=st<3?'#6ab83a':'#c8a040',hd=st===3?'#e8c060':'#9ac850';for(let i=0;i<4;i++){const bx=2+i*4;px(c,x,y,col,bx,16-h,1,h);if(st>=2){px(c,x,y,hd,bx-1,16-h-2,3,4);px(c,x,y,st===3?'#b88a30':'#7aa83a',bx,16-h-3,1,1)}}}
+  else if(t==='onion'){const h=[4,7,10,12][st];for(const bx of[5,8,11])px(c,x,y,'#5aa83a',bx,16-h,1,h-1);if(st>=2){px(c,x,y,'#9a5ad8',6,13,5,3);if(st===3){px(c,x,y,'#b07ae8',5,12,7,4);px(c,x,y,'#d0a8f8',6,12,2,1)}}}
+  else{const h=[4,6,9,11][st];for(const bx of[4,7,10]){px(c,x,y,'#4a9a3a',bx,16-h,1,h);px(c,x,y,'#5ab84a',bx-1,16-h+1,3,1);px(c,x,y,'#5ab84a',bx-1,16-h+4,3,1)}if(st===3){px(c,x,y,'#f08a2a',6,13,5,3);px(c,x,y,'#ffb060',7,13,2,1)}}},
+ wildflower:(c,o,x,y)=>{const P=o[0]==='onion'?WILD_ONION:WILD_CARROT;const pal=o[0]==='onion'?{g:'#3f8a2c',G:'#5aa83a',l:'#7cc45a',s:'#6a9a48',a:'#8a5ac8',b:'#b48ae0',c:'#d8b8f4',w:'#efe2fa'}:{g:'#3f8a2c',G:'#5aa83a',l:'#7cc45a',s:'#7a9a58',r:'#8ab06a',a:'#aeb0a0',b:'#d4d3c6',c:'#ffffff',d:'#5a2448'};
+  for(let j=0;j<16;j++)for(let i=0;i<16;i++){const ch=P[j][i];if(ch!=='.')px(c,x,y,pal[ch],i,j)}},
+ preptable:(c,o,x,y)=>{px(c,x,y,'#b0804a',0,6,16,2);px(c,x,y,'#8a6236',0,8,16,1);px(c,x,y,'#6a4a28',1,9,2,7);px(c,x,y,'#6a4a28',13,9,2,7);px(c,x,y,'#d8b880',2,4,7,2);px(c,x,y,'#c8ccd2',10,3,4,1);px(c,x,y,'#4a3020',13,3,2,1);px(c,x,y,'#f08a2a',4,3,2,1);px(c,x,y,'#a066c8',7,3,2,1);px(c,x,y,'#e8e4da',10,5,3,1)},
+ platform:(c,o,x,y)=>{px(c,x,y,o[0],0,0,16,4);px(c,x,y,o[1],0,4,16,1);px(c,x,y,o[1],3,5,2,3);px(c,x,y,o[1],11,5,2,3)},
+ rope:(c,o,x,y)=>{for(let i=0;i<16;i+=2){px(c,x,y,o[0],7,i,2,1);px(c,x,y,shade(o[0],.7),7+(i%4?1:0),i+1,1,1)}},
+};
+function drawBlock(ctx,b,ox,oy,v){const r=mulberry32(b.id*977+v*131+7);const tx=b.tx;if(!tx)return;
+ if(DET[tx[0]]){DET[tx[0]](ctx,tx.slice(1),ox,oy,r,v);return}
+ const g=ST[tx[0]](tx.slice(1),r);drawGrid(ctx,ox,oy,g)}
+export function buildAtlases(){
+ atlas=document.createElement('canvas');const rows=Math.ceil(B.length*VAR/AC);atlas.width=AC*TS;atlas.height=rows*TS;const c=atlas.getContext('2d');
+ for(const b of B){if(!b.id)continue;for(let v=0;v<VAR;v++){const[x,y]=atlasXY(b.id,v);drawBlock(c,b,x,y,v)}}
+ wallAtlas=document.createElement('canvas');wallAtlas.width=AC*TS;wallAtlas.height=Math.ceil(WL.length*VAR/AC)*TS;const w=wallAtlas.getContext('2d');
+ for(const wl of WL){if(!wl)continue;for(let v=0;v<VAR;v++){const[x,y]=cellXY(wl.id*VAR+v);const r=mulberry32(wl.id*733+v*91);const t=wl.tx;
+  if(t[0]==='glasswall'){w.fillStyle='rgba(140,180,200,.35)';w.fillRect(x,y,16,16);w.fillStyle='rgba(200,230,240,.5)';w.fillRect(x,y,16,1);w.fillRect(x,y,1,16);continue}
+  const g=ST[t[0]](t.slice(1),r);drawGrid(w,x,y,g)}}}
+export const wallXY=(id,v)=>cellXY(id*VAR+v);
+
+// ---------------- ICONS ----------------
+const SH={
+skykey:["..kkkkk.....",".kcaaabk....","kca.f.abk...","ka.fff.bk...","kab.f.bbk...",".kabbbbk....","..kkabkk....","...kabk.....","...kabkkk...","...kabaak...","...kabkkk...","...kkk......"],
+canoe:["............","............","............","k..........k","kck......kck",".kcccccccck.",".kaaaaaaaak.","..kaawaawk..","...kbbbbk...","....kkkk....","............","............"],
+shield:["............","..kkkkkkkk..",".kcaaaaaabk.",".kaawwwwabk.",".kaawccwabk.",".kaawccwabk.",".kaawwwwabk.",".kaaaaaabbk.","..kaaaabbk..","...kaabbk...","....kbbk....",".....kk....."],
+jar:["............","...wwwwww...","...kkkkkk...","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kaaaaabk..","..kbbbbbbk..","...kkkkkk...","............"],
+drumstick:["............", ".......kkk..", "......kcaak.", ".....kcaaabk", "....kcaaaabk", "....kaaaabk.", "...kkaabbk..", "..kwkkbkk...", ".kwwk.kk....", "kwwk........", ".kk.........", "............"],
+steak:["............", "...kkkkkk...", "..kfcaaaafk.", ".kfaawaaaafk", ".kfaawaaabfk", ".kfwwwwaabfk", ".kfaawaabbfk", "..kfaawbbfk.", "...kffffkk..", "....kkkk....", "............", "............"],
+chop:["............", "..........kk", ".........kwk", "........kwk.", ".......kwk..", "..kkkkkwk...", ".kfcaaakk...", "kfcaaaaabk..", "kfaaaaaabk..", "kfaaaaabbk..", ".kffbbbbk...", "..kkkkkk...."],
+haunch:["............", "...kkkk.....", "..kcaaakk...", ".kcaaaaaak..", ".kaaaaaaaak.", ".kaaaaaaabk.", "..kaaaaabk..", "...kaabbkk..", "....kkkwwk..", ".......kwwk.", "......kwwwk.", "......kkkk.."],
+tailcut:["............", "...kkkkkk...", "..kssssssk..", ".kssaaaassk.", ".ksacccaask.", ".ksaccwaask.", ".ksaaaaabsk.", ".kssabbbssk.", "..kssssssk..", "...kkkkkk...", "............", "............"],
+fillet:["............", "............", ".kkkkkkkk...", "kssssssssk..", "kcaaaaaaask.", "kaaraaraabsk", ".kaaaaaaabbk", "..kaaraabbk.", "...kaaabbk..", "....kkkkk...", "............", "............"],
+ribs:["............", "..kkkkkkkk..", ".kcaaaaaaak.", "kcaaaaaaaabk", "kaaaaaaaaabk", "kbbbbbbbbbbk", "kwkwkwkwkwk.", "kwkwkwkwkwk.", ".k.k.k.k.k..", "............", "............", "............"],
+jstrip:["............", "..........kk", "........kkck", "......kkcabk", "....kkcaabk.", "..kkcaabbk..", ".kcaabbkk...", "kcabbkk.....", "kabkk.......", "kkk.........", "............", "............"],
+jcurl:["............", "....kkkk....", "...kcaaak...", "..kcakkaak..", "..kak..kak..", "..kak...kk..", "..kaak......", "...kaakkk...", "....kaaaak..", ".....kkbbk..", "........kk..", "............"],
+jcross:["............", ".kk......kk.", "kcak....kcak", "kaabk..kcabk", ".kaabkkcabk.", "..kaabcabk..", "...kcaabk...", "..kcabaabk..", ".kcabkkaabk.", "kcabk..kaabk", "kbbk....kbbk", ".kk......kk."],
+jbundle:["............", "...kkkkkk...", "..kcacacak..", "..kaaaaaak..", "..kabababk..", "..krrrrrrk..", "..kaaaaaak..", "..kabababk..", "..kaaaaaak..", "..kbbbbbbk..", "...kkkkkk...", "............"],
+jwavy:["............", "............", ".kkk....kkk.", "kcaak..kcaak", "kaaabkkaaabk", ".kaaabbaabk.", "..kaabbabk..", "...kkbbkk...", "....kkkk....", "............", "............", "............"],
+jslab:["............", "............", "..kkkkkkkk..", ".kcaaaaaaak.", ".kabbabbabk.", ".kaaaaaaaak.", ".kabbabbabk.", ".kaaaaaaabk.", "..kkkkkkkk..", "............", "............", "............"],
+jfin:["............", "......k.....", ".....kck....", ".....kcak...", "....kcaak...", "....kaaabk..", "...kcaaabk..", "...kaaaabbk.", "..kaaaaabbk.", ".kkkkkkkkkk.", "............", "............"],
+jchunks:["............", "............", "..kkk.......", ".kcabk.kkk..", ".kaabk.kcak.", "..kkk.kaabk.", "......kkkk..", "...kkkk.....", "..kcaaak....", "..kaabbk....", "...kkkk.....", "............"],
+shell:["............","....kkkk....","...kccaak...","..kcakakak..",".kcakakakak.",".kaakakakak.",".kbakakakbk.","..kbbabbbk..","...kkbbkk...","....kbbk....",".....kk.....","............"],
+hempleaf:[".....c......","..a..a..a...","...a.a.a....","b...aaa...b.",".bb.aaa.bb..","...bbabb....","..b..b..b...",".....b......",".....b......","....bb......","............","............"],
+cloth:["............","..kkkkkkkk..",".kcccccccak.",".kaaaaaaaak.",".kbbbbbbbbk.",".kcccccccak.",".kaaaaaaaak.",".kbbbbbbbbk.",".kcccccccak.",".kkkkkkkkkk.","............","............"],
+kelp:["......c.....",".....ca.....","....ab.a....","...a.b..a...","..a..b...a..","....ab......","...a.b.a....","..a..b..a...",".....b......",".....b......","....bb......","............"],
+backpack:["....kkkk....","...k....k...","..kkkkkkkk..",".kcaaaaaack.",".kaaaaaaaak.",".kbbbbbbbbk.",".kaaaffaaak.",".kaaaaaaaak.",".kaaaaaaaak.",".kbaaaaaabk.","..kkkkkkkk..","............"],
+chute:["............","...kkkkkk...","..kcacacak..",".kcacacacak.",".kkkkkkkkkk.",".k........k.","..k......k..","...k....k...","....k..k....",".....kk.....",".....kk.....","............"],
+bandage:["............","..kkkkkk....",".kccccccck..",".kaaaaaaak..",".karrraaak..",".kaaaaaaak..",".kbbbbbbbkk.","..kkkkkkkck.","........kck.","........kk..","............","............"],
+pick:["....kkkkk...","...kcaaabk..","....kkkbabk.","......kwkak.",".....kwk.kak","....kwk...kk","...kwk......","..kwk.......",".kwk........","kwk.........","kk..........","............"],
+axe:["......kkkk..",".....kcaabk.","....kcaaaabk","...kwkcaaabk","..kwk.kcabk.",".kwk...kbk..","kwk.....k...","kk..........","............","............","............","............"],
+sword:["..........kk",".........kck","........kcak",".......kcak.","......kcak..",".....kcak...","..kk.kcak...","..kbkkak....","...kbk......","..kwkbk.....",".kwk.kk.....",".kk........."],
+hammer:["..kkkkk.....",".kcaaabk....",".kabbbbk....",".kkkwkkk....","....kwk.....",".....kwk....","......kwk...",".......kwk..","........kwk.",".........kk.","............","............"],
+bow:["...kk.......","..kack......",".kak.ks.....",".kak..s.....","kak...s.....","kak...s.....","kak...s.....","kak...s.....",".kak..s.....",".kak.ks.....","..kack......","...kk......."],
+arrow:["..........kk",".........kck","........kak.",".......kwk..","......kwk...",".....kwk....","....kwk.....","...kwk......","..fwk.......",".ffk........","fff.........",".f.........."],
+helmet:["............","............","...kkkkkk...","..kccaaaak..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkbabk.",".kak....kbk.",".kak....kbk.",".kk......kk.","............","............"],
+chestplate:["............",".kkk....kkk.","kcaakkkkaabk","kaaacaaaaabk","kkaaaaaaabkk",".kcaaaaaabk.",".kaaaaaaabk.",".kaaaaaaabk.",".kbbbbbbbbk.","..kkkkkkkk..","............","............"],
+leggings:["............",".kkkkkkkkk..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkaabk.",".kaak..kabk.",".kaak..kabk.",".kaak..kabk.",".kbbk..kbbk.",".kkkk..kkkk.","............","............"],
+ingot:["............","............","............","....kkkkkk..","...kcccccak.","..kcaaaaabk.",".kcaaaaabbk.",".kaaaaabbk..",".kbbbbbbk...",".kkkkkkk....","............","............"],
+gem:["............","....kkkk....","...kccaak...","..kcaaaabk..",".kcaaaaaabk.",".kaaaaaaabk.","..kaaaaabk..","...kaaabk...","....kabk....",".....kk.....","............","............"],
+lump:["............","....kkk.....","..kkaaakk...",".kacaaaabk..",".kaaaaaabbk.","kaaacaaaabk.","kaaaaaaabbk.",".kbaaaabbk..","..kkbbbkk...","....kkk.....","............","............"],
+shard:["............",".......kk...","......kcak..",".....kcaak..","....kcaabk..","...kcaabk...","..kaaabk....","..kabbk.....","...kkk......","............","............","............"],
+stick:["............",".........kk.","........kak.",".......kak..","......kak...",".....kak....","....kak.....","...kak......","..kak.......","..kk........","............","............"],
+fiber:["............","..k...k..k..",".kak.kak.kak",".kak.kak.kak","..kakkakkak.","..kakkakkak.","...kakakak..","...kakakak..","....kakak...","....kkkkk...","............","............"],
+gel:["............","............",".....kk.....","....kcak....","...kccaak...","..kcaaaaak..",".kcaaaaaabk.",".kaaaaaaabk.","..kbbbbbbk..","...kkkkkk...","............","............"],
+bone:["............",".kk......kk.","kcak....kcak","kaabkkkkbaak",".kbaaaaaabk.",".kbaaaaaabk.","kaabkkkkbaak","kcak....kcak",".kk......kk.","............","............","............"],
+string:["............","...kkkkkk...","..kaaaaaak..",".kakkkkkkak.",".kak.kk.kak.",".kak.kk.kak.",".kakkkkkkak.","..kaaaaaak..","...kkkkkkk..","..........k.","...........k","............"],
+feather:["..........k.",".........kck","........kcak",".......kcak.","......kcak..",".....kcak...","....kcak....","...kcak.....","..kbak......",".kbk........","kk..........","............"],
+hide:["............",".kk......kk.","kcakkkkkkaak",".kaaaaaaaak.",".kacaaaaaak.",".kaaaaaabak.",".kaaaaaaaak.",".kaaaaabaak.","kaakkkkkkaak",".kk......kk.","............","............"],
+pile:["............","............","............","............",".....kk.....","....kcak....","...kcaaak...","..kcaaaaak..",".kcaaaaaabk.","kaaaaaaaabbk","kkkkkkkkkkkk","............"],
+berry:["......kk....",".....kgk....","....kgk.....","..kkkkkkk...",".kcakcakak..",".kaakaakak..","..kkcakkk...","...kaak.....","....kk......","............","............","............"],
+apple:["......k.....",".....kgkk...","...kk.kggk..","..kcakkkk...",".kcaaaaaak..",".kaaaaaaabk.",".kaaaaaaabk.",".kaaaaaabbk.","..kaaaabbk..","...kkkkkk...","............","............"],
+meat:["............","....kkkk....","...kcaaak...","..kcaaaaak..","..kaaaaaabk.","..kaaaaaabk.","...kaaaabk..","....kbbkk...",".....kwk....","....kwwk....","....kwkk....",".....k......"],
+mushroom:["............","...kkkkkk...","..kcaacaak..",".kaaaaaaaak.",".kacaaaacak.",".kkkkkkkkkk.","....kwwk....","....kwwk....","....kwwk....","...kkkkkk...","............","............"],
+potion:["....kkkk....","....kWWk....",".....kk.....","....kssk....","...ksaask...","..kscaaabk..","..kaaaaaabk.","..kaaaaaabk.","...kbbbbk...","....kkkk....","............","............"],
+bomb:["........f...",".......fk...","......kk....","....kkkkk...","...kcaaaak..","..kcaaaaabk.","..kaaaaaabk.","..kaaaaaabk.","..kaaaaabbk.","...kbbbbbk..","....kkkkk...","............"],
+horn:["............","..........kk",".........kck","........kcak",".......kcak.","..kk..kcabk.",".kcakkcabk..",".kaaaaabk...","..kbbbbk....","...kkkk.....","............","............"],
+shot:["............","............","....kkk.....","...kcaak....","...kaaabk...","...kaabbk...","....kbbk....","..kk.kk.kk..",".kcak..kcak.",".kabk..kabk.","..kk....kk..","............"],
+miniball:["............","....kk......","...kcak.....","...kaak.....","..kcaabk....","..kaaabk....","..kaaabk....","..kbbbbk....","..kkkkkk....","............","............","............"],
+flintlock:["............","............","............","...kk.......","..kkkkkkkkk.",".kwwcaaaaaak",".kWwkkkkkkk.","kwwkbk......","kwWk.k......","kwk.........","kkk.........","............"],
+blunderbuss:["............","..........kk",".........kck","kk..kkkkkkak","kwkkcaaaaaak","kwwwwkkkkkak","kWwwkbk...kk",".kwWk.k.....","..kkk.......","............","............","............"],
+matchlock:["............","............",".....f......","....kk......","kk.kkkkkkkkk","kwkwwcaaaaac","kwwwwkkkkkkk","kWwwkbk.....",".kkkk.k.....","............","............","............"],
+hoe:["....kkkkk...","....kcaabk..",".....kkkwk..",".......kwk..","......kwk...",".....kwk....","....kwk.....","...kwk......","..kwk.......",".kwk........","kwk.........","kk.........."],
+bucket:["..k......k..",".k.kkkkkk.k.",".kkcssssbkk.","..kcaaaabk..","..kcaaaabk..","..kaaaaabk..","...kaaabk...","...kaaabk...","...kbbbbk...","....kkkk....","............","............"],
+seeds:["............","............","...kk..kk...","..kcak.kak..","..kaak..kk..","...kk.kk....","..kk.kcak...",".kcak.kak...",".kaak..kk...","..kk........","............","............"],
+wheat:["....k.k.k...","...kckckck..","...kakakak..","....kakak...",".....kwk....",".....kwk....","....kwkwk...","...kwk.kwk..","...kk...kk..","............","............","............"],
+onion:[".....kgk....",".....kgk....","....kkgkk...","...kcaaabk..","..kcaaaaabk.","..kaacaaabk.","..kaaaaabbk.","...kaaabbk..","....kkkkk...","............","............","............"],
+carrot:[".......kgk..","......kgkgk.",".....kkkkk..","....kcabk...","...kcabk....","..kcabk.....","..kabk......",".kabk.......",".kbk........",".kk.........","............","............"],
+bread:["............","............","...kkkkkk...","..kccccccak.",".kcaaacaaabk",".kaacaaacabk",".kaaaaaaaabk","..kbbbbbbbk.","...kkkkkkk..","............","............","............"],
+bowl:["............","............","............","............","kkkkkkkkkkkk","kcssssssssak",".kaaaaaaabk.",".kcaaaaaabk.","..kaaaaabk..","...kkkkkk...","............","............"],
+fish:["............","............","...kkkk...k.","..kaaaak.kak",".kawaaaakaak",".kaaaaaaaaak",".kbbbbbbkbak","..kbbbbk.kbk","...kkkk...k.","............","............","............"],
+rod:["..........kk",".........kak","........kak.",".......kak..","......kak...",".....kak..s.","....kak...s.","...kbk....s.","..kbbk....s.",".kbbk.....s.","kkkk......k.","..........k."],
+bill:["..........kk",".........kak","........kak.",".......kak..","......kak...",".....kak....","....kak.....","...kbbk.....","..kbbbk.....","..kbbk......","...kk.......","............"],
+antler:["............","..k....k....",".kak..kak...",".kak.kak..k.","..kakak..kak","...kaak.kak.","....kaakak..","....kaak....","....kbbk....","....kbbk....",".....kk.....","............"],
+boomerang:["............","..kkk.......",".kaaak......",".kassak.....","..kaaaak....","...kkaaak...",".....kaaak..","......kaaak.",".......kask.","........kak.",".........k..","............"],
+orb:["............","....kkkk....","...kccaak...","..kcaaaabk..",".kcaarraabk.",".kaarrrrabk.",".kaarrrrabk.",".kaaarraabk.","..kaaaabbk..","...kbbbbk...","....kkkk....","............"],
+door:["...kkkkkk...","...kaaaak...","...kabbak...","...kaaaak...","...kabbak...","...kaaaak...","...kaaack...","...kabbak...","...kaaaak...","...kabbak...","...kaaaak...","...kkkkkk..."]};
+const iconCache={},urlCache={};
+export function itemIcon(k){if(iconCache[k])return iconCache[k];const it=IT[k];const cv=document.createElement('canvas');cv.width=cv.height=16;const c=cv.getContext('2d');
+ if(!it){iconCache[k]=cv;return cv}const ic=it.icon||{};
+ if(ic.blk!=null){const[x,y]=atlasXY(ic.blk,ic.v||0);c.drawImage(atlas,x,y,16,16,0,0,16,16)}
+ else if(ic.wall!=null){const[x,y]=wallXY(ic.wall,0);c.drawImage(wallAtlas,x,y,16,16,0,0,16,16);c.strokeStyle='rgba(0,0,0,.5)';c.strokeRect(.5,.5,15,15)}
+ else if(ic.shape){const m=SH[ic.shape],cols=ic.cols,pal=Object.assign({k:'#1c1820',a:cols[0],b:cols[1],c:cols[2],w:'#8a5a30',W:'#9a6b3f',s:'#d8ecf4',f:'#ffd23a',g:'#3a8a3a'},ic.pal||{});
+  for(let y=0;y<12;y++)for(let x=0;x<12;x++){const ch=m[y][x];if(ch==='.')continue;c.fillStyle=pal[ch]||'#f0f';c.fillRect(x+2,y+2,1,1)}}
+ iconCache[k]=cv;return cv}
+export function iconURL(k){if(!urlCache[k])urlCache[k]=itemIcon(k).toDataURL();return urlCache[k]}
+// a block's own picture, or a little tree built from log and leaf tiles, for the Index
+export function blockIconURL(id,v=0){const k='#b'+id+':'+v;if(!urlCache[k]){const cv=document.createElement('canvas');cv.width=cv.height=16;const[x,y]=atlasXY(id,v);cv.getContext('2d').drawImage(atlas,x,y,16,16,0,0,16,16);urlCache[k]=cv.toDataURL()}return urlCache[k]}
+export function treeIconURL(log,leaf){const k='#t'+log+':'+leaf;if(!urlCache[k]){const cv=document.createElement('canvas');cv.width=48;cv.height=64;const c=cv.getContext('2d');const t=(id,v,X,Y)=>{const[x,y]=atlasXY(id,v);c.drawImage(atlas,x,y,16,16,X,Y,16,16)};
+ for(const[X,Y]of[[16,0],[0,16],[16,16],[32,16]])t(leaf,0,X,Y);t(log,0,16,32);t(log,0,16,48);urlCache[k]=cv.toDataURL()}return urlCache[k]}

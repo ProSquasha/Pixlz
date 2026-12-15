@@ -1,0 +1,211 @@
+// Pixlz — boot, menus, game loop, input, saving
+import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS} from './data.js';
+import {buildAtlases} from './textures.js';
+import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
+import {generate,SIZES} from './worldgen.js';
+import {G,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
+import {draw,cam,resetChunks,dayLight} from './render.js';
+import {buildUI,UI,toggleInv,updateHUD,refreshAll,maybeRefresh} from './ui.js';
+import {initAudio,setMusic,sfx,getVol,setVol,pauseAudio} from './music.js';
+import {fishClick,updateFishing,holdingRod} from './fishing.js';
+import {playIntro,endIntro,introRunning} from './cinematic.js';
+import {codexTick,indexOpen,closeIndex} from './codex.js';
+import {warpClick,forgetWarp,placePillar,warpsOpen,closeWarps} from './warps.js';
+G.warpClick=warpClick;G.forgetWarp=forgetWarp;G.placePillar=placePillar;
+import {placeBoat,boatClick,rideStep,updateBoats,mineBoat,boatLights,boatSave,boatLoad} from './boats.js';
+G.rideStep=rideStep;G.mineBoat=mineBoat;
+import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
+import {NET,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround} from './net.js';
+G.netLq=noteLq;
+const C=document.getElementById('c'),ctx=C.getContext('2d');let VW=0,VH=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=innerWidth;VH=innerHeight;C.width=VW*DPR;C.height=VH*DPR;cam.z=Math.max(1,Math.round(VW/1000*2)/2)}
+resize();addEventListener('resize',resize);
+const menu=document.getElementById('menu');
+const input={keys:{},mouseL:false,mouseR:false,jump:false,dropTap:false,mx:0,my:0};
+let state='title',paused=false,dayKey=0,lastSave=0;
+buildAtlases();
+// ---------- menus ----------
+// three save slots; slot 1 keeps the original storage keys so older saves show up there
+const SLOTS=[1,2,3],KEY=(n,k)=>n===1?k:k+n;
+async function slotMeta(n){try{return await dbGet(KEY(n,'meta'))||null}catch(e){return null}}
+function ago(t){if(!t)return'';const s=(Date.now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return Math.floor(s/86400)+' d ago'}
+const CONTROLS=`<details><summary>Controls</summary><div class=keys><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>W</kbd>/<kbd>Space</kbd> jump, swim, climb rope</span><span><kbd>S</kbd> drop through platforms</span><span>Left click: mine, place, attack, use</span><span>Right click: open chests, doors, beds</span><span><kbd>1</kbd>–<kbd>0</kbd> / wheel: hotbar</span><span><kbd>E</kbd> inventory &amp; crafting</span><span><kbd>Q</kbd> drop item</span><span><kbd>R</kbd> reload gun</span><span><kbd>C</kbd> crawl / stand</span><span><kbd>+</kbd><kbd>−</kbd> zoom</span><span><kbd>Esc</kbd> pause</span></div></details>`;
+const LOGO=`<h1 class=logo>${'PIXLZ'.split('').map((c,i)=>`<span style="--d:${i}">${c}</span>`).join('')}</h1><p class=tag>Dig Deep. Build High.</p>`;
+const escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// rename a saved world: the name turns into a text box; Enter or clicking away saves it, Escape cancels
+async function renameWorld(n,el){const m=await slotMeta(n);if(!m)return;const inp=document.createElement('input');inp.className='wname-in';inp.maxLength=28;inp.value=m.name||'World '+n;inp.setAttribute('aria-label','World name');el.replaceWith(inp);inp.focus();inp.select();let done=false;
+ const fin=async ok=>{if(done)return;done=true;const name=inp.value.trim().slice(0,28);if(ok&&name){m.name=name;try{await saveAsync([[KEY(n,'meta'),m]])}catch(e){}}showTitle()};
+ inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);if(e.key==='Escape')fin(false)});inp.addEventListener('blur',()=>fin(true));inp.addEventListener('click',e=>e.stopPropagation())}
+async function showTitle(){state='title';menu.className='on';setMusic('menu');const metas=await Promise.all(SLOTS.map(slotMeta));
+ menu.innerHTML=`<div class=card>${LOGO}<div class=slots>${SLOTS.map((n,i)=>{const m=metas[i];return m?
+   `<div class="wslot full"><div class=sinfo><b class=wname data-a="rename" data-s="${n}" title="Click to rename" tabindex=0>${escH(m.name||'World '+n)}</b><small>${m.size[0].toUpperCase()+m.size.slice(1)} · seed ${m.seed}</small><small>Saved ${ago(m.t)}</small></div><div class=sbtn><button class=big data-a="play" data-s="${n}">Play</button><button class="del" data-a="del" data-s="${n}">Delete</button></div></div>`:
+   `<div class="wslot empty"><div class=sinfo><b>World ${n}</b><small>Empty slot</small></div><div class=sbtn><button data-a="newslot" data-s="${n}">New world</button></div></div>`}).join('')}</div>${CONTROLS}<button class=intro data-a="join">Join a friend</button><button class=intro data-a="intro">▶ Watch intro</button></div>`}
+function showNew(n){menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><div class=newbox style="border:0;padding:0"><h2>New world · slot ${n}</h2><div class=sizes>${Object.entries(SIZES).map(([k,[w,h]])=>`<label><input type=radio name=sz value=${k} ${k==='medium'?'checked':''}><span><b>${k[0].toUpperCase()+k.slice(1)}</b><small>${w} × ${h}</small></span></label>`).join('')}</div>
+ <label class=seed>Seed <input id=seed inputmode=numeric placeholder="random" maxlength=10></label>
+ <button class="big" data-a="new" data-s="${n}">Create world</button><button data-a="back">Back</button></div></div>`}
+menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return}const b=e.target.closest('[data-a]');if(!b)return;initAudio();const a=b.dataset.a,n=+b.dataset.s||1;
+ if(a==='rename'){renameWorld(n,b);return}
+ if(a==='new'){const sz=(menu.querySelector('input[name=sz]:checked')||{}).value||'medium';let sd=parseInt(menu.querySelector('#seed').value,10);if(!sd&&sd!==0)sd=Math.floor(Math.random()*1e9);await newWorld(sz,sd,n)}
+ else if(a==='newslot')showNew(n);
+ else if(a==='intro'||a==='begin'){startIntro();return}
+ else if(a==='back'){if(NET.client&&state!=='play')stopNet();showTitle()}
+ else if(a==='join'){showJoin();return}
+ else if(a==='dojoin'){const nm=(menu.querySelector('#jname').value||'').trim()||'Friend';try{localStorage.setItem('pixlz-name',nm)}catch(e){}await startJoin(menu.querySelector('#jcode').value,nm);return}
+ else if(a==='host'){await startHost();setPause(true);return}
+ else if(a==='stophost'){stopNet();setPause(true);return}
+ else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Click again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete'}},3000);return}try{await dbDel(KEY(n,'world'));await dbDel(KEY(n,'meta'))}catch(err){}showTitle()}
+ else if(a==='play'||a==='cont')await loadGame(n);
+ else if(a==='resume')setPause(false);
+ else if(a==='save'){await saveGame();b.textContent='Saved'}
+ else if(a==='quit'){await saveGame();location.reload()}});
+menu.addEventListener('input',e=>{if(e.target.id==='mv'||e.target.id==='sv'){setVol(+menu.querySelector('#mv').value/100,+menu.querySelector('#sv').value/100)}});
+// ---------- co-op ----------
+const coopKey=s=>'pixlz-coop-'+s;
+function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats}))}catch(e){}}
+async function joinWorld(o){endIntro(true);document.body.classList.remove('menubg');state='loading';progress(0,"Building your friend's world");
+ const world=await generate(o.seed,o.w,o.h,progress);applyWelcome(world,o);G.world=world;G.size=o.size;G.slot=0;G.boats=[];G.worldName=null;G._unlCount=null;
+ let prof=null;try{prof=JSON.parse(localStorage.getItem(coopKey(o.seed)))}catch(e){}
+ G.player=makePlayer(o.host.x+18,o.host.y);G.player.spawn={...world.spawn};G.stats={kills:0,known:[],seen:[]};
+ if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:prof.armor.map(fix),hp:prof.hp||100,food:prof.food||100,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=prof.stats}
+ G.time=o.time;if(o.weather)loadWeather(o.weather);G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();setBadge();msg("You joined your friend's world. Your items here are kept in this browser",'#9fe0ff')}
+const badge=document.createElement('div');badge.id='netbadge';badge.style.display='none';document.body.appendChild(badge);
+function setBadge(){badge.textContent=NET.on&&state==='play'?NET.status:'';badge.style.display=badge.textContent?'':'none'}
+netInit({generate,weatherState,loadWeather,joinWorld,refreshUI:()=>{if(UI.open)refreshAll()},
+ onStatus:s=>{const e=document.getElementById('netst');if(e)e.textContent=s;setBadge()},
+ onProgress:f=>{const e=document.getElementById('netst');if(e&&state!=='loading')e.textContent=`Downloading the world… ${Math.round(f*100)}%`},
+ onHostLost:()=>{saveClient();msg('The host closed the world. Returning to the title…','#ffb070');setTimeout(()=>location.reload(),2500)}});
+function showJoin(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catch(e){}
+ menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><h2>Join a friend</h2><p class=mut>Your friend opens their world, pauses, and picks Host co-op. Type the code they see.</p>
+ <label class=seed>Your name <input id=jname maxlength=20 value="${nm.replace(/[&<>"']/g,'')}" placeholder="Friend"></label><label class=seed>Code <input id=jcode maxlength=8 autocapitalize=characters placeholder="ABC123" style="text-transform:uppercase"></label>
+ <button class=big data-a=dojoin>Join</button><button data-a=back>Back</button><p id=netst class=mut>${NET.status||''}</p></div>`;
+ const c=menu.querySelector('#jcode');c.focus();c.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')menu.querySelector('[data-a=dojoin]').click()})}
+function progress(f,t){menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><p class=tag>${t}…</p><div class=bar><i style="width:${Math.round(f*100)}%"></i></div><p class=mut>${Math.round(f*100)}%</p></div>`}
+async function newWorld(sz,seed,slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;const[w,h]=SIZES[sz];state='loading';progress(0,'Preparing');const world=await generate(seed,w,h,progress);G.world=world;G.size=sz;G.stats={kills:0,known:[],seen:[]};G._unlCount=null;G.boats=[];G.worldName=null;
+ G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.time=.06;loadWeather({type:0,timer:60*60*6,dir:1});G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome to Pixlz. Punch a tree with your axe, then press E to craft.','#ffe08a');await saveGame()}
+async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{const o=await dbGet(KEY(G.slot,'world'));if(!o)throw 0;let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:pp.armor,spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);for(const q of o.pets||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
+let saving=false;
+async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1;const ok=await saveAsync([[KEY(sl,'world'),o],[KEY(sl,'meta'),{size:G.size,seed:G.world.seed,t:Date.now(),name:G.worldName||undefined}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
+function startGame(){resetChunks();menu.className='';menu.innerHTML='';state='play';paused=false;if(!document.getElementById('hud'))buildUI();document.getElementById('hud').style.display='';cam.x=G.player.x;cam.y=G.player.y;G.world.onBreak=(x,y,id)=>{for(const[k,n]of dropsFor(id))dropItem(x*TS+8,y*TS+8,k,n)};G.world.onSet=noteCell;lightRegion(true);updateHUD(true)}
+function setPause(v){paused=v;if(v){if(UI.open)toggleInv(false);const vol=getVol();menu.className='on dim';menu.innerHTML=`<div class=card><h2>Paused</h2><button class=big data-a=resume>Resume</button><button data-a=save>Save world</button>
+ <label class=vol>Music <input id=mv type=range min=0 max=100 value=${Math.round(vol.music*100)}></label><label class=vol>Sound effects <input id=sv type=range min=0 max=100 value=${Math.round(vol.sfx*100)}></label>
+ ${NET.client?'<p class=mut>You are a guest in a friend\'s world. Your items are kept in this browser; the world is saved by the host.</p><button data-a=quit>Leave world</button>':`<p class=mut>World saves automatically every two minutes, in this browser.</p>${NET.on?'<button data-a=stophost>Stop hosting</button>':'<button data-a=host>Host co-op</button>'}<p id=netst class=mut>${NET.status||''}</p><button data-a=quit>Save and quit to title</button>`}</div>`}else{menu.className='';menu.innerHTML=''}}
+// ---------- input ----------
+// ---------- playtest cheats: up up down down left right left right space space space ----------
+const CODE=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','Space','Space','Space'];let codePos=0;
+const cmdBox=document.createElement('div');cmdBox.id='cmd';cmdBox.innerHTML='<ul id=cmdSug></ul><input id=cmdIn autocomplete=off spellcheck=false placeholder="/give item amount  ·  /fly  ·  /noclip  ·  /fullbright  ·  /help">';document.body.appendChild(cmdBox);
+const cmdIn=cmdBox.querySelector('#cmdIn'),cmdSug=cmdBox.querySelector('#cmdSug');let sug=[],sugI=0;
+const ITEMS=Object.keys(IT).filter(k=>IT[k].type!=='virtual').map(k=>({k,n:IT[k].n,lk:k.toLowerCase(),ln:IT[k].n.toLowerCase()}));
+function openCmd(pre){cmdBox.style.display='block';cmdIn.value=pre||'/';input.keys={};input.mouseL=false;cmdIn.focus();cmdIn.setSelectionRange(cmdIn.value.length,cmdIn.value.length);suggest()}
+function closeCmd(){cmdBox.style.display='none';cmdIn.blur();sug=[];cmdSug.innerHTML=''}
+function suggest(){const v=cmdIn.value,m=v.match(/^\/give\s+(.*)$/i);sug=[];
+ if(m){const q=m[1].replace(/\s+\d+$/,'').trim().toLowerCase().replace(/\s+/g,'_'),qs=q.replace(/_/g,' ');if(!/\s\d+$/.test(m[1])||!q){
+   const st=ITEMS.filter(o=>o.lk.startsWith(q)||o.ln.startsWith(qs)),inc=ITEMS.filter(o=>!st.includes(o)&&(o.lk.includes(q)||o.ln.includes(qs)));sug=[...st,...inc].slice(0,8)}}
+ else if(/^\/?[a-z]*$/i.test(v))sug=[{k:'/kill',n:'respawn if you are stuck'},...(G.cheats?[{k:'/give ',n:'give an item'},{k:'/fly true',n:'turn flying on'},{k:'/fly false',n:'turn flying off'},{k:'/noclip true',n:'fly through blocks'},{k:'/noclip false',n:'stop going through blocks'},{k:'/fullbright true',n:'light up everything'},{k:'/fullbright false',n:'normal lighting'},]:[]),{k:'/help',n:'list commands'}].filter(o=>o.k.startsWith(v.toLowerCase()));
+ sugI=Math.min(sugI,Math.max(0,sug.length-1));cmdSug.innerHTML=sug.map((o,i)=>`<li class="${i===sugI?'on':''}" data-i=${i}><b>${o.k}</b> <span>${o.n}</span></li>`).join('')}
+function applySug(i){const o=sug[i];if(!o)return;if(o.k.startsWith('/'))cmdIn.value=o.k;else cmdIn.value='/give '+o.k+' ';suggest()}
+cmdSug.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();applySug(+li.dataset.i);cmdIn.focus()}});
+cmdIn.addEventListener('input',()=>{if(cmdIn.value.startsWith('//'))cmdIn.value=cmdIn.value.slice(1);sugI=0;suggest()});
+cmdIn.addEventListener('keydown',e=>{e.stopPropagation();
+ if(e.key==='Escape'){closeCmd();return}
+ if(e.key==='Tab'){e.preventDefault();applySug(sugI);return}
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(sug.length){sugI=(sugI+(e.key==='ArrowDown'?1:-1)+sug.length)%sug.length;suggest()}return}
+ if(e.key==='Enter'){e.preventDefault();const v=cmdIn.value.trim();if(sug.length&&/^\/give\s+\S*$/i.test(v)&&!IT[v.split(/\s+/)[1]]){applySug(sugI);return}runCmd(v);closeCmd()}});
+function findItem(q){q=q.trim().toLowerCase();if(!q)return null;const u=q.replace(/\s+/g,'_');if(IT[u]&&IT[u].type!=='virtual')return u;const byName=ITEMS.find(o=>o.ln===q);if(byName)return byName.k;
+ const pre=ITEMS.filter(o=>o.lk.startsWith(u)||o.ln.startsWith(q));return pre.length===1?pre[0].k:null}
+function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(/^\/+/,'').split(/\s+/),c=(parts.shift()||'').toLowerCase();
+ // /kill and /help work for everyone; the rest need the playtest cheat code
+ if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
+ if(c==='help'){msg(G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>':'Commands: /kill (respawn if you are stuck)','#9fe0ff');return}
+ if(!G.cheats){msg(`Unknown command: /${c}`,'#f88');return}
+ if(c==='give'){let n=1;if(parts.length>1&&/^\d+$/.test(parts[parts.length-1]))n=Math.min(9999,+parts.pop());const k=findItem(parts.join(' '));
+  if(!k){msg(`No item called "${parts.join(' ')}"`,'#f88');return}const left=addItem(p,k,n);if(left)dropItem(p.x+6,p.y+10,k,left);msg(`Gave ${n} ${IT[k].n}`,'#9fe0ff');sfx('pickup');updateHUD(true);if(UI.open)refreshAll()}
+ else if(c==='fly'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!p.fly);p.fly=on;if(!on){p.vy=0;p.fallStart=p.y}msg(on?'Flying on: WASD/Space to move, Shift for speed':'Flying off','#9fe0ff')}
+ else if(c==='noclip'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!p.noclip);p.noclip=on;p.fly=on?true:p.fly;if(!on){p.fly=false;p.vy=0;p.fallStart=p.y}msg(on?'Noclip on: fly through blocks (WASD/Space, Shift for speed)':'Noclip off','#9fe0ff')}
+ else if(c==='fullbright'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!G.fullbright);G.fullbright=on;msg(on?'Fullbright on: everything is lit':'Fullbright off','#9fe0ff')}
+ else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>','#9fe0ff');
+ else msg(`Unknown command: /${c}`,'#f88')}
+addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
+ if(e.code===CODE[codePos]){codePos++;if(codePos===CODE.length){codePos=0;if(!G.cheats){G.cheats=true;sfx('craft');msg('Playtest cheats enabled. Press / to open the command box','#9fe0ff')}}}else codePos=e.code===CODE[0]?1:0;
+ if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
+addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;
+ if(['Space','KeyW','KeyA','KeyS','KeyD','Tab'].includes(k))e.preventDefault();initAudio();
+ if(k==='Escape'){if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
+ if(!input.keys[k]){if(k==='KeyW'||k==='Space')input.jump=true;if(k==='Space')input.space=true;if(k==='KeyS')input.dropTap=true}
+ input.keys[k]=true;
+ if(k==='KeyE'||k==='KeyI'||k==='Tab')toggleInv();
+ if(k==='KeyC'&&!e.repeat&&!G.player.fly)setCrawl(G.player,!G.player.crawl);
+ if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
+ if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
+ if(k==='KeyQ'){const p=G.player,s=p.inv[p.sel];if(s){dropItem(p.x+6+p.face*14,p.y+12,s.k,1);G.drops[G.drops.length-1].vx=p.face*3;G.drops[G.drops.length-1].age=0;s.n--;if(!s.n)p.inv[p.sel]=null;updateHUD(true)}}
+ if(k==='Equal'||k==='NumpadAdd')cam.z=Math.min(3,cam.z+.5);if(k==='Minus'||k==='NumpadSubtract')cam.z=Math.max(.5,cam.z-.5)});
+addEventListener('keyup',e=>{input.keys[e.code]=false});
+addEventListener('blur',()=>{input.keys={};input.mouseL=input.mouseR=false});
+C.addEventListener('mousemove',e=>{input.mx=e.clientX;input.my=e.clientY});
+C.addEventListener('mousedown',e=>{initAudio();if(state!=='play'||paused)return;
+ if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n);const d=G.drops[G.drops.length-1];d.vx=p.face*3.5;d.age=0;UI.cursor=null;refreshAll();return}
+ if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){fishClick(G.player,mouseWorld());return}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
+addEventListener('mouseup',e=>{if(e.button===0)input.mouseL=false;if(e.button===2){input.mouseR=false;input.rUsed=false;const p=G.player;if(p&&p.jarHold>0&&p.jarHold<20&&state==='play'){const t=hoverTile();if(t)jarPlace(p,t.x,t.y)}if(p)p.jarHold=0}});
+const isJar=p=>{const s=p&&p.inv[p.sel];return!!(s&&IT[s.k]&&B[IT[s.k].place]&&B[IT[s.k].place].jar)};
+C.addEventListener('contextmenu',e=>e.preventDefault());
+C.addEventListener('wheel',e=>{if(state!=='play')return;e.preventDefault();const p=G.player;p.sel=(p.sel+(e.deltaY>0?1:-1)+10)%10;updateHUD(true)},{passive:false});
+function mouseWorld(){return{x:(input.mx-VW/2)/cam.z+cam.x,y:(input.my-VH/2)/cam.z+cam.y}}
+function hoverTile(){const m=mouseWorld();const tx=Math.floor(m.x/TS),ty=Math.floor(m.y/TS);const p=G.player;const cx=p.x+p.w/2,cy=p.y+p.h/2;return{x:tx,y:ty,ok:Math.hypot(tx*TS+8-cx,ty*TS+8-cy)<=5.5*TS}}
+// ---------- loop ----------
+function lightRegion(){const W=G.world,z=cam.z,vw=VW/z,vh=VH/z;const rx=Math.floor((cam.x-vw/2)/TS)-4,ry=Math.floor((cam.y-vh/2)/TS)-4,rw=Math.ceil(vw/TS)+9,rh=Math.ceil(vh/TS)+9;
+ const p=G.player;W.computeLight(rx,ry,rw,rh,dayLight());const L=W.light;
+ const px=Math.floor((p.x+6)/TS)-rx,py=Math.floor((p.y+16)/TS)-ry;const held=p.inv[p.sel];const wet=p.headWater,flame=held&&(held.k==='torch'||held.k==='blue_torch'||held.k==='flame_torch');if(flame&&wet&&!p._fizz){p._fizz=1;msg('Your torch sputters out underwater. A lantern keeps burning','#9ac8e8');sfx('plop')}if(!wet||!flame)p._fizz=0;
+ const torch=flame?(wet?0:held.k==='flame_torch'?1.7:held.k==='blue_torch'?.7:1):held&&held.k==='lantern'?(wet?1:.8):held&&held.k==='glowshroom'?(wet?.5:.8):0;
+ const TR=8.5*Math.max(1,torch),TI=Math.ceil(TR);for(let dy=-TI;dy<=TI;dy++)for(let dx=-TI;dx<=TI;dx++){const x=px+dx,y=py+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const d=Math.hypot(dx,dy);const v=Math.max(.16*(1-d/3.5),torch*(1-d/TR));if(v>L[y*rw+x])L[y*rw+x]=v}
+ boatLights(L,rx,ry,rw,rh);if(px>=0&&py>=0&&px<rw&&py<rh)G.playerLight=Math.max(L[py*rw+px],L[Math.max(0,py-1)*rw+px]);
+ const fl=Math.min(1,(p.vision||0)/10);if(fl>0){const n=rw*rh;for(let i=0;i<n;i++)if(L[i]<fl)L[i]=fl}
+ G._lightRegion={rx,ry,rw,rh}}
+function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS),z=zoneAt(tx,ty);
+ const b=W.biome[tx],storm=WX.type===3&&WX.p>.45&&(z==='surface'||z==='sky');let m;
+ if(G.combatT>0){m=z==='hell'?'combat_hell':(z==='abyss'||z==='basalt')?'combat_deep':(z==='cave'||z==='slate')?'combat_cave':z==='sky'?'combat_sky':b===3?'combat_desert':(b===4||b===6)?'combat_frost':(b===5||b===7)?'combat_wild':isNight()?'combat_night':'combat'}
+ else if(storm)m='none';else if(p.headWater)m='water';else if(z==='hell')m='hell';else if(z==='sky')m='sky';else if(z==='surface')m=isNight()?(dayKey%2?'night_b':'night_a'):(dayKey%2?'day_b':'day_a');else m='cave';
+ setMusic(m,p.headWater)}
+function update(){G.tick++;const p=G.player,W=G.world;
+ if(G.sleep){sleepStep(p,W);return}
+ G.time=(G.time+1/(60*60*14))%1;const nk=Math.floor(G.time*2+G.tick/(60*60*14)*2);dayKey=Math.floor(G.tick/(60*60*7));
+ const mw=mouseWorld();G.mouseW=mw;const ht=hoverTile();
+ const blockInput=UI.open&&UI.hoverPanel;
+ updatePlayer(input);updateBoats(input,mw);if(!p.dead)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
+ input.jump=false;input.space=false;input.dropTap=false;
+ {const p=G.player;if(p.jarHold>0){if(!input.mouseR||!isJar(p))p.jarHold=0;else if(++p.jarHold>=180){p.jarHold=0;jarRelease(p,mouseWorld())}}}
+ const host=!G.net||G.net.host;
+ if(host)updateMobs();else clientMobStep();updateProj();updateDrops();updateWeather();updateFishing();if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);checkChestClose(VW/cam.z/TS);
+ if(host&&G.tick%2===0)W.stepLiquids(2500,G.tick%8===0);
+ // now and then, nudge resting shallow water near the player so films left on slopes keep sliding down
+ if(host&&G.tick%40===20){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);for(let y=Math.max(1,cy-45);y<Math.min(W.h-1,cy+45);y++)for(let x=Math.max(1,cx-70);x<Math.min(W.w-1,cx+70);x++){const i=y*W.w+x,v=W.lq[i]&15;if(v&&v<8&&!W.lqIn[i])W.qL(i)}}
+ if(host&&G.tick%40===0){trySpawn(VW/cam.z/TS,VH/cam.z/TS);hostSpawnAround(()=>trySpawn(VW/cam.z/TS,VH/cam.z/TS))}
+ W.age++;if(host&&G.tick%30===0){W.growCrops();W.growSaplings()}if(host&&G.tick%900===0)regrowPlants();
+ if(G.combatT>0)G.combatT--;
+ for(let i=G.msgs.length-1;i>=0;i--)if(--G.msgs[i].life<=0)G.msgs.splice(i,1);
+ if(G.tick%3===0){lightRegion();G._lightVer=(G._lightVer||0)+1}if(G.tick%30===0)musicContext();if(G.tick%6===0)updateHUD();
+ if(G.tick%15===0)maybeRefresh();
+ if(G.openChest){const c=G.openChest;if(Math.hypot(c.x*TS-p.x,c.y*TS-p.y)>7*TS||!B[W.get(c.x,c.y)].chest){G.openChest=null;if(UI.open)refreshAll()}}
+ if(G.tick-lastSave>60*120)saveGame();
+ // camera
+ const tx=p.x+p.w/2,ty=p.y+p.h/2;cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;const hw=VW/2/cam.z,hh=VH/2/cam.z;cam.x=Math.max(hw,Math.min(W.w*TS-hw,cam.x));cam.y=Math.max(hh,Math.min(W.h*TS-hh,cam.y));
+ netTick();if(G.tick%30===0)setBadge();
+ G.shake=(G.shake||0)*.85;cam.sx=(Math.random()-.5)*G.shake;cam.sy=(Math.random()-.5)*G.shake}
+// ---------- sleeping: fade to black, "sweet dreams...", wake at dawn ----------
+const sleepEl=document.createElement('div');sleepEl.id='sleepFx';sleepEl.innerHTML='<span>sweet dreams...</span>';document.body.appendChild(sleepEl);
+function sleepStep(p,W){const s=G.sleep;s.t++;p.vx=0;
+ const a=s.t<70?s.t/70:s.t<190?1:Math.max(0,1-(s.t-190)/70);sleepEl.style.opacity=a.toFixed(3);sleepEl.style.display=a>0?'flex':'none';sleepEl.firstChild.style.opacity=(s.t>40&&s.t<200?Math.min(1,(s.t-40)/30,(200-s.t)/25):0).toFixed(3);
+ if(s.t%55===20&&s.t<180)sfx('snore');
+ if(s.t===130){const skip=Math.round(((1-G.time)%1)*60*60*14);W.age+=skip;W.growCrops();G.time=.005;G.mobs=G.mobs.filter(m=>m.d.passive||m.d.animal);p.food=Math.max(0,p.food-4);
+  if(WX.type===3&&Math.random()<.5)setWeather(1,120);lightRegion();G._lightVer=(G._lightVer||0)+1;musicContext()}
+ if(s.t>=262){G.sleep=null;sleepEl.style.display='none';msg('Good morning!','#ffe08a');updateHUD()}}
+let last=performance.now(),acc=0,fpsT=0,frames=0;const PERF=[];
+function frame(t){acc+=Math.min(100,t-last);last=t;
+ if(state==='play'){const t0=performance.now();let n=0;while(acc>=1000/60){acc-=1000/60;if(!paused){update();n++}}const t1=performance.now();try{draw(ctx,VW,VH,DPR,UI.hoverPanel?null:hoverTile(),!G.fullbright)}catch(e){console.error(e)}const t2=performance.now();PERF.push([t1-t0,t2-t1,n]);if(PERF.length>600)PERF.shift()}
+ else if(state!=='cine'&&!introRunning()){acc=0;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0e0b14';ctx.fillRect(0,0,C.width,C.height)}else acc=0;
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')saveGame();pauseAudio(document.hidden)});
+// first screen: a click is needed before the browser lets the game play sound, then the intro rolls
+function startIntro(){menu.className='';menu.innerHTML='';state='cine';initAudio();document.body.classList.remove('menubg');playIntro(ctx,()=>[VW,VH],()=>{state='title';document.body.classList.add('menubg');showTitle()})}
+state='splash';menu.className='on';menu.innerHTML=`<div class="card splash">${LOGO}<p class=begin>Click or press any key to begin</p></div>`;
+addEventListener('keydown',e=>{if(state==='splash'){e.preventDefault();startIntro()}});
+window.PX={WX,setWeather,wb:BID.workbench,keys:BLOCK_KEYS,v1:LEGACY_ORDERS.v1,get PERF(){return PERF},spawnMob,oreIds:Object.fromEntries(B.filter(b=>b.tx&&(b.tx[0]==='ore'||b.tx[0]==='gemore')).map(b=>[b.id,b.k])),G,newWorld,saveGame,cam,input,setMusic,logIds:B.filter(b=>b.log).map(b=>b.id)};

@@ -1,0 +1,121 @@
+// Pixlz — world storage, tile edits, lighting, liquids, save/load
+import {B,BID,SOLID,PLAT,TRANS,EMIT,OPAQUE,CHUNK,WL,BLOCK_KEYS,LEGACY_ORDERS,WETOK} from './data.js';
+export const LAVA=16;
+export class World{
+ constructor(w,h,seed){this.w=w;this.h=h;this.seed=seed;const n=w*h;
+  this.fg=new Uint8Array(n);this.bg=new Uint8Array(n);this.lq=new Uint8Array(n);
+  this.skyH=new Int16Array(w);this.skyH2=new Int16Array(w);this.skyZ=Math.floor(h*.17);this.surf=new Int16Array(w);this.biome=new Uint8Array(w);
+  this.chests=new Map();this.dirtyT=[];this.lqQ=[];this.lqIn=new Uint8Array(n);this.layers={};this.seaLevel=0;this.spawn={x:0,y:0};
+  this.onBreak=null;this.light=null;this.crops=new Map();this.saplings=new Map();this.age=0;this.ruins=[];this.wrecks=[];this.castles=[];this.cursed=new Set()}
+ inb(x,y){return x>=0&&y>=0&&x<this.w&&y<this.h}
+ get(x,y){if(x<0||x>=this.w||y>=this.h)return BID.bedrock;if(y<0)return 0;return this.fg[y*this.w+x]}
+ wall(x,y){if(!this.inb(x,y))return 0;return this.bg[y*this.w+x]}
+ liq(x,y){if(!this.inb(x,y))return 0;return this.lq[y*this.w+x]}
+ solid(x,y){return SOLID[this.get(x,y)]}
+ markDirty(x,y){const w=this.w;this.dirtyT.push(y*w+x);if(y>0)this.dirtyT.push((y-1)*w+x);const F=BID.fence;
+  for(const dx of[-1,1])if(this.get(x+dx,y)===F){this.dirtyT.push(y*w+x+dx);if(y>0)this.dirtyT.push((y-1)*w+x+dx)}}
+ updateSky(x){const w=this.w,fg=this.fg;let y=0;while(y<this.h&&!OPAQUE[fg[y*w+x]])y++;this.skyH[x]=y;
+  // sky islands sit above skyZ: sunlight below that height ignores them, so they never shade the land
+  let y2=this.skyZ;while(y2<this.h&&!OPAQUE[fg[y2*w+x]])y2++;this.skyH2[x]=y2}
+ computeSky(){for(let x=0;x<this.w;x++)this.updateSky(x)}
+ set(x,y,id){if(!this.inb(x,y))return;const i=y*this.w+x,old=this.fg[i];if(old===id)return;this.fg[i]=id;this.markDirty(x,y);if(this.onSet)this.onSet(i);
+  if(OPAQUE[old]!==OPAQUE[id])this.updateSky(x);this.wake(x,y);
+  if(id&&SOLID[id]&&!WETOK[id])this.lq[i]=0;
+  if(!id||!SOLID[id])this.checkNeighbors(x,y);
+  if(id&&B[id].grav)this.fall(x,y)}
+ setWall(x,y,id){if(!this.inb(x,y))return;const i=y*this.w+x;if(this.bg[i]===id)return;this.bg[i]=id;this.markDirty(x,y);if(this.onSet)this.onSet(i)}
+ fall(x,y){let id=this.get(x,y);if(!B[id].grav)return;let ny=y;while(ny+1<this.h&&!this.fg[(ny+1)*this.w+x])ny++;if(ny!==y){const i=y*this.w+x;this.fg[i]=0;this.markDirty(x,y);this.fg[ny*this.w+x]=id;this.markDirty(x,ny);this.updateSky(x);this.checkNeighbors(x,y)}}
+ checkNeighbors(x,y){ // support rules for plants/torches and falling blocks
+  const up=this.get(x,y-1),dn=this.get(x,y+1);
+  if(B[up].grav)this.fall(x,y-1);
+  if(B[up].deco==='floor'&&!SOLID[this.get(x,y)]&&!B[up].solid&&!(B[up].kelp&&B[this.get(x,y)].kelp))this.breakAt(x,y-1);
+  if(B[up].deco==='torch')this.checkTorch(x,y-1);
+  if(B[dn].deco==='ceil'&&!SOLID[this.get(x,y)])this.breakAt(x,y+1);
+  for(const dx of[-1,1]){const s=this.get(x+dx,y);if(B[s].deco==='torch')this.checkTorch(x+dx,y)}}
+ checkTorch(x,y){if(this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y))return;this.breakAt(x,y)}
+ breakAt(x,y){const id=this.get(x,y);if(!id)return;this.set(x,y,0);if(this.onBreak)this.onBreak(x,y,id)}
+ canSupport(x,y,id){const b=B[id];if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
+ // ---------- liquids ----------
+ wake(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!this.inb(x+dx,y+dy))continue;const i=(y+dy)*this.w+x+dx;if(this.lq[i])this.qL(i)}}
+ qL(i){if(!this.lqIn[i]){this.lqIn[i]=1;this.lqQ.push(i)}}
+ stepLiquids(max,lavaTick){const w=this.w,fg=this.fg,lq=this.lq,inq=this.lqIn;const Q=this.lqQ;if(!Q.length)return;this.lqQ=[];let n=0;
+  for(let qi=0;qi<Q.length;qi++){const i=Q[qi];if(n>=max){this.lqQ.push(i);continue}inq[i]=0;let v=lq[i],lvl=v&15;if(!lvl)continue;
+   const lava=v&LAVA;if(lava&&!lavaTick){this.qL(i);continue}n++;const x=i%w,y=(i/w)|0;let moved=false;
+   if(SOLID[fg[i]]){if(!WETOK[fg[i]])lq[i]=0;continue}
+   if(y<this.h-1){const j=i+w;if(!SOLID[fg[j]]){const u=lq[j];
+     if(u&&((u&LAVA)!==lava)){this.set(x,y+1,BID.obsidian);lq[j]=0;lq[i]=0;this.wake(x,y);continue}
+     const space=8-(u&15);if(space>0){const mv=Math.min(space,lvl);lq[j]=((u&15)+mv)|lava;lvl-=mv;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(j)}}}
+   // sideways: look along the row for somewhere lower (a shallower cell or a drop) and send water there,
+   // so a surface always levels out and thin films slide down slopes instead of hanging on them
+   if(lvl>0){const dirs=Math.random()<.5?[-1,1]:[1,-1],H=this.h;
+    for(const d of dirs){if(!lvl)break;let tj=-1,tk=0,drop=false;
+     for(let k=1;k<=24;k++){const nx=x+d*k;if(nx<0||nx>=w)break;const j=i+d*k;if(SOLID[fg[j]])break;const u=lq[j];
+      if(u&&((u&LAVA)!==lava)){if(k===1){this.set(nx,y,BID.obsidian);lq[j]=0}break}
+      const ul=u&15;if(ul>lvl)break;
+      const b=j+w,dp=y<H-1&&!SOLID[fg[b]]&&(lq[b]&15)<8&&!(lq[b]&&((lq[b]&LAVA)!==lava));
+      if(dp&&ul<8){tj=j;tk=k;drop=true;break}
+      if(ul<lvl-1){tj=j;tk=k;break}
+      if(!ul&&lvl<2&&k>6)break}
+     if(tj<0)continue;const ul=lq[tj]&15;const mv=drop&&tk===1?Math.max(1,Math.min(8-ul,Math.ceil(lvl/2))):1;
+     lq[tj]=(ul+mv)|lava;lvl-=mv;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(tj);if(tj+w<lq.length&&lq[tj+w])this.qL(tj+w)}}
+   // the open ocean is an endless source: sea water below sea level never runs dry
+   if(!lava&&y>=this.seaLevel&&this.biome&&this.biome[x]===0&&this.surf&&y<this.surf[x]&&(lq[i]&15)<8){lq[i]=8;moved=true}
+   if(moved){this.qL(i);if(y>0&&lq[i-w])this.qL(i-w);if(y>0&&x>0&&lq[i-w-1])this.qL(i-w-1);if(y>0&&x<w-1&&lq[i-w+1])this.qL(i-w+1);if(lq[i-1])this.qL(i-1);if(lq[i+1])this.qL(i+1)}}}
+ // ---------- crops ----------
+ plant(x,y,crop){this.set(x,y,BID[crop+'_crop_0']);this.crops.set(y*this.w+x,this.age+2400+Math.floor(Math.random()*1800))}
+ // saplings grow into a full tree once their time comes, if there's room
+ growSaplings(){for(const[i,due]of this.saplings){if(due>this.age)continue;const id=this.fg[i],b=B[id];if(!b.sapling){this.saplings.delete(i);continue}const x=i%this.w,y=(i/this.w)|0;
+  if(this.growTree(x,y+1,b.sapling))this.saplings.delete(i);else this.saplings.set(i,this.age+3600)}}
+ growTree(x,s,type){const T={oak:['oak_log','oak_leaves',6,10],birch:['birch_log','birch_leaves',8,12],pine:['pine_log','pine_leaves',9,15],palm:['palm_log','palm_leaves',8,12],jungle:['jungle_log','jungle_leaves',13,20],mangrove:['mangrove_log','mangrove_leaves',7,10]}[type];if(!T)return false;
+  const lg=BID[T[0]],lf=BID[T[1]],h=T[2]+Math.floor(Math.random()*(T[3]-T[2]+1));for(let k=2;k<=h+2;k++){const id=this.get(x,s-k);if(SOLID[id]||B[id].log)return false}
+  this.set(x,s-1,0);for(let k=1;k<=h;k++)this.set(x,s-k,lg);const ty=s-h,leaf=(X,Y)=>{if(!this.get(X,Y))this.set(X,Y,lf)};
+  if(type==='oak'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+Math.random()*3)leaf(x+dx,ty+dy)}
+  else if(type==='birch'){for(let dy=-4;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx/5+dy*dy/14<1)leaf(x+dx,ty+dy)}
+  else if(type==='pine'){for(let k=0;k<Math.floor(h*.75);k++){const w=Math.floor(k/2.2)+(k%3===2?0:1);for(let dx=-w;dx<=w;dx++)leaf(x+dx,ty-1+k)}leaf(x,ty-2)}
+  else if(type==='palm'){leaf(x,ty-1);for(const d of[-1,1])for(let k=1;k<=4;k++){leaf(x+d*k,ty-1+(k>2?1:0));if(k>=3)leaf(x+d*k,ty+(k>2?1:0))}}
+  else if(type==='mangrove'){this.set(x,s-1,0);for(const d of[-1,1]){if(!this.get(x+2*d,s-1))this.set(x+2*d,s-1,lg);if(!this.get(x+d,s-2))this.set(x+d,s-2,lg)}for(let dy=-2;dy<=1;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/28+dy*dy/4.5<1)leaf(x+dx,ty+dy)}
+  else{for(let dy=-4;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/30+dy*dy/9<1)leaf(x+dx,ty+dy)}
+  return true}
+ growCrops(){for(const[i,next]of this.crops){if(next>this.age)continue;const id=this.fg[i],b=B[id];if(!b.crop||b.crop.st>=3){this.crops.delete(i);continue}
+   const x=i%this.w,y=(i/this.w)|0;this.set(x,y,BID[b.crop.t+'_crop_'+(b.crop.st+1)]);if(b.crop.st+1>=3)this.crops.delete(i);else this.crops.set(i,this.age+2400+Math.floor(Math.random()*1800))}}
+ // ---------- lighting ----------
+ computeLight(rx,ry,rw,rh,sky){const n=rw*rh;if(!this.light||this.light.length<n)this.light=new Float32Array(n);const L=this.light,w=this.w,fg=this.fg,lq=this.lq;
+  if(!this.dec||this.dec.length<n)this.dec=new Float32Array(n);const dec=this.dec;
+  // sunlight thins out with water depth: the deep ocean is black without your own light
+  if(!this.wd||this.wd.length<rw)this.wd=new Int16Array(rw);const wd=this.wd;for(let x=0;x<rw;x++){const wx=rx+x;let d=0;if(wx>=0&&wx<w)for(let yy=ry-1;yy>=0&&d<40;yy--){const v=lq[yy*w+wx];if((v&15)&&!(v&LAVA))d++;else break}wd[x]=d}
+  for(let y=0;y<rh;y++){const wy=ry+y;for(let x=0;x<rw;x++){const wx=rx+x,j=y*rw+x;if(wx<0||wx>=w||wy<0||wy>=this.h){L[j]=wy<0?sky:0;dec[j]=.8;continue}
+   const i=wy*w+wx,id=fg[i];let e=EMIT[id];const l=lq[i];if(l&LAVA)e=Math.max(e,.9);
+   const wet=(l&15)&&!(l&LAVA);wd[x]=wet?wd[x]+1:0;const deep=wet?(wd[x]<5?1:Math.max(0,1-(wd[x]-5)/14)):1;
+   if(wy<this.skyH[wx]||(wy>=this.skyZ&&wy<this.skyH2[wx]))e=Math.max(e,sky*(B[id].leaf?.82:1)*deep);if(wy>=this.layers.hell&&!SOLID[id])e=Math.max(e,.32);
+   L[j]=e;dec[j]=SOLID[id]&&!TRANS[id]?.58:(l&&!(l&LAVA)?.84:(B[id].leaf?.86:.9));if(!SOLID[id]){const wl=WL[this.bg[i]];if(wl&&wl.dark)dec[j]=.74}}}
+  for(let pass=0;pass<2;pass++){
+   for(let y=0;y<rh;y++){const o=y*rw;for(let x=1;x<rw;x++){const j=o+x,v=L[j-1]*dec[j];if(v>L[j])L[j]=v}for(let x=rw-2;x>=0;x--){const j=o+x,v=L[j+1]*dec[j];if(v>L[j])L[j]=v}}
+   for(let x=0;x<rw;x++){for(let y=1;y<rh;y++){const j=y*rw+x,v=L[j-rw]*dec[j];if(v>L[j])L[j]=v}for(let y=rh-2;y>=0;y--){const j=y*rw+x,v=L[j+rw]*dec[j];if(v>L[j])L[j]=v}}}
+  return L}
+ // ---------- save ----------
+ toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed]}}
+ static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
+  const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
+  if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint8Array(256);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
+  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
+  // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
+  {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
+  w.computeSky();w.refillWater();return w}
+ // older saves: refill the water around blocks that sit in a lake, pond or sea
+ refillWater(){const{w,h,fg,lq}=this,wet=i=>{const v=lq[i];return(v&15)>=6&&!(v&LAVA)};
+  for(let pass=0;pass<6;pass++){let n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,id=fg[i];if(!id||!WETOK[id]||lq[i])continue;
+   const up=wet(i-w)||(WETOK[fg[i-w]]&&lq[i-w]),lr=wet(i-1)&&wet(i+1);if(up&&(wet(i-1)||wet(i+1)||lq[i-w]&15)||lr){lq[i]=8;n++}}if(!n)break}}
+}
+const DBN='pixlz',STN='worlds';
+function idb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(DBN,1)}catch(e){rej(e);return}r.onupgradeneeded=()=>r.result.createObjectStore(STN);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+export async function dbPut(key,val){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(STN,'readwrite');t.objectStore(STN).put(val,key);t.oncomplete=()=>res(1);t.onerror=()=>rej(t.error)})}
+export async function dbDel(key){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(STN,'readwrite');t.objectStore(STN).delete(key);t.oncomplete=()=>res(1);t.onerror=()=>rej(t.error)})}
+export async function dbGet(key){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(STN,'readonly');const q=t.objectStore(STN).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+// background saver: copies arrays, hands them to a worker that writes IndexedDB off the main thread
+let saver=null,saveId=0;const pend=new Map();
+function getSaver(){if(saver!==null)return saver;try{const src=`const DBN='${DBN}',STN='${STN}';let db=null;function open(){return new Promise((res,rej)=>{if(db)return res(db);const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore(STN);r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)})}
+onmessage=async e=>{const{id,items}=e.data;try{const d=await open();const t=d.transaction(STN,'readwrite');for(const[k,v]of items)t.objectStore(STN).put(v,k);t.oncomplete=()=>postMessage({id,ok:1});t.onerror=()=>postMessage({id,ok:0})}catch(err){postMessage({id,ok:0})}}`;
+ saver=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));saver.onmessage=e=>{const f=pend.get(e.data.id);pend.delete(e.data.id);if(f)f(e.data.ok)}}catch(e){saver=false}return saver}
+export function saveAsync(items){const s=getSaver();if(!s)return Promise.all(items.map(([k,v])=>dbPut(k,v))).then(()=>1);
+ const id=++saveId,tr=[];for(const[,v]of items)if(v&&typeof v==='object')for(const k in v){const a=v[k];if(a instanceof Uint8Array||a instanceof Int16Array){v[k]=a.slice();tr.push(v[k].buffer)}}
+ return new Promise(res=>{pend.set(id,res);try{s.postMessage({id,items},tr)}catch(e){pend.delete(id);Promise.all(items.map(([k,v])=>dbPut(k,v))).then(()=>res(1),()=>res(0))}})}

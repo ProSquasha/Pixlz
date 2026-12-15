@@ -1,0 +1,198 @@
+// Pixlz — recipe categories, recipe unlocks, and the Index (creature log + tech tree)
+import {IT,R,MOB,B,ANYNAME,TS} from './data.js';
+import {iconURL,blockIconURL,treeIconURL} from './textures.js';
+import {BID} from './data.js';
+import {G} from './entities.js';
+import {drawMobPortrait} from './render.js';
+import {sfx} from './music.js';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------------- recipe tabs ----------------
+export const CATS=[['all','All'],['tools','Tools'],['weapons','Weapons'],['armor','Armor & Gear'],['blocks','Blocks'],['walls','Walls'],['furniture','Furniture & Lights'],['materials','Materials'],['food','Food & Farming'],['potions','Potions & Medicine']];
+export function catOf(k){const it=IT[k];if(!it)return'materials';const t=it.type;
+ if(t==='tool')return it.tool==='sword'||it.tool==='bow'?'weapons':'tools';
+ if(t==='gun'||t==='throw'||t==='ammo'||t==='boomerang')return'weapons';
+ if(t==='armor'||t==='equip')return'armor';
+ if(t==='bucket'||t==='horn')return'tools';
+ if(t==='food'||t==='seed')return'food';
+ if(t==='potion'||t==='essence'||t==='bandage')return'potions';
+ if(t==='wall')return'walls';if(t==='door')return'furniture';
+ if(t==='block'){const b=B[it.place];if(!b)return'blocks';if(b.station||b.chest||b.light||b.door||b.fence||b.bed||b.solid===false)return'furniture';return'blocks'}
+ return'materials'}
+
+// ---------------- unlocks ----------------
+// a recipe unlocks once every ingredient has been held at least once
+let known=null;
+function knownSet(){if(!G.stats)G.stats={kills:0};if(!G.stats.known)return null;if(!known||known._src!==G.stats.known){known=new Set(G.stats.known);known._src=G.stats.known}return known}
+function has(k){const K=knownSet();if(!K)return false;if(k==='oak_planks')return K.has('planks');if(k==='planks')return[...K].some(x=>IT[x]&&IT[x].plank)||K.has('planks');if(k==='WATER')return[...K].some(x=>IT[x]&&IT[x].type==='bucket'&&/water/.test(x));return K.has(k)}
+export const isKnownItem=has;
+export function recipeUnlocked(r){for(const k in r.inp)if(!has(k))return false;return true}
+function countUnlocked(){let n=0;for(const r of R)if(recipeUnlocked(r))n++;return n}
+// record items as acquired; returns how many recipes that newly unlocked
+export function markKnown(keys,quiet){if(!G.stats)return 0;if(!G.stats.known)G.stats.known=[];const K=knownSet();const fresh=[];for(const k of keys)if(k&&IT[k]&&!K.has(k)){K.add(k);G.stats.known.push(k);fresh.push(k)}
+ if(!fresh.length)return 0;const before=G._unlCount??countUnlockedWithout(fresh);const now=countUnlocked();G._unlCount=now;const gained=now-before;
+ if(gained>0&&!quiet){toast('!',`${gained} recipe${gained>1?'s':''} unlocked!`,'unl');sfx('pickup')}return gained}
+function countUnlockedWithout(fresh){const K=knownSet();for(const k of fresh)K.delete(k);const n=countUnlocked();for(const k of fresh)K.add(k);return n}
+function invKeys(p){const out=[];for(const s of p.inv)if(s)out.push(s.k);for(const s of p.armor)if(s)out.push(s.k);return out}
+// called every few frames: picks up new items and creatures near the player
+export function codexTick(cursor){const p=G.player,W=G.world;if(!p||!W)return;
+ if(!G.stats.known){// older saves: start from what the player already owns
+  const keys=invKeys(p);for(const slots of W.chests.values())for(const s of slots)if(s)keys.push(s.k);G.stats.known=[];markKnown(keys,true);G._unlCount=countUnlocked()}
+ if(G._unlCount==null)G._unlCount=countUnlocked();
+ const keys=invKeys(p);if(cursor)keys.push(cursor.k);markKnown(keys,G.tick<60);
+ if(!G.stats.seen)G.stats.seen=[];const seen=G.stats.seen;
+ if(G.tick%60===0)floraScan();
+ for(const m of G.mobs){if(m.dead||seen.includes(m.type)||!MOB[m.type])continue;if(Math.hypot(m.x+m.w/2-(p.x+p.w/2),m.y+m.h/2-(p.y+p.h/2))>12*TS)continue;seen.push(m.type);toast('book',`New Index entry: ${MOB[m.type].n}`,'mob')}}
+
+// ---------------- side notices ----------------
+let tbox=null;
+export function toast(icon,text,kind){if(!tbox){tbox=document.createElement('div');tbox.id='toasts';document.body.appendChild(tbox)}
+ const el=document.createElement('div');el.className='toast '+kind;el.innerHTML=`<span class=ti>${icon==='book'?BOOK:'!'}</span><span>${esc(text)}</span>`;tbox.appendChild(el);
+ setTimeout(()=>el.classList.add('out'),3600);setTimeout(()=>el.remove(),4200);while(tbox.children.length>4)tbox.firstChild.remove()}
+export const BOOK=`<svg class=bookico viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="8" height="10" fill="#2e7a3a"/><rect x="2" y="1" width="2" height="10" fill="#1e5a28"/><rect x="4" y="2" width="5" height="1" fill="#6ac87a"/><rect x="9" y="2" width="1" height="8" fill="#e8e0c8"/><rect x="5" y="5" width="3" height="2" fill="#ffd23a"/><rect x="2" y="10" width="8" height="1" fill="#143e1c"/></svg>`;
+
+// ---------------- creature lore ----------------
+const LORE={
+ slime:['Surface, forests and plains','A wobbling lump of green goo that bounces toward anything warm. Slimes come out by day as well as night, but keep away from torchlight. Their gel lights a good torch.'],
+ zombie:['Surface at night, caves','The restless dead of the old villages, shuffling out after sunset. They climb small ledges and never stop following once they have your scent. Dawn sends them back into the soil.'],
+ rabbit:['Most surface biomes','Skittish and quick, rabbits bolt at the first footstep. Their coats change with the land: brown in the forest, white in the snow, sandy hares in the desert.'],
+ bat:['Caves','Cave bats roost in the dark just below the surface and swarm anyone who wanders in with a light. More nuisance than threat, but they rarely come alone.'],
+ skeleton:['Slate layer','Miners who went too deep and never climbed back out. Their bones still remember the way to swing a pick.'],
+ spider:['Slate and basalt layers','Long-legged hunters that scale any wall and drop from cave ceilings. Their silk is prized for bowstrings.'],
+ scorpion:['Desert, catacombs','Armored desert stingers that burrow in warm sand. Slow to anger, painful to argue with.'],
+ wolf:['Tundra and mountains','Grey hunters of the cold places that travel in pairs and circle their prey before lunging. Their hides keep out the worst of the frost.'],
+ sentinel:['Sky islands','Cloud-wrought guardians with feathered wings, set above the world to watch over the sky castles. Legend says they were made to serve whoever carried celestium, and they still let its bearers pass in peace. Strike one, and the old oath is broken.'],
+ fairy:['Sky islands','Little orbs of living light on butterfly wings that drift just above the island grass. They are shy, harmless, and gone the moment you reach for one.'],
+ golem:['Sky castles','Skystone given purpose by the castle builders. Each golem was carved to guard one hall, and it will walk those grounds until it crumbles. Its eyes still burn with the gold of the builders\' old magic.'],
+ wraith:['The abyss','Shapes of pale smoke that pass through rock as if it were air. Some say they are the echoes of everything the deep has swallowed.'],
+ imp:['The underworld','Small horned fire spirits that hurl flame and cackle as they do it. They breed in the lava light and hate the cold.'],
+ lava_slime:['The underworld','A slime that wandered too close to the lava and kept the heat. It splashes molten rock with every bounce.'],
+ missing:['Far below the surface','No one who has met The Missing can say what it looks like. Explorers who go very deep sometimes find their lights flickering and hear footsteps that stop when theirs do. Do not stand still.'],
+ goat:['Mountains','Sure-footed climbers of the high slopes. Males grow curling horns and are not afraid to use them on anything that crowds them.'],
+ desert_slime:['Deserts','A slime baked orange by the desert sun. It leaves a trail of ash and embers when it hops and hits harder than its cooler cousins. Rain makes it tremble and hiss steam, and water is the end of it.'],
+ ice_slime:['Tundra and mountains','A slime with frost in its core, slick and cold to the touch. It leaves a chill wherever it lands.'],
+ deer:['Forests','Graceful forest grazers that flee at the first sign of trouble. Pursue a buck too far and he will lower his antlers and charge.'],
+ buffalo:['Plains','Huge, shaggy grazers that roam the prairie in herds. Harm one and the whole herd remembers.'],
+ alligator:['Swamps','Patient ambushers that lie still at the water\'s edge looking like a log. They bite once, hard, then slip back into the murk.'],
+ mummy:['Desert ruins and catacombs','The kings and priests of the desert, wrapped and buried with their treasure. Disturb a cursed chest and they rise to take it back.'],
+ shark:['Open ocean','The ocean\'s great hunter. Sharks circle swimmers from below and strike without warning, though they are rarer than the old sailors claim.'],
+ castaway:['Shipwrecks, ocean','Sailors lost with their ships, still drifting near the wrecks they went down with. Their eyes glow red in the deep water, and they guard the cargo they never delivered.'],
+ jellyfish:['Ocean','Drifting bells of pink, blue or orange that rise and sink with their own slow pulse. They never chase you, but brush against one and you will feel the sting.'],
+ sparrow:['Forests and plains','A small brown songbird that flits between the treetops in loose flocks.'],
+ cardinal:['Forests','Bright red and easy to spot, the cardinal\'s whistle carries across the woods at dawn.'],
+ blue_jay:['Forests','A loud, clever blue bird that scolds anything that comes near its trees.'],
+ crow:['Plains, swamps and coasts','Black-feathered and watchful. Crows gather wherever there is something to scavenge.'],
+ vulture:['Deserts','Broad-winged scavengers that ride the desert heat in slow circles, waiting.'],
+ eagle:['Mountains','The largest raptor in the skies, nesting on the highest peaks and hunting the slopes below. A tamed eagle will fight anything that attacks you.'],
+ snowy_owl:['Tundra','A white owl of the frozen lands, silent in flight and nearly invisible against the snow.'],
+ barn_owl:['Forests at night','A pale-faced night hunter whose screech echoes through the dark woods.'],
+ toucan:['Jungles','Its huge, colourful bill is lighter than it looks. Toucans hop between the jungle branches looking for fruit.'],
+ macaw:['Jungles','Brilliant red, blue or green, macaws are the loudest birds in the jungle and can be tamed with patience.'],
+ seagull:['Ocean coasts and beaches','Noisy white seabirds that glide over the waves and land on the beach to strut about and peck at the sand for anything edible.'],
+ osprey:['Ocean','A fish hawk with a white head and dark wings. It watches from high above and plunges to snatch fish swimming near the surface. Offer it raw fish and, with patience, it will trust you and defend you in a fight.'],
+ hawk:['Plains and deserts','A keen-eyed raptor that dives on rabbits from high above. A tamed hawk will follow you around and perch on command.'],
+ cockatoo:['Jungles','A crested white parrot that raises its yellow crown when it is excited or alarmed.'],
+ red_fox:['Forests and plains','A clever russet hunter. Feed one berries or meat and it may follow you home. Two tame foxes can raise kits.'],
+ tundra_fox:['Tundra and mountains','The white fox of the snowfields, its thick coat perfect for the cold. Breed one with a red fox and the kits may come out cream.'],
+ cream_fox:['Bred only','A rare pale fox born only from a red and a tundra parent. No one has ever found one in the wild.'],
+ bluegill:['Forest and plains lakes','A small, round panfish that bites eagerly. A beginner\'s catch.'],
+ bass:['Forest, plains and swamp waters','A strong fighter that hits a lure hard and pulls harder.'],
+ perch:['Forest lakes and cold water','Striped and spiny, perch school together in cool, clear lakes.'],
+ gar:['Forest lakes and jungle rivers','A long, toothy fish with armored scales that has barely changed in a million years.'],
+ trout:['Plains, tundra and mountain water','A speckled cold-water fish that favours clear, fast streams.'],
+ crappie:['Plains lakes','A flat, silvery panfish that gathers around sunken branches.'],
+ piranha:['Jungle rivers','Small, fearless and full of teeth. Piranhas will bite a swimmer, so it is best to fish for them from the bank.'],
+ catfish:['Jungle and swamp waters','A whiskered bottom-dweller that grows huge in muddy water.'],
+ cod:['Ocean','A common ocean fish found in great numbers along the coasts.'],
+ seabass:['Ocean','A prized ocean fish with firm white flesh.'],
+ tuna:['Deep ocean','Fast, powerful and heavy. Landing a tuna takes a steady hand and a strong line.'],
+ swordfish:['Deep ocean','The rarest catch in the sea. Its long bill can be forged into a blade.'],
+ small_fry:['Desert oases and shallow pools','Tiny fish too small to keep. They scatter at the slightest ripple.'],
+};
+// ---------------- flora ----------------
+// [key, name, kind, blocks that reveal it, found in, description]
+const FLORA=[
+ ['oak','Oak Tree','tree',['oak_log','oak_leaves'],'Forests and plains','The everyday tree of the temperate lands. Its logs make oak planks, and its leaves now and then drop an apple or a sapling.'],
+ ['birch','Birch Tree','tree',['birch_log','birch_leaves'],'Forests','A slender white-barked tree with bright leaves. Birch planks are pale and smooth, good for bright rooms.'],
+ ['pine','Pine Tree','tree',['pine_log','pine_leaves'],'Tundra and mountains','A tall evergreen that keeps its needles through the worst winters. Its planks are a warm, darker brown.'],
+ ['palm','Palm Tree','tree',['palm_log','palm_leaves'],'Beaches, oases and deserts','A leaning trunk topped with broad fronds. Shake its leaves loose and you may find sweet dates among them.'],
+ ['jungle','Jungle Tree','tree',['jungle_log','jungle_leaves'],'Jungles','A towering hardwood that forms the jungle canopy. Its reddish planks make striking floors and doors.'],
+ ['mangrove','Mangrove Tree','tree',['mangrove_log','mangrove_leaves'],'Swamps','A tree that stands in the water on tangled roots. Its dark planks are tough, and its wood burns into good charcoal.'],
+ ['grass','Tall Grass','plant',['tall_grass'],'Forests and plains','Ordinary grass, swaying in the breeze. Cut it for plant fiber, the start of rope and string.'],
+ ['prairie','Prairie Grass','plant',['prairie_tallgrass'],'Plains','Long golden grass that ripples across the prairie where the buffalo graze.'],
+ ['swampgrass','Swamp Grass','plant',['swamp_tallgrass'],'Swamps','Coarse, dark grass that crowds the muddy banks of the swamp.'],
+ ['beachgrass','Dried Beach Grass','plant',['beach_grass'],'Beaches','Sun-bleached tufts that cling to the sand along the coast.'],
+ ['flowers','Wildflowers','plant',['flower_red','flower_yellow','flower_blue'],'Forests and plains','Red, yellow and blue blooms scattered through the meadows. Pretty, and handy for dyes and decoration.'],
+ ['berry','Berry Bush','plant',['berry_bush'],'Forests','A low bush heavy with red berries, a quick snack and a fox\'s favourite treat.'],
+ ['mushroom','Mushroom','plant',['mushroom_plant'],'Forests and caves','A red-capped mushroom that grows in the shade. Edible, and useful in stews and potions.'],
+ ['glowshroom','Glowshroom','plant',['glowshroom'],'Deep caves','A mushroom that glows soft blue in the dark. Carry one for a little light, even underwater.'],
+ ['vine','Vine','plant',['vine'],'Jungles','Green creepers hanging from the jungle canopy. Cut them for plant fiber.'],
+ ['cactus','Cactus','plant',['cactus'],'Deserts','A spiny column that stores water in the driest places. Mind the needles.'],
+ ['deadbush','Dead Bush','plant',['dead_bush'],'Deserts','A dry, twiggy shrub. Break it for sticks.'],
+ ['pear','Prickly Pear','plant',['prickly_pear_plant'],'Deserts','A paddle-shaped cactus that bears sweet fruit, if you can get past the spines.'],
+ ['aloe','Aloe','plant',['aloe_plant'],'Deserts and oases','A fleshy desert plant whose soothing sap is brewed into the fire resistance potion.'],
+ ['onion','Wild Onion','plant',['wild_onion','onion_crop_0','onion_crop_1','onion_crop_2','onion_crop_3'],'Plains and forests','A wild onion with round purple flower heads. Pick it for onion seeds to grow your own.'],
+ ['carrot','Wild Carrot','plant',['wild_carrot','carrot_crop_0','carrot_crop_1','carrot_crop_2','carrot_crop_3'],'Plains and forests','Feathery leaves over a thin wild root. Its seeds grow into proper carrots on farmland.'],
+ ['wheat','Wheat','plant',['wheat_crop_0','wheat_crop_1','wheat_crop_2','wheat_crop_3'],'Farmland','A golden grain grown from wheat seeds on tilled soil. Grind it into flour for dough and bread.'],
+ ['hemp','Hemp','plant',['wild_hemp','hemp_crop_0','hemp_crop_1','hemp_crop_2','hemp_crop_3'],'Jungles','A tall plant with fan-shaped leaves. Its fibers spin into cloth, and its seeds grow on farmland.'],
+ ['cattail','Cattail','plant',['cattail'],'Swamps','Tall reeds with brown, sausage-shaped heads that grow at the water\'s edge.'],
+ ['seagrass','Seagrass','plant',['seagrass'],'Ocean floor','Short green blades that carpet the shallow seafloor and sway with the current.'],
+ ['kelp','Tall Seaweed','plant',['kelp','kelp_top'],'Ocean floor','Long ribbons of seaweed rising from the seabed. Salt and dry it at a prep table for a plentiful, if unfilling, snack.'],
+ ['coral','Coral','plant',['coral_red','coral_pink','coral_yellow','coral_purple'],'Ocean floor','Branch, brain, fan and tube corals in bright colours. Collect them to decorate your own reef.'],
+];
+const FLORA_BY=new Map();for(const f of FLORA)for(const k of f[3])if(BID[k]!=null)FLORA_BY.set(BID[k],f);
+function floraIcon(f){return f[2]==='tree'?treeIconURL(BID[f[3][0]],BID[f[3][1]]):blockIconURL(BID[f[3].length>1&&/crop/.test(f[3][f[3].length-1])&&!/wild/.test(f[3][0])?f[3][3]:f[3][0]])}
+function floraScan(){const p=G.player,W=G.world;if(!G.stats.flora)G.stats.flora=[];const seen=G.stats.flora;const cx=Math.floor((p.x+6)/TS),cy=Math.floor((p.y+20)/TS);
+ for(let y=cy-12;y<=cy+12;y++)for(let x=cx-20;x<=cx+20;x++){const f=FLORA_BY.get(W.get(x,y));if(f&&!seen.includes(f[0])){seen.push(f[0]);toast('book',`New Index entry: ${f[1]}`,'mob')}}}
+const PORT=new Map();function portrait(type){if(!PORT.has(type)){let url='';try{url=drawMobPortrait(type)}catch(e){url=''}PORT.set(type,url)}return PORT.get(type)}
+
+// ---------------- tech tree ----------------
+let TREE=null;
+function buildTree(){const byOut=new Map();R.forEach(r=>{if(!byOut.has(r.out))byOut.set(r.out,[]);byOut.get(r.out).push(r)});
+ const depth=new Map(),busy=new Set();
+ const dep=k=>{if(k==='WATER')return 0;if(depth.has(k))return depth.get(k);const rs=byOut.get(k);if(!rs||busy.has(k)){depth.set(k,0);return 0}busy.add(k);let d=0;for(const i in rs[0].inp)if(i!==k)d=Math.max(d,dep(i));busy.delete(k);depth.set(k,d+1);return d+1};
+ for(const k of byOut.keys())dep(k);
+ const kids=new Map(),addKid=(p,c)=>{if(!kids.has(p))kids.set(p,[]);if(!kids.get(p).includes(c))kids.get(p).push(c)};
+ for(const[k,rs]of byOut){const inp=Object.keys(rs[0].inp).map(i=>i==='oak_planks'?'planks':i).filter(i=>i!=='WATER'&&i!==k);if(!inp.length)continue;
+  inp.sort((a,b)=>(dep(b)-dep(a))||((a==='planks'||a==='rope')-(b==='planks'||b==='rope')));addKid(inp[0],k)}
+ const size=k=>(kids.get(k)||[]).reduce((n,c)=>n+1+size(c),0);
+ const roots=[...kids.keys()].filter(k=>!byOut.has(k)||dep(k)===0).sort((a,b)=>size(b)-size(a));
+ TREE={byOut,kids,roots}}
+function nodeHTML(k,lvl){const kids=(TREE.kids.get(k)||[]).slice().sort((a,b)=>(IT[a]?.n||a).localeCompare(IT[b]?.n||b));
+ const rs=TREE.byOut.get(k),unl=rs?rs.some(recipeUnlocked)||has(k):has(k);const name=unl?(ANYNAME[k]||IT[k]?.n||k):'???';
+ let tipT;if(rs){const r=rs[0];const parts=Object.entries(r.inp).map(([i,n])=>has(i)?`${n} ${esc(ANYNAME[i]||IT[i]?.n||i)}`:`${n} ???`).join(', ');tipT=unl?`<b>${esc(name)}</b><br>Made from ${parts}${r.st!=='none'?' at '+esc(stationName(r.st)):''}`:`<b>Locked</b><br>Needs ${parts}`}else tipT=unl?`<b>${esc(name)}</b><br>A raw material`:'<b>Not found yet</b><br>Gather it in the world to reveal it';
+ const icon=`<span class="tn-ic${unl?'':' lk'}"><img src="${iconURL(IT[k]?k:'planks')}" alt="">${unl?'':'<b>?</b>'}</span>`;
+ const row=`<span class="tn${unl?'':' lk'}" data-tip="${tipT.replace(/"/g,'&quot;')}">${icon}${esc(name)}</span>`;
+ return`<li>${row}${kids.length?`<ul>${kids.map(c=>nodeHTML(c,lvl+1)).join('')}</ul>`:''}</li>`}
+function stationName(s){return{workbench:'a Workbench',furnace:'a Furnace',anvil:'an Anvil',forge:'a Forge',star_altar:'a Star Altar',prep_table:'a Prep Table'}[s]||s}
+
+// ---------------- the Index window ----------------
+let box=null,tab='mobs',sel=null,fsel=null;
+export const indexOpen=()=>!!box&&!box.classList.contains('hidden');
+export function openIndex(){if(!box){box=document.createElement('div');box.id='codex';box.className='hidden';document.body.appendChild(box);
+  box.addEventListener('mousedown',e=>{e.stopPropagation();const t=e.target.closest('[data-ct]');if(t){tab=t.dataset.ct;render();return}const m=e.target.closest('[data-mob]');if(m){sel=m.dataset.mob;render();return}const fl=e.target.closest('[data-fl]');if(fl){fsel=fl.dataset.fl;render();return}if(e.target.closest('[data-cx]'))closeIndex()});
+  box.addEventListener('wheel',e=>e.stopPropagation(),{passive:true})}
+ box.classList.remove('hidden');sfx('click');render()}
+export function closeIndex(){if(box)box.classList.add('hidden')}
+function render(){const seen=new Set(G.stats.seen||[]),types=Object.keys(MOB),found=types.filter(t=>seen.has(t)).length;
+ if(!TREE)buildTree();const unl=R.filter(recipeUnlocked).length;
+ let body='';
+ if(tab==='mobs'){if(!sel||!seen.has(sel))sel=types.find(t=>seen.has(t))||null;
+  const grid=types.map(t=>{const s=seen.has(t);return`<button class="cx-m${s?'':' lk'}${t===sel?' on':''}" ${s?`data-mob="${t}"`:''} title="${s?esc(MOB[t].n):'Undiscovered'}">${s&&portrait(t)?`<img src="${portrait(t)}" alt="">`:'<b>?</b>'}<span>${s?esc(MOB[t].n):'???'}</span></button>`}).join('');
+  let det='<p class=mut>Get close to a creature to add it to the Index.</p>';
+  if(sel){const d=MOB[sel],L=LORE[sel]||['Unknown',''];const kind=d.passive?'Passive':d.animal&&!d.dmg?'Passive':d.animal?'Neutral':'Hostile';
+   const drops=(d.drops||[]).map(([k,a,b,ch])=>`${esc(IT[k]?.n||k)}${ch<1?` (${Math.round(ch*100)}%)`:''}`).join(', ')||'Nothing';
+   det=`<div class=cx-head>${portrait(sel)?`<img src="${portrait(sel)}" alt="">`:''}<div><h2>${esc(d.n)}</h2><span class="cx-tag ${kind.toLowerCase()}">${kind}</span></div></div>
+    <dl><dt>Found in</dt><dd>${esc(L[0])}</dd><dt>Health</dt><dd>${d.hp}</dd>${d.dmg?`<dt>Damage</dt><dd>${d.dmg}</dd>`:''}<dt>Drops</dt><dd>${drops}</dd></dl><p class=lore>${esc(L[1])}</p>`}
+  body=`<div class=cx-mobs><div class=cx-grid>${grid}</div><div class=cx-det>${det}</div></div>`}
+ else if(tab==='flora'){const fs=new Set(G.stats.flora||[]);if(!fsel||!fs.has(fsel))fsel=FLORA.find(f=>fs.has(f[0]))?.[0]||null;
+  const grid=FLORA.map(f=>{const s=fs.has(f[0]);return`<button class="cx-m${s?'':' lk'}${f[0]===fsel?' on':''}" ${s?`data-fl="${f[0]}"`:''} title="${s?esc(f[1]):'Undiscovered'}">${s?`<img src="${floraIcon(f)}" alt="" class="${f[2]}">`:'<b>?</b>'}<span>${s?esc(f[1]):'???'}</span></button>`}).join('');
+  let det='<p class=mut>Walk near a tree or plant to add it to the Index.</p>';const f=FLORA.find(x=>x[0]===fsel);
+  if(f)det=`<div class=cx-head><img src="${floraIcon(f)}" alt="" class="${f[2]}"><div><h2>${esc(f[1])}</h2><span class="cx-tag passive">${f[2]==='tree'?'Tree':'Plant'}</span></div></div><dl><dt>Found in</dt><dd>${esc(f[4])}</dd></dl><p class=lore>${esc(f[5])}</p>`;
+  body=`<div class=cx-mobs><div class=cx-grid>${grid}</div><div class=cx-det>${det}</div></div>`}
+ else body=`<p class=mut>Raw materials run down the left; follow each line right to see what they turn into. Gray entries marked ? are still locked: pick up their ingredients to reveal them. Hover an entry to see its recipe.</p><div class=htwrap><ul class=htree>${TREE.roots.map(k=>nodeHTML(k,0)).join('')}</ul></div>`;
+ const sc=box.querySelector('.cx-body')?.scrollTop||0;
+ box.innerHTML=`<div class=cx-top><h1>${BOOK} Index</h1><div class=tabs><button data-ct=mobs class="${tab==='mobs'?'on':''}">Creatures <small>${found}/${types.length}</small></button><button data-ct=flora class="${tab==='flora'?'on':''}">Flora <small>${(G.stats.flora||[]).length}/${FLORA.length}</small></button><button data-ct=tree class="${tab==='tree'?'on':''}">Tech Tree <small>${unl}/${R.length}</small></button></div><button class=cx-x data-cx aria-label="Close">✕</button></div><div class=cx-body>${body}</div>`;
+ box.querySelector('.cx-body').scrollTop=sc}

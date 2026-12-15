@@ -1,0 +1,162 @@
+// Pixlz — co-op over WebRTC. One player hosts and runs the world; a friend joins with a short code.
+// The host is in charge of the world, water, mobs, chests and time. Each player moves their own character.
+import {G,spawnMob,hurtMob,hurtPlayer,dropItem,msg} from './entities.js';
+import {TS,B,MOB,IT} from './data.js';
+
+export const NET={on:false,host:false,client:false,code:'',status:'',peerName:'',conn:null};
+const PEERJS='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const PREFIX='pixlz-coop-';
+let api=null;export function netInit(a){api=a}
+const send=o=>{if(NET.conn)NET.conn.send(o)};
+NET.send=send;
+const setStatus=s=>{NET.status=s;if(api&&api.onStatus)api.onStatus(s)};
+
+// ---------------- transport: a reliable, ordered data channel with chunking for big messages ----------------
+function wrap(raw){const T={raw,onmsg:null,onclose:null,parts:{},q:[],busy:false,nid:0};
+ T.send=o=>{const s=JSON.stringify(o);if(s.length<=60000){T.q.push(s)}else{const id=++T.nid,n=Math.ceil(s.length/60000);for(let k=0;k<n;k++)T.q.push(JSON.stringify({t:'_c',id,k,n,s:s.slice(k*60000,(k+1)*60000)}))}pump()};
+ const pump=async()=>{if(T.busy)return;T.busy=true;try{while(T.q.length){if(!raw.open()){T.q.length=0;break}while(raw.buffered()>1<<20)await new Promise(r=>setTimeout(r,15));raw.send(T.q.shift())}}finally{T.busy=false}};
+ raw.onmessage=s=>{let o;try{o=JSON.parse(s)}catch(e){return}
+  if(o.t==='_c'){const P=T.parts[o.id]||(T.parts[o.id]={n:o.n,got:0,a:[]});P.a[o.k]=o.s;P.got++;if(api&&api.onProgress&&P.n>4)api.onProgress(P.got/P.n);if(P.got===P.n){delete T.parts[o.id];try{o=JSON.parse(P.a.join(''))}catch(e){return}}else return}
+  if(T.onmsg)T.onmsg(o)};
+ raw.onclose=()=>{if(T.onclose)T.onclose()};return T}
+
+// a direct RTCPeerConnection with signalling over a BroadcastChannel: for testing two windows on one computer (?coop=local)
+function localPeer(code,isHost,onConn){const bc=new BroadcastChannel('pixlz-sig-'+code),pc=new RTCPeerConnection({iceServers:[]});
+ const raw={send:s=>dc.send(s),buffered:()=>dc?dc.bufferedAmount:0,open:()=>dc&&dc.readyState==='open',onmessage:null,onclose:null,close:()=>{try{pc.close()}catch(e){}bc.close()}};let dc=null;
+ const hook=d=>{dc=d;d.onopen=()=>onConn(raw);d.onmessage=e=>raw.onmessage&&raw.onmessage(e.data);d.onclose=()=>raw.onclose&&raw.onclose()};
+ pc.onicecandidate=e=>{if(e.candidate)bc.postMessage({k:'ice',from:isHost,c:e.candidate.toJSON()})};
+ bc.onmessage=async e=>{const m=e.data;if(m.from===isHost)return;
+  if(m.k==='hello'&&isHost){const d=pc.createDataChannel('g',{ordered:true});hook(d);const of=await pc.createOffer();await pc.setLocalDescription(of);bc.postMessage({k:'offer',from:isHost,sdp:pc.localDescription.toJSON()})}
+  else if(m.k==='offer'&&!isHost){await pc.setRemoteDescription(m.sdp);const an=await pc.createAnswer();await pc.setLocalDescription(an);bc.postMessage({k:'answer',from:isHost,sdp:pc.localDescription.toJSON()})}
+  else if(m.k==='answer'&&isHost)await pc.setRemoteDescription(m.sdp);
+  else if(m.k==='ice'){try{await pc.addIceCandidate(m.c)}catch(e){}}};
+ if(!isHost){pc.ondatachannel=e=>hook(e.channel);bc.postMessage({k:'hello',from:isHost})}
+ return {close:raw.close}}
+
+// PeerJS: a free public broker introduces the two browsers, then they talk directly
+let peerLib=null;
+function loadPeerJS(){if(window.Peer)return Promise.resolve(window.Peer);if(peerLib)return peerLib;
+ peerLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src=PEERJS;s.onload=()=>window.Peer?res(window.Peer):rej(new Error('PeerJS missing'));s.onerror=()=>rej(new Error('blocked'));document.head.appendChild(s)});return peerLib}
+function peerRaw(c){const raw={send:s=>c.send(s),buffered:()=>c.dataChannel?c.dataChannel.bufferedAmount:0,open:()=>c.open,onmessage:null,onclose:null,close:()=>{try{c.close()}catch(e){}}};
+ c.on('data',d=>raw.onmessage&&raw.onmessage(typeof d==='string'?d:JSON.stringify(d)));c.on('close',()=>raw.onclose&&raw.onclose());c.on('error',()=>raw.onclose&&raw.onclose());return raw}
+const local=()=>/[?&]coop=local/.test(location.search);
+function canNet(){return typeof RTCPeerConnection!=='undefined'&&!/(^|\.)claudeusercontent\.com$|(^|\.)claude\.ai$/.test(location.hostname)}
+let peer=null,lp=null;
+function closeAll(){try{if(NET.conn)NET.conn.raw.close()}catch(e){}try{if(peer)peer.destroy()}catch(e){}try{if(lp)lp.close()}catch(e){}peer=null;lp=null;NET.conn=null}
+const newCode=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
+const NOT_HERE='Co-op needs the game opened from its own web address (GitHub Pages, itch.io or a local server). The Claude preview blocks the connection.';
+
+// ---------------- hosting ----------------
+export async function startHost(){if(NET.on)return;if(!canNet()){setStatus(NOT_HERE);return}
+ NET.code=newCode();NET.host=true;NET.on=true;G.net=NET;setStatus('Preparing the world for co-op…');
+ try{await baseline()}catch(e){console.error(e);stopNet();setStatus('Could not prepare the world for co-op');return}
+ if(!NET.on)return;
+ const accept=raw=>{if(NET.conn){raw.send(JSON.stringify({t:'full'}));setTimeout(()=>raw.close(),300);return}const T=wrap(raw);NET.conn=T;T.onmsg=hostMsg;T.onclose=()=>{if(NET.conn===T){NET.conn=null;G.remotes=[];setStatus(`Hosting · code ${NET.code} · ${NET.peerName||'Your friend'} left`);msg(`${NET.peerName||'Your friend'} left the world`,'#ffb070')}};setStatus(`Hosting · code ${NET.code} · connecting…`)};
+ if(local()){lp=localPeer(NET.code,true,accept);setStatus(`Hosting · code ${NET.code} · waiting for a friend`);return}
+ try{const Peer=await loadPeerJS();peer=new Peer(PREFIX+NET.code);
+  peer.on('open',()=>setStatus(`Hosting · code ${NET.code} · waiting for a friend`));
+  peer.on('connection',c=>c.on('open',()=>accept(peerRaw(c))));
+  peer.on('error',e=>{const t=e&&e.type;setStatus(t==='unavailable-id'?'That code is taken, try again':/network|server-error|socket/.test(t||'')?'Could not reach the matchmaking server. Check your connection, or host from a normal web address':'Connection problem: '+(t||'unknown'))})}
+ catch(e){stopNet();setStatus(NOT_HERE)}}
+export function stopNet(){closeAll();NET.on=false;NET.host=false;NET.client=false;NET.code='';G.net=null;G.remotes=[];NET.base=null;setStatus('')}
+
+// the world as freshly generated from its seed: a friend makes the same one, so only the differences travel
+async function baseline(){const W=G.world;if(NET.base&&NET.base.seed===W.seed&&NET.base.w===W.w)return;NET.base=await api.generate(W.seed,W.w,W.h,()=>{})}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+function encLayer(cur,base){// runs of changed cells, or the whole layer run-length coded, whichever is smaller
+ const runs=[];let n=0;for(let i=0;i<cur.length;){if(cur[i]===base[i]){i++;continue}let j=i+1,gap=0;while(j<cur.length&&gap<=8){if(cur[j]!==base[j])gap=0;else gap++;j++}j-=gap;runs.push([i,j-i]);n+=8+(j-i);i=j}
+ const rle=[];let m=0;for(let i=0;i<cur.length;){const v=cur[i];let c=1;while(i+c<cur.length&&cur[i+c]===v&&c<65535)c++;rle.push(v,c&255,c>>8);i+=c;m+=3}
+ if(n<=m){const u=new Uint8Array(n),dv=new DataView(u.buffer);let o=0;for(const[s,l]of runs){dv.setUint32(o,s,true);dv.setUint32(o+4,l,true);u.set(cur.subarray(s,s+l),o+8);o+=8+l}return{m:'d',b:b64(u)}}
+ return{m:'r',b:b64(Uint8Array.from(rle))}}
+function decLayer(enc,arr){const u=unb64(enc.b);if(enc.m==='d'){const dv=new DataView(u.buffer);for(let o=0;o<u.length;){const s=dv.getUint32(o,true),l=dv.getUint32(o+4,true);arr.set(u.subarray(o+8,o+8+l),s);o+=8+l}}
+ else{let p=0;for(let o=0;o<u.length;o+=3){const v=u[o],c=u[o+1]|(u[o+2]<<8);arr.fill(v,p,p+c);p+=c}}}
+function welcome(){const W=G.world,B0=NET.base;
+ return{t:'welcome',seed:W.seed,w:W.w,h:W.h,size:G.size,name:'Host',fg:encLayer(W.fg,B0.fg),bg:encLayer(W.bg,B0.bg),lq:encLayer(W.lq,B0.lq),
+  meta:{chests:[...W.chests.entries()],crops:[...W.crops.entries()],saplings:[...W.saplings.entries()],age:W.age,ruins:W.ruins,wrecks:W.wrecks,castles:W.castles,warps:W.warps||[],cursed:[...W.cursed],spawn:W.spawn},
+  time:G.time,weather:api.weatherState(),host:pstate(G.player)}}
+export function applyWelcome(world,o){decLayer(o.fg,world.fg);decLayer(o.bg,world.bg);decLayer(o.lq,world.lq);const m=o.meta;
+ world.chests=new Map(m.chests);world.crops=new Map(m.crops);world.saplings=new Map(m.saplings);world.age=m.age;world.ruins=m.ruins;world.wrecks=m.wrecks;world.castles=m.castles;world.warps=m.warps;world.cursed=new Set(m.cursed);world.spawn=m.spawn;world.computeSky()}
+
+// ---------------- joining ----------------
+export async function startJoin(code,name){if(NET.on)return;if(!canNet()){setStatus(NOT_HERE);return}code=(code||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length<4){setStatus('Type the code your friend sees');return}
+ NET.code=code;NET.client=true;NET.on=true;NET.myName=name||'Friend';G.net=NET;setStatus('Connecting…');
+ const go=raw=>{const T=wrap(raw);NET.conn=T;T.onmsg=clientMsg;T.onclose=()=>{if(NET.conn===T){NET.conn=null;api.onHostLost()}};send({t:'hello',name:NET.myName});setStatus('Connected. Downloading the world…')};
+ if(local()){lp=localPeer(code,false,go);return}
+ try{const Peer=await loadPeerJS();peer=new Peer();peer.on('open',()=>{const c=peer.connect(PREFIX+code,{reliable:true,serialization:'raw'});c.on('open',()=>go(peerRaw(c)))});
+  peer.on('error',e=>{setStatus(e&&e.type==='peer-unavailable'?'No world is hosted with that code':'Connection problem: '+(e&&e.type||'unknown'));stopNet()})}
+ catch(e){stopNet();setStatus(NOT_HERE)}}
+
+// ---------------- what each side sends ----------------
+const pstate=p=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10,vx:+p.vx.toFixed(2),vy:+p.vy.toFixed(2),face:p.face,walk:+(p.walk||0).toFixed(2),ground:p.ground?1:0,crawl:p.crawl?1:0,climb:p.climb?1:0,
+ useT:p.useT|0,useDur:p.useDur|0,bl:p.blocking?1:0,ba:+(p.blockA||0).toFixed(2),dead:p.dead?1:0,inv0:p.inv0|0,held:p.inv[p.sel]?p.inv[p.sel].k:null,armor:p.armor.map(a=>a?a.k:null),chute:p.chute?1:0,ride:p.riding?1:0,hp:p.hp});
+function remoteFrom(s,name){let r=(G.remotes||[])[0];if(!r){r={remote:1,name,w:12,h:40,x:s.x,y:s.y,so:0,inv:[null],sel:0,armor:[null,null,null,null],mine:{x:-1,y:-1,p:0}};G.remotes=[r]}
+ r.tx=s.x;r.ty=s.y;r.vx=s.vx;r.vy=s.vy;r.face=s.face;r.walk=s.walk;r.ground=!!s.ground;r.crawl=!!s.crawl;r.climb=!!s.climb;r.useT=s.useT;r.useDur=s.useDur||1;r.blocking=!!s.bl;r.blockA=s.ba;r.dead=!!s.dead;r.inv0=s.inv0;r.hp=s.hp;
+ r.inv[0]=s.held&&IT[s.held]?{k:s.held,n:1}:null;r.armor=s.armor.map(k=>k&&IT[k]?{k,n:1}:null);r.chute=s.chute?{t:20}:null;r.name=name;if(r.x==null||Math.hypot(r.x-s.x,r.y-s.y)>200){r.x=s.x;r.y=s.y}return r}
+const MOBSKIP=new Set(['d','home','swingHit','hit','owner','target','path','hook','line']);
+function mobPack(m){const o={};for(const k in m){if(MOBSKIP.has(k))continue;const v=m[k];const t=typeof v;if(t==='number')o[k]=Math.round(v*100)/100;else if(t==='string'||t==='boolean')o[k]=v}return o}
+function projPack(q){const o={};for(const k in q){const v=q[k],t=typeof v;if(t==='number')o[k]=Math.round(v*100)/100;else if(t==='string'||t==='boolean')o[k]=v}return o}
+function lqRegion(cx,cy){const W=G.world,w=110,h=76,x0=Math.max(0,Math.min(W.w-w,Math.floor(cx-w/2))),y0=Math.max(0,Math.min(W.h-h,Math.floor(cy-h/2)));const r=[];
+ for(let y=y0;y<y0+h;y++){const row=y*W.w;let v=W.lq[row+x0],c=0;for(let x=x0;x<x0+w;x++){const u=W.lq[row+x];if(u===v)c++;else{r.push(v,c);v=u;c=1}}r.push(v,c)}return{x0,y0,w,h,r}}
+
+// cells changed this tick, on whichever side changed them
+const dirty=new Set();let applying=false;
+export function noteCell(i){if(NET.on&&NET.conn&&!applying)dirty.add(i)}
+export function noteLq(i){if(NET.on&&NET.conn&&NET.client)send({t:'lqset',i,v:G.world.lq[i]})}
+function flushCells(){if(!dirty.size)return;const W=G.world,a=[];for(const i of dirty)a.push(i,W.fg[i],W.bg[i]);dirty.clear();send({t:'cells',a})}
+function applyCells(a){const W=G.world;applying=true;try{for(let k=0;k<a.length;k+=3){const i=a[k],x=i%W.w,y=(i/W.w)|0,f=a[k+1],b=a[k+2];
+  if(W.bg[i]!==b)W.setWall(x,y,b);if(W.fg[i]!==f){W.set(x,y,f);if(B[f]&&B[f].chest&&!W.chests.has(i))W.chests.set(i,new Array(20).fill(null))}}}finally{applying=false}}
+let lastChest='',lastChestI=-1;
+function chestSync(){const c=G.openChest;if(!c){lastChestI=-1;return}const i=c.y*G.world.w+c.x,s=JSON.stringify(c.slots);if(i===lastChestI&&s===lastChest)return;
+ if(i===lastChestI)send({t:'chest',i,slots:c.slots});lastChestI=i;lastChest=s}
+function applyChest(i,slots){const W=G.world,cur=W.chests.get(i);if(cur){for(let k=0;k<cur.length;k++)cur[k]=slots[k]||null}else W.chests.set(i,slots);
+ const c=G.openChest;if(c&&c.y*W.w+c.x===i){lastChest=JSON.stringify(c.slots);if(api.refreshUI)api.refreshUI()}}
+
+// ---------------- the host's side ----------------
+function hostMsg(o){const T=o.t;
+ if(T==='hello'){NET.peerName=String(o.name||'Friend').slice(0,20);send(welcome());setStatus(`Hosting · code ${NET.code} · ${NET.peerName} joined`);msg(`${NET.peerName} joined your world`,'#9fe0ff')}
+ else if(T==='st'){remoteFrom(o.p,NET.peerName)}
+ else if(T==='cells')applyCells(o.a);
+ else if(T==='chest')applyChest(o.i,o.slots);
+ else if(T==='lqset'){const W=G.world;W.lq[o.i]=o.v;W.wake(o.i%W.w,(o.i/W.w)|0)}
+ else if(T==='hit'){const m=G.mobs.find(q=>q.nid===o.id);if(m){G._loot=[];hurtMob(m,o.dmg,o.kb);const L=G._loot;G._loot=null;if(L.length)send({t:'loot',a:L})}}
+ else if(T==='chat')msg(`${NET.peerName}: ${String(o.s).slice(0,120)}`,'#cfe8ff')}
+// which player a mob pays attention to: the nearer living one
+G.pickTarget=m=>{const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return null;const p=G.player,mx=m.x+m.w/2,my=m.y+m.h/2;
+ const dp=p.dead?1e9:Math.hypot(p.x+6-mx,p.y+20-my),dr=Math.hypot(r.x+6-mx,r.y+20-my);return dr<dp?r:null};
+// a mob or projectile hitting the friend: they take the damage on their own screen
+G.netHurt=(d,from)=>{send({t:'hurt',d,f:from&&from.x!=null?{x:from.x,y:from.y,w:from.w||0,h:from.h||0}:null})};
+G.netProjHit=q=>{const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return false;if(q.x>r.x&&q.x<r.x+r.w&&q.y>r.y&&q.y<r.y+r.h){if(!r.inv0)G.netHurt(q.dmg,q);return true}return false};
+
+// ---------------- the friend's side ----------------
+function clientMsg(o){const T=o.t;
+ if(T==='welcome'){setStatus('Building the world…');Promise.resolve(api.joinWorld(o)).then(()=>setStatus('Co-op · in Host\'s world'))}
+ else if(T==='full'){setStatus('That world already has a guest');stopNet()}
+ else if(T==='st'){remoteFrom(o.p,'Host');if(o.mobs)syncMobs(o.mobs);if(o.proj)syncProj(o.proj)}
+ else if(T==='cells')applyCells(o.a);
+ else if(T==='lq')applyLq(o);
+ else if(T==='chest')applyChest(o.i,o.slots);
+ else if(T==='hurt'){G._tgt=null;hurtPlayer(o.d,o.f)}
+ else if(T==='loot'){for(const[k,n,x,y]of o.a)dropItem(x,y,k,n)}
+ else if(T==='env'){G.time=o.time;if(o.w&&api.loadWeather)api.loadWeather(o.w)}
+ else if(T==='chat')msg(`Host: ${String(o.s).slice(0,120)}`,'#cfe8ff')}
+function applyLq(o){const W=G.world;let k=0,v=0,c=0;for(let y=o.y0;y<o.y0+o.h;y++){const row=y*W.w;for(let x=o.x0;x<o.x0+o.w;x++){if(!c){v=o.r[k++];c=o.r[k++]}c--;const i=row+x;if(W.lq[i]!==v){W.lq[i]=v;W.markDirty(x,y)}}}}
+const byId=new Map();
+function syncMobs(list){const seen=new Set();
+ for(const s of list){if(!MOB[s.type])continue;let m=byId.get(s.nid);if(!m||m.dead||!G.mobs.includes(m)){m=spawnMob(s.type,s.x,s.y);byId.set(s.nid,m)}
+  const px=m.x,py=m.y;Object.assign(m,s);m.netX=s.x;m.netY=s.y;m.x=px;m.y=py;if(Math.hypot(px-s.x,py-s.y)>64){m.x=s.x;m.y=s.y}seen.add(s.nid)}
+ for(const[id,m]of byId)if(!seen.has(id)){byId.delete(id);const i=G.mobs.indexOf(m);if(i>=0)G.mobs.splice(i,1)}}
+function syncProj(list){G.proj=G.proj.filter(q=>!q.net);for(const s of list){s.net=1;G.proj.push(s)}}
+export function clientMobStep(){for(const m of G.mobs){if(m.netX==null)continue;m.x+=(m.netX-m.x)*.45;m.y+=(m.netY-m.y)*.45;if(m.flash>0)m.flash--}}
+
+// ---------------- every tick ----------------
+export function netTick(){if(!NET.on||!NET.conn)return;const r=G.remotes&&G.remotes[0];
+ if(r&&r.tx!=null){r.x+=(r.tx-r.x)*.45;r.y+=(r.ty-r.y)*.45}
+ flushCells();if(G.tick%10===0)chestSync();
+ if(G.tick%3===0){const o={t:'st',p:pstate(G.player)};
+  if(NET.host&&r){const cx=r.x+6,cy=r.y+20,R=70*TS;o.mobs=[];for(const m of G.mobs){if(m.dead)continue;if(Math.abs(m.x-cx)>R||Math.abs(m.y-cy)>R)continue;if(!m.nid)m.nid=NET.mid=(NET.mid||0)+1;o.mobs.push(mobPack(m))}
+   o.proj=G.proj.filter(q=>!q.friendly&&q.t!=='boomerang'&&Math.abs(q.x-cx)<R&&Math.abs(q.y-cy)<R).map(projPack)}
+  send(o)}
+ if(NET.host&&r){if(G.tick%6===0)send(Object.assign({t:'lq'},lqRegion(r.x/TS,r.y/TS)));if(G.tick%120===0)send({t:'env',time:G.time,w:api.weatherState()})}}
+// the host also lets creatures turn up around the friend
+export function hostSpawnAround(fn){const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return;const p=G.player;G.player=r;r.p_dead=0;try{fn()}finally{G.player=p}}
