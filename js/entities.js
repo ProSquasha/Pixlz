@@ -199,16 +199,18 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
   if(ph>.25&&ph<.75){const dmg=tool?tool.dmg:HAND.dmg,rch=tool&&tool.tool==='sword'?tool.reach:22;
    for(const m of G.mobs){if(m.dead||p.swingHit.has(m))continue;const mx=m.x+m.w/2,my=m.y+m.h/2,cx=p.x+p.w/2,cy=p.y+16;const dx=(mx-cx)*p.face;
     if(dx>-6&&dx<rch+m.w/2&&Math.abs(my-cy)<26+m.h/2){p.swingHit.add(m);hurtMob(m,dmg,p.face*(tool&&tool.tool==='sword'?4:2.5))}}}}
- if(!input.mouseL){p.mine.p=0;return}
+ if(!input.mouseL){p.mine.p=0;p.placeLock=false;return}
  const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='potion'||it.type==='essence'||it.type==='throw'||(it.type==='tool'&&it.tool==='bow'));
  if(consumable){startUse(p,mouseW);return}
  const placing=it&&(it.type==='pillar'||it.type==='block'||it.type==='wall'||it.type==='door'||it.type==='seed'||it.type==='bucket');
+ // after placing the last of a stack, the hand stays still until the button is let go, so it doesn't break what it just placed
+ if(p.placeLock&&!placing){p.mine.p=0;return}
  if(!placing&&p.useT<=0)startUse(p,mouseW);
  if(!tile)return;const {x:tx,y:ty}=tile;if(!inReach(p,tx,ty)){p.mine.p=0;return}
- if(it&&it.type==='pillar'){if(p.placeCD<=0&&G.placePillar&&G.placePillar(p,s,tx,ty)){p.placeCD=7;p.useT=8;p.useDur=8}return}
- if(it&&(it.type==='block'||it.type==='wall'||it.type==='door')){if(p.placeCD<=0&&place(p,s,it,tx,ty)){p.placeCD=7;p.useT=8;p.useDur=8}return}
- if(it&&it.type==='seed'){if(p.placeCD<=0&&plantSeed(p,s,it,tx,ty)){p.placeCD=6;p.useT=8;p.useDur=8}return}
- if(it&&it.type==='bucket'){if(p.placeCD<=0&&useBucket(p,s,it,tx,ty)){p.placeCD=18;p.useT=12;p.useDur=12}return}
+ if(it&&it.type==='pillar'){if(p.placeCD<=0&&G.placePillar&&G.placePillar(p,s,tx,ty)){p.placeLock=true;p.placeCD=7;p.useT=8;p.useDur=8}return}
+ if(it&&(it.type==='block'||it.type==='wall'||it.type==='door')){if(p.placeCD<=0&&place(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=7;p.useT=8;p.useDur=8}return}
+ if(it&&it.type==='seed'){if(p.placeCD<=0&&plantSeed(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=6;p.useT=8;p.useDur=8}return}
+ if(it&&it.type==='bucket'){if(p.placeCD<=0&&useBucket(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=18;p.useT=12;p.useDur=12}return}
  const tool=it&&it.type==='tool'?it:HAND;
  if(tool.tool==='hoe'){if(p.placeCD<=0&&till(p,tx,ty))p.placeCD=Math.round(16/Math.sqrt(tool.spd));return}
  if(tool.tool==='hammer'){const wl=W.wall(tx,ty);if(!wl||W.get(tx,ty)&&SOLID[W.get(tx,ty)])return;mineProgress(p,tx,ty,.6/(tool.spd),()=>{W.setWall(tx,ty,0);dropItem(tx*TS+8,ty*TS+8,WL[wl].k,1);sfx('dig',1)});return}
@@ -230,7 +232,8 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
  if(id===BID.wild_hemp){out.push(['hemp',1+Math.floor(Math.random()*2)]);if(Math.random()<.7)out.push(['hemp_seeds',1]);return out}
  if(id===BID.tall_grass){if(Math.random()<.45)out.push(['plant_fiber',1]);if(Math.random()<.16)out.push(['wheat_seeds',1]);return out}
  if(b.crop){const r=(a,c)=>a+Math.floor(Math.random()*(c-a+1));if(b.crop.st<3){out.push([b.crop.t+'_seeds',1]);return out}
-  if(b.crop.t==='wheat')out.push(['wheat',r(2,4)],['wheat_seeds',r(1,2)]);else out.push([b.crop.t,r(2,3)],[b.crop.t+'_seeds',1]);return out}
+  // ripe crops give back enough seed to grow the farm: 2-3 for most, 1-2 for hemp
+  const sd=b.crop.t==='hemp'?r(1,2):r(2,3);if(b.crop.t==='wheat')out.push(['wheat',r(2,4)],['wheat_seeds',sd]);else out.push([b.crop.t,r(2,3)],[b.crop.t+'_seeds',sd]);return out}
  if(id===BID.fossil){out.push(['bone',1+Math.floor(Math.random()*3)]);const q=Math.random();if(q<.03)out.push(['diamond',1]);else if(q<.15)out.push(['amber',1]);return out}
  if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
@@ -418,11 +421,13 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
   if(dist>120*TS&&!m.tame){G.mobs.splice(i,1);continue}
   const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&m.aggro&&dist<34*TS&&!calm;const ai=m.d.ai,dir=Math.sign(dx)||1;
   const lq=W.liq(Math.floor(mx/TS),Math.floor(my/TS));const inW=(lq&15)&&!(lq&LAVA);
+   // creatures that can't swim count as in the water once their feet are in it, so they don't hover on the surface
+   const lqF=W.liq(Math.floor(mx/TS),Math.floor((m.y+m.h-1)/TS)),feetW=(lqF&15)&&!(lqF&LAVA);
   if(m.d.passive&&(ai==='critter'||ai==='goat')){if(m.t%40===0)m.shelter=seekShelter(m);}else m.shelter=null;
   const wk=WATERKIND[m.type]||(m.d.animal&&LANDAI.includes(ai)?'swim':null);
   if(m.dissolve){// a slime melting away on the bottom
    m.dissolve++;m.vy=Math.min(m.vy+.05,.5);m.vx*=.85;moveEnt(m,false);if(m.t%4===0)G.parts.push({x:mx+(Math.random()-.5)*m.w,y:m.y+m.h*Math.random(),vx:(Math.random()-.5)*.4,vy:-.5-Math.random()*.6,c:Math.random()<.5?(m.d.col||'#5ad65a'):'rgba(220,240,255,.8)',life:24,g:-.02});if(m.d.desert&&m.t%3===0)steam(mx,m.y,2);if(m.dissolve>70)m.dead=1}
-  else if(inW&&wk==='sink'){// the undead can't swim: they sink and trudge along the bottom
+  else if((inW||feetW)&&wk==='sink'){// the undead can't swim: they sink and trudge along the bottom
    m.vy=Math.min(m.vy+.12,1.3);let go=0;if(m.t%60===0||m.exitD===undefined){const tx=Math.floor(mx/TS);let sy=Math.floor(my/TS);while(sy>0&&(W.liq(tx,sy-1)&15))sy--;m.exitD=exitDir(W,tx,sy)}
    if(target){go=dir;m.face=dir}else if(m.exitD){go=m.exitD;m.face=go}else{if(m.t%180===0)m.wd=[-1,0,1][Math.floor(Math.random()*3)];go=m.wd||0;if(go)m.face=go}
    m.vx+=(go*m.d.spd*.35-m.vx)*.1;moveEnt(m,true);if(m.t%40===0)G.parts.push({x:mx+m.face*3,y:m.y+4,vx:0,vy:-.6,c:'rgba(210,235,255,.75)',life:30,g:-.02})}
@@ -431,7 +436,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
    if(m.t%60===0||m.shore===undefined){m.shore=exitDir(W,tx,sy);if(!m.shore&&m.t%180===0)m.wd=-(m.wd||1)}
    m.vx+=((m.shore||m.wd||1)*m.d.spd*.3-m.vx)*.1;m.face=Math.sign(m.vx)||m.face;moveEnt(m,true);m.air=(m.air||0)+1;
    if(m.t%25===0)G.parts.push({x:mx,y:m.y,vx:0,vy:-.6,c:'rgba(210,235,255,.75)',life:30,g:-.02});if(m.air>900&&m.t%40===0)hurtMob(m,6,0)}
-  else if(inW&&wk==='slime'){// slimes sink like stones, then dissolve once they touch bottom
+  else if((inW||feetW)&&wk==='slime'){// slimes sink like stones, then dissolve once they touch bottom
    m.vy=Math.min(m.vy+.15,1.6);m.vx*=.9;moveEnt(m,false);if(m.ground)m.dissolve=1}
   else if(m.outT>0&&!inW&&wk==='swim'){// clambering out onto the bank
    m.outT--;m.vy=Math.min(m.vy+.4,10);m.vx=m.shore*1.4;m.face=m.shore;moveEnt(m,true);if(m.ground)m.outT=0}
@@ -453,7 +458,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
   else if(ai==='hop'&&slimeWeather(m,W,mx,my)){}
   else if(ai==='hop'){m.vy=Math.min(m.vy+.35,10);if(m.d.desert)emberTrail(m,mx);if(m.ground){m.vx*=.7;if(m.cd<=0){m.cd=50+Math.random()*50;const d2=target?dir:(Math.random()<.5?-1:1);m.vx=d2*m.d.spd;m.vy=-5-Math.random()*2.5;m.face=d2}}moveEnt(m,false)}
   else if(m.carried){const c2=m.carried;if(c2.dead||!G.mobs.includes(c2)){m.carried=null}else{m.x=c2.x+c2.w/2-m.w/2;m.y=c2.y+c2.h-2;m.vx=m.vy=0}}
-  else if(ai==='bird')birdAI(m,p,W,dist,dir,px,py,mx,my);if(!(m.d.fisher&&m.prey)&&isWater(W,Math.floor((m.x+m.w/2)/TS),Math.floor((m.y+m.h*.6)/TS))){m.vy=Math.min(m.vy,-1.6);m.y-=1.5}
+  else if(ai==='bird'){birdAI(m,p,W,dist,dir,px,py,mx,my);if(!(m.d.fisher&&m.prey)&&isWater(W,Math.floor((m.x+m.w/2)/TS),Math.floor((m.y+m.h*.6)/TS))){m.vy=Math.min(m.vy,-1.6);m.y-=1.5}}
   else if(ai==='fish')fishAI(m,p,W,inW,dist,mx,my);
   else if(ai==='critter'){m.vy=Math.min(m.vy+.4,10);if(m.fear>0)m.fear--;const fx2=m.fear>0?Math.sign(mx-m.fearX)||1:0,flee=dist<5*TS||m.fear>0;if(flee){const fd=fx2||-dir;m.vx=fd*m.d.spd;m.face=fd;if(m.ground&&m.t%30===0)m.vy=-4}else{if(m.t%120===0)m.wd=[-1,0,1][Math.floor(Math.random()*3)];m.vx=m.shelter!=null?m.shelter*1.1:(m.wd||0)*.7;if(m.vx)m.face=Math.sign(m.vx)}if(m.hitWall&&m.ground)m.vy=-5;moveEnt(m,true)}
   else if(ai==='fly'||ai==='ghost'||ai==='flyshoot'){const s=m.d.spd;let tx=0,ty=0;
