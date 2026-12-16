@@ -4,8 +4,11 @@ import {G,msg,depleteFish} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
 const isWater=(W,x,y)=>{const l=W.liq(x,y);return(l&15)&&!(l&LAVA)};
-export const rodTip=p=>({x:p.x+p.w/2+p.face*15,y:p.y+(p.crawl?2:-9)});
-export const holdingRod=p=>{const s=p.inv[p.sel];return s&&IT[s.k]&&IT[s.k].tool==='rod'};
+// a rod works from the main hand or the off-hand
+export const mainRod=p=>{const s=p.inv&&p.inv[p.sel];return !!(s&&IT[s.k]&&IT[s.k].tool==='rod')};
+const offRod=p=>{const o=p.armor&&p.armor[4];return !!(o&&IT[o.k]&&IT[o.k].tool==='rod')};
+export const rodTip=p=>mainRod(p)||!offRod(p)?{x:p.x+p.w/2+p.face*15,y:p.y+(p.crawl?2:-9)}:{x:p.x+p.w/2-p.face*13,y:p.y+(p.crawl?6:-4)};
+export const holdingRod=p=>mainRod(p)||offRod(p);
 function stop(p,why){const F=p.fishing;if(!F)return;if(F.fish){F.fish.hooked=false;F.fish.lure=null;F.fish.cd=300}if(F.lured){F.lured.lure=null;F.lured.cd=300}p.fishing=null;if(why)msg(why,'#cfd8e8')}
 export function fishClick(p,mw){const F=p.fishing;
  if(!F){const t=rodTip(p),dx=mw.x-t.x,dy=mw.y-t.y,l=Math.hypot(dx,dy)||1,sp=Math.min(9,2.5+l/30);p.fishing={st:'fly',x:t.x,y:t.y,vx:dx/l*sp,vy:dy/l*sp-2,t:0};sfx('cast');p.useT=10;p.useDur=10;return}

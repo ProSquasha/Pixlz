@@ -30,7 +30,7 @@ function slotDown(e,el){const src=el.dataset.src,i=+el.dataset.i,right=e.button=
  if(src==='trash'){if(UI.cursor){UI.trash=UI.cursor;UI.cursor=null}else if(UI.trash){UI.cursor=UI.trash;UI.trash=null}refreshAll();return}
  const a=arr(src);if(!a)return;const s=a[i],c=UI.cursor;
  if(e.shiftKey&&!right&&s){quickMove(src,i);refreshAll();return}
- if(src==='armor'&&c&&!(i===3?IT[c.k].type==='equip':IT[c.k].type==='armor'&&IT[c.k].slot===i))return;
+ if(src==='armor'&&c&&!(i===3?IT[c.k].type==='equip':i===4?IT[c.k].offhand:IT[c.k].type==='armor'&&IT[c.k].slot===i))return;
  if(src==='armor'&&i===3&&s&&packBusy(G.player)){msg('Empty the backpack rows before taking it off','#ffb070');return}
  if(src==='inv'&&i>=invCap(G.player))return;
  if(!right){if(!c){a[i]=null;UI.cursor=s}else if(!s){a[i]=c;UI.cursor=null}else if(s.k===c.k){const m=Math.min(c.n,IT[s.k].stack-s.n);s.n+=m;c.n-=m;if(!c.n)UI.cursor=null}else{a[i]=c;UI.cursor=s}}
@@ -38,6 +38,7 @@ function slotDown(e,el){const src=el.dataset.src,i=+el.dataset.i,right=e.button=
  sfx('click');refreshAll()}
 function quickMove(src,i){const p=G.player,a=arr(src),s=a[i];const it=IT[s.k];
  if(src==='inv'&&it.type==='armor'){const o=p.armor[it.slot];p.armor[it.slot]=s;a[i]=o;return}
+ if(src==='inv'&&it.offhand&&!G.openChest){const o=p.armor[4];p.armor[4]=s;a[i]=o||null;return}
  if(src==='inv'&&it.type==='equip'){if(packBusy(p)){msg('Empty the backpack rows before taking it off','#ffb070');return}const o=p.armor[3];p.armor[3]=s;a[i]=o;return}
  if(src==='armor'&&i===3&&packBusy(p)){msg('Empty the backpack rows before taking it off','#ffb070');return}
  if(src==='armor'){const left=addItem(p,s.k,s.n);if(!left)a[i]=null;return}
@@ -87,7 +88,7 @@ export function toggleInv(force){UI.open=force!==undefined?force:!UI.open;inv.cl
 export function refreshAll(){if(UI.open)refreshInv();updateHUD(true);cur.innerHTML=UI.cursor?`<img src="${iconURL(UI.cursor.k)}" alt=""><span>${UI.cursor.n>1?UI.cursor.n:''}</span>`:'';cur.style.display=UI.cursor?'block':'none'}
 export function refreshInv(){const p=G.player;const scroll=$('#craft')?$('#craft').scrollTop:0;
  inv.innerHTML=`<div class=col><h3>Inventory${invCap(p)>40?' <small>backpack +20</small>':''}<button class=bookbtn data-a=index title="Index: creatures and tech tree" aria-label="Open the Index">${BOOK}</button></h3><div class=grid10>${p.inv.slice(0,invCap(p)).map((s,i)=>slot(s,'inv',i,i<10?'hb'+(i===p.sel?' sel':''):i>=40?'pk':'')).join('')}</div>
- <div class=row2><div><h3>Armor <small>${defense(p)} defense</small></h3><div class=armor>${p.armor.slice(0,3).map((s,i)=>slot(s,'armor',i,'ar'+i)).join('')}</div></div><div><h3>Equipment</h3>${slot(p.armor[3],'armor',3,'ar3')}</div><div><h3>Trash</h3>${slot(UI.trash,'trash',0,'trash')}</div></div>
+ <div class=row2><div><h3>Armor <small>${defense(p)} defense</small></h3><div class=armor>${p.armor.slice(0,3).map((s,i)=>slot(s,'armor',i,'ar'+i)).join('')}</div></div><div><h3>Equipment</h3>${slot(p.armor[3],'armor',3,'ar3')}</div><div><h3>Off-hand</h3>${slot(p.armor[4],'armor',4,'ar4')}</div><div><h3>Trash</h3>${slot(UI.trash,'trash',0,'trash')}</div></div>
  ${G.openChest?`<h3>Chest</h3><div class=grid10>${G.openChest.slots.map((s,i)=>slot(s,'chest',i)).join('')}</div>`:''}
  <p class=hint>Click to pick up, right click to split, Shift+click to move fast. Click outside to drop.</p></div>
  <div class=col><h3>Crafting <small id=stations></small></h3><div class=tabs><button data-f=can class="${UI.filter==='can'?'on':''}">Can craft</button><button data-f=all class="${UI.filter==='all'?'on':''}">All recipes</button><input id=srch placeholder="Search" value="${esc(UI.search)}" aria-label="Search recipes"></div><div class="tabs cats">${CATS.map(([k,n])=>`<button data-c=${k} class="${UI.cat===k?'on':''}">${n}</button>`).join('')}</div><div id=craft></div><p class=hint>Click a recipe to craft one, Shift+click for up to 10.</p></div>`;

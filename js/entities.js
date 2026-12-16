@@ -39,7 +39,7 @@ export function removeItem(p,k,n){if(k==='oak_planks')k='planks#';if(k==='planks
 export function hasSpace(p,k){const st=IT[k]?IT[k].stack:999;return p.inv.some(s=>!s||(s.k===k&&s.n<st))}
 
 // ---------- player ----------
-export function makePlayer(x,y){const p={x,y,w:12,h:40,vx:0,vy:0,ground:false,face:1,hp:100,maxHp:100,food:100,air:600,inv:new Array(60).fill(null),armor:[null,null,null,null],chuteCD:0,bandCD:0,sel:0,
+export function makePlayer(x,y){const p={x,y,w:12,h:40,vx:0,vy:0,ground:false,face:1,hp:100,maxHp:100,food:100,air:600,inv:new Array(60).fill(null),armor:[null,null,null,null,null],chuteCD:0,bandCD:0,sel:0,
  spawn:{x,y},inv0:0,useT:0,useDur:1,swingHit:new Set(),mine:{x:-1,y:-1,p:0},fallStart:y,walk:0,inWater:false,headWater:false,climb:false,drop:0,placeCD:0,regenT:0,potionCD:0,dead:0,so:0,bowCD:0,lastHurt:-9999,vision:0};
  addItem(p,'wooden_pickaxe',1);addItem(p,'wooden_axe',1);addItem(p,'wooden_sword',1);addItem(p,'torch',8);return p}
 export function defense(p){let d=0;for(const a of p.armor)if(a&&IT[a.k])d+=IT[a.k].def||0;return d}
@@ -142,6 +142,8 @@ function bandage(p,s,it){if(p.useT>0)return;if(p.bandCD>0){msg('Still tending th
  p.hp=Math.min(p.maxHp,p.hp+it.heal);p.bandCD=240;s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=30;p.useDur=30;sfx('craft');addText(p.x+6,p.y-6,'+'+it.heal,'#70ff90')}
 // equipment: the parachute, plus small timers for worn gear
 function gear(p,input){if(p.chuteCD>0)p.chuteCD--;if(p.bandCD>0)p.bandCD--;
+ // bandages in the off-hand are used on their own when health runs low
+ {const o=p.armor[4];if(o&&o.k==='bandage'&&!p.dead&&p.hp<p.maxHp*.4&&!(p.bandCD>0)){const h=IT.bandage.heal;p.hp=Math.min(p.maxHp,p.hp+h);p.bandCD=240;o.n--;if(!o.n)p.armor[4]=null;sfx('craft');addText(p.x+6,p.y-6,'+'+h,'#70ff90');msg('You tie on a bandage','#70ff90')}}
  const F=G.chuteFade||(G.chuteFade=[]);for(let i=F.length-1;i>=0;i--){const f=F[i];f.x+=f.vx;f.y+=f.vy;f.vx*=.99;f.tilt+=f.spin;f.a-=.011;if(f.a<=0)F.splice(i,1)}
  const eq=p.armor[3],has=eq&&eq.k==='parachute';
  if(p.chute){if(!has||p.ground||p.inWater||p.climb){dropChute(p,false);return}

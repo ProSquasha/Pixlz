@@ -66,6 +66,10 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // mobs
  for(const m of G.mobs)drawMob(ctx,m);
  drawChuteFade(ctx);if(!p.dead){if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
+ // whatever is held in the off-hand, in the back hand
+ for(const q of [p,...(G.remotes||[])]){const o=q.armor&&q.armor[4];if(!o||q.dead||q.riding||q.crawl)continue;const sw=Math.sin((q.walk||0))*2,hx=q.x+6-q.face*5,hy=q.y+21+sw;
+  const mr=q.inv&&q.inv[q.sel]&&IT[q.inv[q.sel].k]&&IT[q.inv[q.sel].k].tool==='rod';if(IT[o.k]&&IT[o.k].tool==='rod'&&!mr){ctx.strokeStyle='#7a5230';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(q.x+6-q.face*13,q.y-4);ctx.stroke();continue}
+  ctx.drawImage(itemIcon(o.k),Math.round(hx-5),Math.round(hy-4),10,10)}
  for(const r of G.remotes||[]){if(r.dead)continue;drawPlayer(ctx,r,null);ctx.font='bold 9px sans-serif';ctx.textAlign='center';const nm=r.name||'Friend',tw=ctx.measureText(nm).width+6;ctx.fillStyle='rgba(10,8,20,.65)';ctx.fillRect(Math.round(r.x+6-tw/2),Math.round(r.y-15),tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(nm,Math.round(r.x+6),Math.round(r.y-6));ctx.textAlign='left'}
  // projectiles
  for(const q of G.proj){if(q.t==='arrow'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(Math.atan2(q.vy,q.vx));ctx.fillStyle='#7a5a3a';ctx.fillRect(-8,-.5,12,1.5);ctx.fillStyle='#ccc';ctx.fillRect(4,-1,3,2.5);ctx.fillStyle='#fff';ctx.fillRect(-9,-1.5,3,3);ctx.restore()}
@@ -102,7 +106,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
   if(want&&F.length<36&&G.tick%3===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7})}
   for(let i=F.length-1;i>=0;i--){const f=F[i];f.t++;f.x+=Math.sin(f.t*.03+f.ph)*.35;f.y+=Math.cos(f.t*.023+f.ph*1.3)*.25;if(f.t>f.life||(!want&&Math.random()<.02)){F.splice(i,1);continue}
    const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,6);g.addColorStop(0,`rgba(220,255,120,${.55*a})`);g.addColorStop(1,'rgba(220,255,120,0)');ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,1.5,1.5)}}
- for(const p of [G.player,...(G.remotes||[])]){const h=p.inv[p.sel],tb=h&&!p.dead&&!p.headWater&&B[BID[h.k]];if(tb&&tb.tint)tglow(p.x+p.w/2+p.face*8,p.y+14,tb.tint,TS*5.5*tb.light,.9)}
+ for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+(h===p.inv[p.sel]?p.face*8:-p.face*5),p.y+(h===p.inv[p.sel]?14:20),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  ctx.globalCompositeOperation='source-over';
  drawBolt(ctx);drawCaveDrips(ctx);

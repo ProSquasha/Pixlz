@@ -513,3 +513,7 @@ export const LOOT={
  sky:[['feather',3,8],['silver_ingot',2,6],['gold_ingot',1,4],['healing_potion',1,3],['crystal_lamp',1,2],['cloud',10,30],['skystone_bricks',8,20],['diamond',1,1,.25],['celestium_ore',1,1,.15],['celestium_ingot',1,1,.07]]};
 
 WOODS.push(...WOODS2.map(a=>a.slice(0,5)));
+
+// items that can be held in the off-hand slot
+for(const k of['torch','blue_torch','flame_torch','lantern','glowshroom','bandage'])if(IT[k])IT[k].offhand=1;
+for(const k in IT)if(IT[k].tool==='rod'||k.startsWith('fairy_jar_'))IT[k].offhand=1;
