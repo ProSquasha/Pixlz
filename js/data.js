@@ -147,9 +147,9 @@ D('mangrove_planks',{n:'Mangrove Planks',h:.6,tool:'axe',tx:['plankx','pine','#6
 // ---- equipment & ocean update (appended: saves keep their block order) ----
 D('wild_hemp',{n:'Wild Hemp',solid:false,h:.05,deco:'floor',noItem:1,tx:['hemp','w']});
 for(let st=0;st<4;st++)D('hemp_crop_'+st,{n:'Hemp',solid:false,h:.03,deco:'floor',crop:{t:'hemp',st},noItem:1,tx:['hemp',st]});
-D('seagrass',{n:'Seagrass',solid:false,h:.02,deco:'floor',noItem:1,drop:null,tx:['seagrass']});
-D('kelp',{n:'Tall Seaweed',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'seaweed',tx:['kelp',0]});
-D('kelp_top',{n:'Tall Seaweed',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'seaweed',tx:['kelp',1]});
+D('seagrass',{aqua:1,n:'Seagrass',solid:false,h:.02,deco:'floor',noItem:1,drop:null,tx:['seagrass']});
+D('kelp',{aqua:1,n:'Tall Seaweed',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'seaweed',tx:['kelp',0]});
+D('kelp_top',{aqua:1,n:'Tall Seaweed',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'seaweed',tx:['kelp',1]});
 D('coral_red',{n:'Branch Coral',solid:false,h:.2,deco:'floor',coral:1,tx:['coral','red']});
 D('coral_pink',{n:'Brain Coral',solid:false,h:.2,deco:'floor',coral:1,tx:['coral','pink']});
 D('coral_yellow',{n:'Fan Coral',solid:false,h:.2,deco:'floor',coral:1,tx:['coral','yellow']});
@@ -186,7 +186,7 @@ for(const[w,N,a,d,l]of WOODS2){D(w+'_door_closed',{n:N+' Door',solid:true,tr:.6,
 // jungle plants and ponds
 D('fern',{n:'Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.5,tx:['fern','#3c9a34','#2a7a28']});
 D('orchid',{n:'Orchid',solid:false,h:.03,deco:'floor',tx:['flower','#d060c8']});
-D('lily_pad',{n:'Lily Pad',solid:false,h:.02,lily:1,tx:['lily']});
+D('lily_pad',{aqua:1,n:'Lily Pad',solid:false,h:.02,lily:1,tx:['lily']});
 // lush caves
 D('moss_block',{n:'Moss Block',h:.4,tx:['noise','#4e8a3a','#3e7430','#5e9c46']});
 D('moss_carpet',{n:'Moss',solid:false,h:.02,deco:'floor',noItem:1,drop:'moss_block',dropCh:.3,tx:['mosscarpet']});

@@ -67,7 +67,7 @@ function strike(tx){const W=G.world;if(tx<2||tx>W.w-3)return;let ty=0;while(ty<W
 // precipitation particles live in world space around the camera
 let view={l:0,t:0,w:800,h:600};export function setView(l,t,w,h){view={l,t,w,h}}
 // where a drop lands: sky islands only block drops that are up among them; below them, the ground does
-function groundY(W,tx,y){return(y>W.skyZ*TS?W.skyH2[tx]:W.skyH[tx])*TS}
+function groundY(W,tx,y){let g=y>W.skyZ*TS?W.skyH2[tx]:W.skyH[tx];if(y>W.skyZ*TS){let k=0;while(g>1&&(W.liq(tx,g-1)&15)&&k++<200)g--}return g*TS} // rain stops at the water's surface
 // new drops come in through the edges the wind blows them across: mostly the top in calm weather,
 // mostly the upwind side in a storm or blizzard, so the screen fills evenly instead of bunching in a corner
 function respawn(d,top){const v=view;d.ph=Math.random()*6.28;

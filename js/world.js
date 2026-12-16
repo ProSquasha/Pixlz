@@ -34,6 +34,21 @@ export class World{
   for(const dx of[-1,1]){const s=this.get(x+dx,y);if(B[s].deco==='torch')this.checkTorch(x+dx,y)}}
  checkTorch(x,y){if(this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y))return;this.breakAt(x,y)}
  breakAt(x,y){const id=this.get(x,y);if(!id)return;this.set(x,y,0);if(this.onBreak)this.onBreak(x,y,id)}
+ // water plants left high and dry wither away
+ dryPlants(x0,y0,x1,y1){for(let y=Math.max(1,y0);y<Math.min(this.h-1,y1);y++)for(let x=Math.max(1,x0);x<Math.min(this.w-1,x1);x++){const i=y*this.w+x;if(this.lq[i]&15)continue;const b=B[this.fg[i]];if(b&&b.aqua)this.breakAt(x,y)}}
+ // water finds its level: within one connected body, the highest water moves to the lowest open spot,
+ // so pools joined underneath, or pressed up against a ceiling, even out the way real water does
+ levelWater(x0,y0,x1,y1){const w=this.w,lq=this.lq,fg=this.fg,seen=new Uint8Array(0),vis=new Set();
+  const wet=i=>{const v=lq[i];return(v&15)&&!(v&LAVA)&&!SOLID[fg[i]]};
+  for(let y=Math.max(1,y0);y<Math.min(this.h-1,y1);y++)for(let x=Math.max(1,x0);x<Math.min(w-1,x1);x++){const s=y*w+x;if(vis.has(s)||!wet(s))continue;
+   const q=[s];vis.add(s);let h=0,big=false;while(h<q.length){const i=q[h++];if(q.length>6000){big=true;break}for(const j of[i-1,i+1,i-w,i+w])if(!vis.has(j)&&wet(j)){vis.add(j);q.push(j)}}
+   if(big)continue;
+   for(let rep=0;rep<4;rep++){let top=-1,topY=1e9,low=-1,lowY=-1;
+    for(const i of q){const lv=lq[i]&15;if(!lv)continue;const cy=(i/w)|0;if(cy<topY||(cy===topY&&lv<(lq[top]&15))){topY=cy;top=i}
+     if(lv<8){if(cy>lowY){lowY=cy;low=i}}else{const a=i-w;if(!(lq[a]&15)&&!SOLID[fg[a]]&&cy-1>lowY){lowY=cy-1;low=a}}}
+    if(top<0||low<0||lowY<=topY)break;
+    const src=lq[top]&15,dst=lq[low]&15,mv=Math.min(src,8-dst,4);if(mv<=0)break;
+    lq[top]=src-mv;lq[low]=dst+mv;if(!q.includes(low))q.push(low);for(const k of[top,low]){this.qL(k);this.markDirty(k%w,(k/w)|0)}}}}
  canSupport(x,y,id){const b=B[id];if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
  // ---------- liquids ----------
  wake(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!this.inb(x+dx,y+dy))continue;const i=(y+dy)*this.w+x+dx;if(this.lq[i])this.qL(i)}}

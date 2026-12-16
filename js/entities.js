@@ -302,7 +302,7 @@ function fishAI(m,p,W,inW,dist,mx,my){const d=m.d,tx=Math.floor(mx/TS),ty=Math.f
 function heldRaw(p,d){const s=p.inv[p.sel];return s&&rawFor(d||{}).has(s.k)?s:null}
 function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.love--;if(m.t%20===0)G.parts.push({x:mx,y:m.y-4,vx:0,vy:-.5,c:'#ff6a8a',life:30,g:0})}if(m.breedCD>0)m.breedCD--;if(m.baby>0)m.baby--;
  const tx0=Math.floor(mx/TS),ground=(topAt(W,tx0)||W.h)*TS;if(m.peck>0)m.peck--;
- const flyTo=(x,y,sp,k)=>{const ddx=x-mx,ddy=y-my,l=Math.hypot(ddx,ddy)||1;m.vx+=(ddx/l*sp-m.vx)*(k||.06);m.vy+=(ddy/l*sp-m.vy)*(k||.06);if(Math.abs(m.vx)>.15)m.face=Math.sign(m.vx);m.flap=1};
+ const flyTo=(x,y,sp,k)=>{if(!(d.fisher&&m.prey)){const qx=Math.floor(x/TS);let qy=Math.floor(y/TS);if(isWater(W,qx,qy)){while(qy>0&&isWater(W,qx,qy-1))qy--;y=qy*TS-10}}const ddx=x-mx,ddy=y-my,l=Math.hypot(ddx,ddy)||1;m.vx+=(ddx/l*sp-m.vx)*(k||.06);m.vy+=(ddy/l*sp-m.vy)*(k||.06);if(Math.abs(m.vx)>.15)m.face=Math.sign(m.vx);m.flap=1};
  m.flap=0;
  if(m.tame){// follow on the shoulder, perch when told, guard, breed
   if(m.love>0&&!(m.breedCD>0)&&!m.baby){const mate=G.mobs.find(o=>o!==m&&o.type===m.type&&o.tame&&o.love>0&&!(o.breedCD>0)&&!o.baby&&Math.hypot(o.x-m.x,o.y-m.y)<7*TS);
@@ -331,7 +331,8 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
     const ax=Math.floor((mx+(m.wd||0)*8)/TS),ay=Math.floor((m.y+m.h+2)/TS);if((W.liq(ax,ay-1)&15)||!SOLID[W.get(ax,ay)])m.wd=-(m.wd||1);m.vx=m.peck>0?0:(m.wd||0)*.35;if(m.vx)m.face=Math.sign(m.vx);if(m.peck===12&&Math.random()<.5)G.parts.push({x:mx+m.face*5,y:m.y+m.h,vx:m.face*.3,vy:-.8,c:'#e2cf8f',life:12,g:.15})}
    if(--m.stT<=0||(W.liq(Math.floor(mx/TS),Math.floor(my/TS))&15)){m.st='fly';m.vy=-2.5}if(Math.random()<.002)sfx('chirp');moveEnt(m,true);return}
   if(m.t%120===0&&Math.random()<.45){const tx=Math.floor(mx/TS);for(let k=0;k<40;k++){const x=tx+Math.round((Math.random()-.5)*80),y=W.skyH2[clamp(x,0,W.w-1)];const id=W.get(x,y);if((id===BID.sand||id===BID.shell_sand)&&!(W.liq(x,y-1)&15)&&!W.get(x,y-1)){m.spot=[x*TS+8,y*TS];m.st='land';break}}}}
- if(K==='jungle'){if(m.st==='eat'){const f=m.food;if(!f||!G.drops.includes(f)){m.st='fly';m.food=null}else{flyTo(f.x+4,f.y,d.spd,.1);if(Math.abs(f.x+4-mx)<10&&Math.abs(f.y-my)<14){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.tame=true;m.st='fly';msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0');sfx('chirp')}}moveEnt(m,false);return}
+ if(K==='jungle'){if(m.st==='eat'){const f=m.food;if(!f||!G.drops.includes(f)){m.st='fly';m.food=null}else{flyTo(f.x+4,f.y,d.spd,.1);if(Math.abs(f.x+4-mx)<10&&Math.abs(f.y-my)<14){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.fed=(m.fed||0)+1;if(!m.need)m.need=4+(Math.random()<.5?1:0);m.st='fly';m.food=null;sfx('chirp');
+   if(m.fed>=m.need){m.tame=true;msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0')}else{m.cd=90;G.parts.push({x:mx,y:my-6,vx:0,vy:-.6,c:'#ff9ab0',life:30,g:0});if(Math.hypot(px-mx,py-my)<20*TS)msg(`The ${d.n.toLowerCase()} enjoyed that (${m.fed}/${m.need})`,'#e8c890')}}}moveEnt(m,false);return}
   if(m.t%20===0){let best=14*TS;for(const f of G.drops)if(FRUIT.has(f.k)){const dd=Math.hypot(f.x-mx,f.y-my);if(dd<best){best=dd;m.food=f;m.st='eat'}}}}
  // small birds flee and land; scavengers and raptors circle overhead
  if(K==='small'&&dist<5*TS){flyTo(mx-dir*80,m.y-60,d.spd*1.6,.15);m.st='fly'}
@@ -452,7 +453,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
   else if(ai==='hop'&&slimeWeather(m,W,mx,my)){}
   else if(ai==='hop'){m.vy=Math.min(m.vy+.35,10);if(m.d.desert)emberTrail(m,mx);if(m.ground){m.vx*=.7;if(m.cd<=0){m.cd=50+Math.random()*50;const d2=target?dir:(Math.random()<.5?-1:1);m.vx=d2*m.d.spd;m.vy=-5-Math.random()*2.5;m.face=d2}}moveEnt(m,false)}
   else if(m.carried){const c2=m.carried;if(c2.dead||!G.mobs.includes(c2)){m.carried=null}else{m.x=c2.x+c2.w/2-m.w/2;m.y=c2.y+c2.h-2;m.vx=m.vy=0}}
-  else if(ai==='bird')birdAI(m,p,W,dist,dir,px,py,mx,my);
+  else if(ai==='bird')birdAI(m,p,W,dist,dir,px,py,mx,my);if(!(m.d.fisher&&m.prey)&&isWater(W,Math.floor((m.x+m.w/2)/TS),Math.floor((m.y+m.h*.6)/TS))){m.vy=Math.min(m.vy,-1.6);m.y-=1.5}
   else if(ai==='fish')fishAI(m,p,W,inW,dist,mx,my);
   else if(ai==='critter'){m.vy=Math.min(m.vy+.4,10);if(m.fear>0)m.fear--;const fx2=m.fear>0?Math.sign(mx-m.fearX)||1:0,flee=dist<5*TS||m.fear>0;if(flee){const fd=fx2||-dir;m.vx=fd*m.d.spd;m.face=fd;if(m.ground&&m.t%30===0)m.vy=-4}else{if(m.t%120===0)m.wd=[-1,0,1][Math.floor(Math.random()*3)];m.vx=m.shelter!=null?m.shelter*1.1:(m.wd||0)*.7;if(m.vx)m.face=Math.sign(m.vx)}if(m.hitWall&&m.ground)m.vy=-5;moveEnt(m,true)}
   else if(ai==='fly'||ai==='ghost'||ai==='flyshoot'){const s=m.d.spd;let tx=0,ty=0;

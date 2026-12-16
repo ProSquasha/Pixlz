@@ -178,6 +178,7 @@ function update(){G.tick++;const p=G.player,W=G.world;
  if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);checkChestClose(VW/cam.z/TS);
  if(host&&G.tick%2===0)W.stepLiquids(2500,G.tick%8===0);
  // now and then, nudge resting shallow water near the player so films left on slopes keep sliding down
+ if(host&&G.tick%12===6){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);W.levelWater(cx-75,cy-50,cx+75,cy+50);if(G.tick%48===6)W.dryPlants(cx-75,cy-50,cx+75,cy+50)}
  if(host&&G.tick%40===20){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);for(let y=Math.max(1,cy-45);y<Math.min(W.h-1,cy+45);y++)for(let x=Math.max(1,cx-70);x<Math.min(W.w-1,cx+70);x++){const i=y*W.w+x,v=W.lq[i]&15;if(v&&v<8&&!W.lqIn[i])W.qL(i)}}
  if(host&&G.tick%40===0){trySpawn(VW/cam.z/TS,VH/cam.z/TS);hostSpawnAround(()=>trySpawn(VW/cam.z/TS,VH/cam.z/TS))}
  W.age++;if(host&&G.tick%30===0){W.growCrops();W.growSaplings()}if(host&&G.tick%900===0)regrowPlants();

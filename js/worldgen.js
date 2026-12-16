@@ -210,10 +210,10 @@ export async function generate(seed,W,H,prog){
   for(let px0=x+ri(30,80);px0<e-70;px0+=ri(150,290)){const pw=ri(26,48),x1=px0+pw;let T=0,n=0;for(let X=px0-4;X<x1+4;X++){T+=surf[X];n++}T=Math.round(T/n);
    const dep=ri(5,9),pk=.22+r()*.56,sh=.8+r()*1.4;
    for(let X=px0-4;X<x1+4;X++){const s0=surf[X];for(let y=Math.min(s0,T)-14;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
-    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+5,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.jungle_grass:y<T+3?K.mud:K.dirt;surf[X]=T;continue}
+    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+dep+4,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.jungle_grass:y<T+3?K.mud:K.dirt;surf[X]=T;continue}
     const t=(X-px0+.5)/pw,prof=t<pk?Math.pow(t/pk,.65):Math.pow((1-t)/(1-pk),sh);
     const d=Math.max(1,Math.round(dep*prof+N2.n2(X*.17,8.8)*1.3));for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
-    for(let y=T+d;y<=Math.max(T+d+2,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+2?K.mud:y===T+d+2?K.clay:K.dirt;surf[X]=T+d;
+    for(let y=T+d;y<=Math.max(T+d+5,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+2?K.mud:y===T+d+2?K.clay:K.dirt;surf[X]=T+d;
     const fy=T+d-1,v=r();if(d>=4&&v<.28){const h=ri(2,d-2);for(let k=0;k<h;k++)fg[idx(X,fy-k)]=k===h-1?K.kelp_top:K.kelp}else if(v<.7)fg[idx(X,fy)]=K.seagrass;
     if(!fg[idx(X,T)]&&r()<.3)fg[idx(X,T)]=K.lily_pad}}
   x=e}
@@ -222,10 +222,10 @@ export async function generate(seed,W,H,prog){
   for(let px0=x+ri(40,120);px0<e-80;px0+=ri(200,420)){const pw=ri(34,62),x1=px0+pw;let T=0,n=0,lo=1e9,hi=-1;for(let X=px0-4;X<x1+4;X++){T+=surf[X];n++;lo=Math.min(lo,surf[X]);hi=Math.max(hi,surf[X])}if(hi-lo>8)continue;T=Math.round(T/n);
    const dep=ri(2,3),pk=.2+r()*.6;
    for(let X=px0-4;X<x1+4;X++){const s0=surf[X];for(let y=Math.min(s0,T)-12;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
-    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+4,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.prairie_grass:K.dirt;surf[X]=T;if(r()<.35){if(r()<.7&&!fg[idx(X,T-2)]){fg[idx(X,T-1)]=K.cattail_low;fg[idx(X,T-2)]=K.cattail_top}else fg[idx(X,T-1)]=K.cattail}continue}
+    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+dep+4,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.prairie_grass:K.dirt;surf[X]=T;if(r()<.35){if(r()<.7&&!fg[idx(X,T-2)]){fg[idx(X,T-1)]=K.cattail_low;fg[idx(X,T-2)]=K.cattail_top}else fg[idx(X,T-1)]=K.cattail}continue}
     const t=(X-px0+.5)/pw,prof=t<pk?Math.pow(t/pk,.5):Math.pow((1-t)/(1-pk),.8);const d=Math.max(1,Math.round(dep*prof+.3));
     for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
-    for(let y=T+d;y<=Math.max(T+d+2,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+1?K.clay:K.dirt;surf[X]=T+d;
+    for(let y=T+d;y<=Math.max(T+d+4,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+1?K.clay:K.dirt;surf[X]=T+d;
     if(r()<.45)fg[idx(X,T+d-1)]=K.seagrass;if(!fg[idx(X,T)]&&r()<.08)fg[idx(X,T)]=K.lily_pad}}
   x=e}
  // oases: a small pool ringed with grass and date palms
