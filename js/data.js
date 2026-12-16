@@ -173,6 +173,34 @@ D('warp_pillar',{n:'Warp Pillar',solid:false,h:1.6,p:3,tool:'pick',warp:1,tx:['w
 D('warp_pillar_lit',{n:'Warp Pillar',solid:false,h:1.6,p:3,tool:'pick',warp:1,lit:1,light:.75,noItem:1,drop:'warp_pillar',tx:['warppillar','b',1]});D('warp_pillar_top_lit',{n:'Warp Pillar',solid:false,h:1.6,p:3,tool:'pick',warp:2,lit:1,light:.75,noItem:1,drop:'warp_pillar',tx:['warppillar','t',1]});
 D('flame_torch',{n:'Flame Torch',solid:false,h:.02,light:1.7,tint:'#ff8a2a',deco:'torch',tx:['torch','flame']});
 D('dock',{n:'Oak Dock',h:.6,tool:'axe',tr:.6,dock:1,tx:['dock','#b0804a','#7e5a30','#c4945a']});for(const[w,N,a,d,l]of WOODS)D(w+'_dock',{n:N+' Dock',h:.6,tool:'axe',tr:.6,dock:1,tx:['dock',a,d,l]});
+// fruit trees: apple in forests, mango and pear in jungles, each with its own wood
+export const WOODS2=[['apple','Apple','#a8744a','#7e5434','#bc8a5e','#5a3a22'],['mango','Mango','#c29a5a','#987440','#d6b072','#6a5030'],['pear','Pear','#bfa688','#968066','#d4bea0','#6a5a48']];
+LOG('apple_log','Apple Log',['#6e4a30','#54361e','#86603c']);LOG('mango_log','Mango Log',['#7a6448','#5e4a32','#927a5a']);LOG('pear_log','Pear Log',['#6a5a4a','#4e4234','#80705c']);
+D('apple_leaves',{n:'Apple Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,fruit:'apple',tx:['fruitleaf','#4c9a34','#3a8028','#62b444','#d83a2a']});
+D('mango_leaves',{n:'Mango Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,fruit:'mango',tx:['fruitleaf','#3a8a2c','#2c7024','#4ea23a','#f0a020']});
+D('pear_leaves',{n:'Pear Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,fruit:'pear',tx:['fruitleaf','#5aa040','#468430','#70b850','#c8d040']});
+for(const[w,N,a,d,l,g]of WOODS2)D(w+'_planks',{n:N+' Planks',h:.6,tool:'axe',tx:['plankx','birch',a,d,l,g]});
+for(const[t,lc,tc]of[['apple','#4f9a3a','#6e4a30'],['mango','#3a8a2c','#7a6448'],['pear','#5aa040','#6a5a4a']])D(t+'_sapling',{n:t[0].toUpperCase()+t.slice(1)+' Sapling',solid:false,h:.02,deco:'floor',sapling:t,tx:['sapling',lc,tc]});
+for(const[w,N,a,d,l]of WOODS2){D(w+'_door_closed',{n:N+' Door',solid:true,tr:.6,h:.4,tool:'axe',door:1,drop:w+'_door',noItem:1,tx:['door',a,d]});D(w+'_door_open',{n:N+' Door',solid:false,h:.4,tool:'axe',door:2,drop:w+'_door',noItem:1,tx:['door_open',a,d]});
+ D(w+'_fence',{n:N+' Fence',h:.6,tool:'axe',tr:1,fence:1,tx:['fence',a,d,l]});D(w+'_platform',{n:N+' Platform',solid:false,plat:1,h:.3,tool:'axe',tx:['platform',a,d]});D(w+'_dock',{n:N+' Dock',h:.6,tool:'axe',tr:.6,dock:1,tx:['dock',a,d,l]})}
+// jungle plants and ponds
+D('fern',{n:'Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.5,tx:['fern','#3c9a34','#2a7a28']});
+D('orchid',{n:'Orchid',solid:false,h:.03,deco:'floor',tx:['flower','#d060c8']});
+D('lily_pad',{n:'Lily Pad',solid:false,h:.02,lily:1,tx:['lily']});
+// lush caves
+D('moss_block',{n:'Moss Block',h:.4,tx:['noise','#4e8a3a','#3e7430','#5e9c46']});
+D('moss_carpet',{n:'Moss',solid:false,h:.02,deco:'floor',noItem:1,drop:'moss_block',dropCh:.3,tx:['mosscarpet']});
+D('cave_bloom',{n:'Cave Bloom',solid:false,h:.03,deco:'floor',light:.45,tint:'#9a7aff',tx:['cavebloom']});
+// dripstone and ice
+D('stalactite',{n:'Stalactite',solid:false,h:.4,p:1,tool:'pick',deco:'ceil',noItem:1,drop:null,tx:['drip','down',0]});
+D('stalactite_tip',{n:'Stalactite',solid:false,h:.3,p:1,tool:'pick',deco:'ceil',noItem:1,drop:null,tx:['drip','down',1]});
+D('stalagmite',{n:'Stalagmite',solid:false,h:.4,p:1,tool:'pick',deco:'floor',noItem:1,drop:null,tx:['drip','up',0]});
+D('stalagmite_tip',{n:'Stalagmite',solid:false,h:.3,p:1,tool:'pick',deco:'floor',noItem:1,drop:null,tx:['drip','up',1]});
+D('icicle',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem:1,drop:null,tx:['icicle',0]});
+D('icicle_mid',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem:1,drop:null,tx:['icicle',1]});
+D('icicle_tip',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem:1,drop:null,tx:['icicle',2]});
+D('ice_spike',{n:'Ice Spike',solid:false,h:.2,p:1,tool:'pick',deco:'floor',tr:.5,noItem:1,drop:null,tx:['icespike']});
+D('prairie_tallgrass_top',{n:'Tall Prairie Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:null,tx:['prairietop']});
 // items that were removed or renamed: old saves turn them into these
 export const ITEM_ALIAS={gunpowder:'black_powder'};
 export const BLOCK_KEYS=B.map(b=>b.k);
@@ -205,7 +233,7 @@ Wl('adobe_wall','Adobe Wall',['brick','#8a5e3c','#6a4428','#9a6a46']);
 Wl('catacomb_wall','Catacomb Wall',['brick','#3e3322','#2a2216','#4a3d29'],1).dark=1;
 Wl('ruin_wall','Ancient Wall',['brick','#6a5a3c','#4e4028','#76653f'],1).dark=1;
 Wl('skystone_brick_wall','Skystone Brick Wall',['brick','#7e8cac','#5e6a88','#8c9aba']);
-const dkn=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');for(const[w,N,a,d,l]of WOODS)Wl(w+'_wood_wall',N+' Wood Wall',['plank',dkn(a,.66),dkn(d,.66),dkn(l,.66)]);
+const dkn=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');for(const[w,N,a,d,l]of WOODS)Wl(w+'_wood_wall',N+' Wood Wall',['plank',dkn(a,.66),dkn(d,.66),dkn(l,.66)]);for(const[w,N,a,d,l]of WOODS2)Wl(w+'_wood_wall',N+' Wood Wall',['plank',dkn(a,.66),dkn(d,.66),dkn(l,.66)]);
 
 // ---------------- ITEMS ----------------
 export const IT={};
@@ -213,6 +241,8 @@ function I(k,o){o.k=k;if(!o.stack)o.stack=999;IT[k]=o;return o}
 for(const b of B){if(b.id===0||b.noItem)continue;I(b.k,{n:b.n,type:'block',place:b.id,icon:{blk:b.id}})}
 IT.warp_pillar.type='pillar';IT.warp_pillar.stack=99;
 for(const k of['planks','birch_planks','pine_planks','palm_planks','jungle_planks','mangrove_planks'])IT[k].plank=1;IT.fence.icon={blk:BID.fence,v:3};B[BID.door_closed].pair=BID.door_open;B[BID.door_open].pair=BID.door_closed;
+for(const[w]of WOODS2)IT[w+'_planks'].plank=1;
+for(const[w,N,a,d,l]of WOODS2){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed'];I(w+'_door',{n:N+' Door',type:'door',doorB:BID[w+'_door_closed'],icon:{shape:'door',cols:[a,d,l]}})}
 for(const[w,N,a,d,l]of WOODS){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed']}
 export const ANYNAME={planks:'Planks (any wood)',oak_planks:'Oak Planks',WATER:'Water Bucket'};
 for(const w of WL){if(!w)continue;I(w.k,{n:w.n,type:'wall',wall:w.id,icon:{wall:w.id}})}
@@ -240,7 +270,7 @@ for(const[k,n,c]of[['amethyst','Amethyst','#a060e8'],['quartz','Quartz','#efeae0
 export const METALS=[['copper','Copper','#d27d46'],['tin','Tin','#b8bcc4'],['lead','Lead','#68727f'],['bronze','Bronze','#c8903e'],['iron','Iron','#a8aeb6'],['steel','Steel','#7a8696'],['silver','Silver','#dfe6ee'],['gold','Gold','#f0c840'],['cobalt','Cobalt','#2f6fd0'],['mythril','Mythril','#3ccf9e'],['adamant','Adamant','#d02c4e'],['celestium','Celestium','#ffe070'],['infernite','Infernite','#ff6a1a']];
 for(const[k,n,c]of METALS)M(k+'_ingot',n+' Bar','ingot',c);
 const F=(k,n,shape,c,food,heal,o={})=>I(k,Object.assign({n,type:'food',food,heal,stack:99,icon:{shape,cols:Array.isArray(c)?c:tri(c)}},o));
-F('berries','Berries','berry','#d03050',8,2);
+F('berries','Berries','berry','#d03050',8,2);F('mango','Mango','mango',['#f0a020','#d06a10','#ffd070'],14,5,{icon:{shape:'mango',cols:['#f0a020','#d06a10','#ffd070'],pal:{g:'#4a9a3a'}}});F('pear','Pear','pear',['#c8d040','#98a428','#e8f070'],12,4,{icon:{shape:'pear',cols:['#c8d040','#98a428','#e8f070'],pal:{g:'#4a9a3a'}}});
 F('apple','Apple','apple','#d83a2a',12,4);
 F('mushroom','Mushroom','mushroom','#c84a3a',6,1,{icon:{shape:'mushroom',cols:tri('#c84a3a'),pal:{w:'#efe6d6'}}});
 F('raw_meat','Raw Meat','meat','#d0606a',10,0,{icon:{shape:'meat',cols:tri('#d0606a'),pal:{w:'#efe6d6'}}});
@@ -369,6 +399,7 @@ rc('stick',4,{planks:2});rc('workbench',1,{planks:10});
 rc('blue_torch',2,{stick:1,blue_gel:1});rc('flame_torch',2,{stick:1,flame_gel:1});rc('torch',4,{stick:1,coal:1});rc('torch',4,{stick:1,charcoal:1});rc('torch',2,{stick:1,gel:1});
 rc('wooden_hammer',1,{planks:8},'workbench');
 rc('platform',2,{oak_planks:1},'workbench');rc('chest',1,{planks:8},'workbench');rc('door',1,{oak_planks:6},'workbench');
+for(const[w]of WOODS2){const P=w+'_planks';rc(P,4,{[w+'_log']:1});rc('charcoal',1,{[w+'_log']:1},'furnace');rc(w+'_door',1,{[P]:6},'workbench');rc(w+'_fence',3,{[P]:4,stick:2},'workbench');rc(w+'_platform',2,{[P]:1},'workbench');rc(w+'_wood_wall',4,{[P]:1},'workbench');rc(w+'_dock',4,{[P]:3,stick:2},'workbench')}
 rc('bed',1,{planks:10,leather:3},'workbench');rc('wood_wall',4,{oak_planks:1},'workbench');for(const[w]of WOODS){const P=w+'_planks';rc(w+'_door',1,{[P]:6},'workbench');rc(w+'_fence',3,{[P]:4,stick:2},'workbench');rc(w+'_platform',2,{[P]:1},'workbench');rc(w+'_wood_wall',4,{[P]:1},'workbench')}
 rc('rope',4,{plant_fiber:3},'none');rc('rope',8,{cloth:1},'none');rc('cloth',1,{hemp:3},'workbench');rc('bandage',2,{cloth:1,aloe:1},'workbench');rc('backpack',1,{leather:6,rope:4,cloth:4,copper_ingot:3,iron_ingot:2},'workbench');rc('parachute',1,{leather:3,cloth:10,rope:8,steel_ingot:2},'workbench');rc('dried_seaweed',3,{seaweed:3,salt:1},'prep_table');rc('limestone_bricks',4,{limestone:4},'workbench');rc('skystone_bricks',4,{skystone:4},'workbench');rc('jar',2,{glass:2,planks:1},'workbench');rc('canoe',1,{planks:10,stick:4,leather:2,copper_ingot:2,rope:3},'workbench');rc('dock',4,{oak_planks:3,stick:2},'workbench');for(const[w]of WOODS)rc(w+'_dock',4,{[w+'_planks']:3,stick:2},'workbench');for(const t of TIERS)if(IT[t.k+'_shield'])rc(t.k+'_shield',1,{[t.bar]:6,leather:2},t.st);rc('carved_skystone',2,{skystone_bricks:2},'workbench');rc('skystone_brick_wall',4,{skystone_bricks:1},'workbench');rc('silver_brazier',1,{silver_ingot:3,blue_gel:2},'anvil');
 rc('furnace',1,{cobblestone:20,torch:2},'workbench');
@@ -416,6 +447,8 @@ TIERS.forEach(t=>{const bar=t.bar,g=t.gem;const add=(o,n)=>{if(g)o[g]=n;return o
 export const MOB={
  slime:{n:'Slime',hp:22,dmg:8,def:0,w:16,h:12,ai:'hop',spd:2.2,drops:[['gel',1,3,1]],col:'#5ad65a'},
  zombie:{n:'Zombie',hp:50,dmg:14,def:2,w:12,h:38,ai:'walk',spd:.85,drops:[['flesh',1,2,.8],['leather',1,1,.15]]},
+ frostbitten:{n:'Frostbitten',hp:90,dmg:16,def:4,w:12,h:38,ai:'walk',spd:.55,drops:[['flesh',1,2,.8],['leather',1,1,.2],['ice',1,2,.3]]},
+ stranded:{n:'Stranded',hp:30,dmg:11,def:1,w:12,h:38,ai:'walk',spd:1.3,drops:[['flesh',1,2,.7],['cloth',1,1,.25]]},
  rabbit:{animal:1,n:'Rabbit',hp:8,dmg:0,w:10,h:10,ai:'critter',spd:1.8,passive:1,prey:1,drops:[['raw_rabbit',1,1,1],['leather',1,1,.35]]},
  bat:{animal:1,n:'Cave Bat',hp:16,dmg:10,w:14,h:10,ai:'fly',spd:2.1,drops:[['leather',1,1,.3]]},
  skeleton:{n:'Skeleton',hp:80,dmg:22,def:6,w:12,h:38,ai:'walk',spd:1.1,drops:[['bone',1,3,1],['flint_arrow',3,8,.3]]},
@@ -468,3 +501,5 @@ export const LOOT={
  tomb:[['gold_ingot',4,10],['silver_ingot',4,8],['diamond',1,3,.5],['ruby',2,4],['emerald',2,4],['amber',2,5],['healing_potion',2,4],['regen_potion',1,2],['fire_res_potion',1,2],['bomb',3,6],['jerky',3,6],['mini_ball',10,20]],
  wreck:[['torch',4,10],['rope',8,20],['cloth',3,8],['leather',2,5],['copper_ingot',3,8],['iron_ingot',2,5],['gold_ingot',1,3,.5],['round_shot',8,16],['black_powder',3,8],['healing_potion',1,2],['jerky',2,5],['sea_shell',2,6],['planks',8,20]],
  sky:[['feather',3,8],['silver_ingot',2,6],['gold_ingot',1,4],['healing_potion',1,3],['crystal_lamp',1,2],['cloud',10,30],['skystone_bricks',8,20],['diamond',1,1,.25],['celestium_ore',1,1,.15],['celestium_ingot',1,1,.07]]};
+
+WOODS.push(...WOODS2.map(a=>a.slice(0,5)));

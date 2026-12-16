@@ -30,6 +30,7 @@ const ST={
  metal:(c,r)=>g8((x,y)=>(x===0||y===0)?c[2]:(x===7||y===7)?c[1]:(r()<.1?c[2]:c[0])),
  log:(c,r)=>{const p=[c[1],c[0],c[0],c[2],c[0],c[1],c[0],c[2]];return g8((x,y)=>r()<.08?c[1]:p[x])},
  leaf:(c,r)=>g8(()=>r()<.2?null:pick(r,c)),
+ fruitleaf:(c,r)=>{const L=c.slice(0,3);return g8((x,y)=>((x*5+y*3)%11===0&&r()<.85)?c[3]:(r()<.2?null:pick(r,L)))},
  plank:(c,r)=>{const off=[r()*8|0,r()*8|0,r()*8|0];return g8((x,y)=>{const b=Math.floor(y/3);if(y%3===2)return c[1];if(x===off[b%3])return c[1];return r()<.15?c[2]:c[0]})},
  brick:(c,r)=>g8((x,y)=>{if(y%4===3)return c[1];const o=((y>>2)&1)?1:5;if(x===o)return c[1];return r()<.2?c[2]:c[0]}),
  cactus:(c,r)=>g8((x,y)=>(x===0||x===7)?((y%3===0)?c[2]:null):(x===2||x===5)?c[1]:c[0]),
@@ -120,6 +121,14 @@ const DET={
    px(c,x,y,lit?'#ffe070':'#6a7aa0',7,2,2,2);if(lit)px(c,x,y,'#fffbe0',7,2,1,1);for(let i=0;i<4;i++){px(c,x,y,en,7-(i%2),8+i*2,1,1);px(c,x,y,en,8+(i%2),8+i*2,1,1)}px(c,x,y,en2,7,15,2,1)}
   else{px(c,x,y,'#9aaacc',4,0,8,11);px(c,x,y,'#c4d0ec',5,0,6,11);px(c,x,y,'#d4def4',5,0,1,11);px(c,x,y,'#7e8eb0',3,11,10,2);px(c,x,y,'#b4c2e0',4,11,8,1);px(c,x,y,'#7e8eb0',1,13,14,3);px(c,x,y,'#c4d0ec',2,13,12,2);px(c,x,y,'#d4def4',1,13,14,1);
    for(let i=0;i<5;i++){px(c,x,y,en,7-(i%2),i*2,1,1);px(c,x,y,en,8+(i%2),i*2,1,1)}px(c,x,y,en,6,5,4,1);px(c,x,y,en2,7,4,2,3);px(c,x,y,en,4,14,1,1);px(c,x,y,en,11,14,1,1);px(c,x,y,en,7,14,2,1)}},
+ fern:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,13],[5,-1,10],[11,1,10],[3,-1,7],[13,1,7]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.45),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k>2){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
+ lily:(c,o,x,y,r)=>{px(c,x,y,'#3a8a3a',2,3,12,2);px(c,x,y,'#4ea24a',3,2,10,1);px(c,x,y,'#2a6a2a',3,5,10,1);px(c,x,y,'#1e4e22',8,3,1,2);if(r()<.45){px(c,x,y,'#f0a0c8',6,0,3,2);px(c,x,y,'#fff0f6',7,0,1,1)}},
+ mosscarpet:(c,o,x,y,r)=>{for(let i=0;i<16;i++){const h=1+(r()*3|0);px(c,x,y,i%3?'#4e8a3a':'#3e7430',i,16-h,1,h);if(r()<.18)px(c,x,y,'#7ab85a',i,15-h,1,1)}},
+ cavebloom:(c,o,x,y)=>{px(c,x,y,'#2e6a4a',7,8,2,8);px(c,x,y,'#2e6a4a',5,12,2,1);px(c,x,y,'#2e6a4a',9,11,2,1);px(c,x,y,'#9a7aff',5,3,6,5);px(c,x,y,'#c8b8ff',6,4,4,3);px(c,x,y,'#f0e8ff',7,5,2,1)},
+ drip:(c,o,x,y,r)=>{const up=o[0]==='up',tip=o[1],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const f=k/15,wd=tip?Math.max(1,Math.round(7*(1-f))):Math.round(12-5*f),Y=up?15-k:k,X=8-Math.ceil(wd/2)+(tip&&k>9?sk:0);px(c,x,y,'#8a8784',X,Y,wd,1);px(c,x,y,'#a8a5a0',X,Y,1,1);if(wd>2)px(c,x,y,'#6e6b68',X+wd-1,Y,1,1);if(!tip&&k%5===2)px(c,x,y,'#767370',X+1,Y,wd-2,1)}},
+ icicle:(c,o,x,y,r)=>{const[a,b]=[[12,8],[8,5],[5,1]][o[0]],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const wd=Math.max(1,Math.round(a+(b-a)*k/15)),X=8-Math.ceil(wd/2)+(o[0]===2&&k>9?sk:0);px(c,x,y,'#bfe6f8',X,k,wd,1);px(c,x,y,'#eef9ff',X,k,1,1);if(wd>2)px(c,x,y,'#8cc4e6',X+wd-1,k,1,1)}if(o[0]===0&&r()<.6){px(c,x,y,'#bfe6f8',2,0,2,4);px(c,x,y,'#bfe6f8',12,0,2,3)}},
+ icespike:(c,o,x,y,r)=>{for(let k=0;k<14;k++){const wd=Math.max(1,Math.round(8*(1-k/13)));const X=8-Math.ceil(wd/2);px(c,x,y,'#bfe6f8',X,15-k,wd,1);px(c,x,y,'#eef9ff',X,15-k,1,1)}for(let k=0;k<6;k++){const wd=Math.max(1,3-(k>>1));px(c,x,y,'#a8d8f0',2,15-k,wd,1);px(c,x,y,'#a8d8f0',13-wd+1,15-k,wd,1)}},
+ prairietop:(c,o,x,y,r)=>{const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'];for(let i=0;i<6;i++){const bx=1+i*2+(r()*2|0),h=4+(r()*10|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,cols[(i+k)%4<2?0:i%4],bx+(k>h*.5?lean:0),15-k,1,1);px(c,x,y,'#e2d49a',bx+lean,Math.max(0,15-h),1,3);px(c,x,y,'#cdb874',bx+lean*2,Math.max(0,16-h),1,1)}},
  jar:(c,o,x,y)=>{const k=o[0],G='rgba(200,230,245,.55)',E='#e8f6ff',D='#8aa8b8';
   if(k==='fish'){px(c,x,y,'rgba(60,130,220,.75)',5,8,6,6);px(c,x,y,'rgba(150,200,255,.8)',5,8,6,1);px(c,x,y,'#e8a040',7,10,3,2);px(c,x,y,'#c87828',6,10,1,2);px(c,x,y,'#101010',9,10,1,1)}
   else{const C={blue:['#7ad0ff','#d8f4ff'],green:['#8ef09a','#dcffe0'],yellow:['#ffe680','#fffbe0'],pink:['#ffa0dc','#ffe4f6']}[k];px(c,x,y,C[0],6,8,4,4);px(c,x,y,C[1],7,9,2,2);px(c,x,y,C[0]+'aa',5,7,1,2);px(c,x,y,C[0]+'aa',10,7,1,2);px(c,x,y,C[1]+'66',4,6,8,8)}
@@ -182,6 +191,8 @@ export const wallXY=(id,v)=>cellXY(id*VAR+v);
 
 // ---------------- ICONS ----------------
 const SH={
+pear:["......k.....",".....kgk....",".....kak....","....kaak....","....kaaak...","...kcaaabk..","..kcaaaaabk.","..kaaaaaabk.","..kaaaaabbk.","...kaabbbk..","....kkkkk...","............"],
+mango:["............","......kk....",".....kgk....","...kkkakk...","..kcaaaaak..",".kcaaaaaaak.",".kaaaaaaabk.",".kaaaaaabbk.","..kaaaabbk..","...kkbbbk...",".....kkk....","............"],
 skykey:["..kkkkk.....",".kcaaabk....","kca.f.abk...","ka.fff.bk...","kab.f.bbk...",".kabbbbk....","..kkabkk....","...kabk.....","...kabkkk...","...kabaak...","...kabkkk...","...kkk......"],
 canoe:["............","............","............","k..........k","kck......kck",".kcccccccck.",".kaaaaaaaak.","..kaawaawk..","...kbbbbk...","....kkkk....","............","............"],
 shield:["............","..kkkkkkkk..",".kcaaaaaabk.",".kaawwwwabk.",".kaawccwabk.",".kaawccwabk.",".kaawwwwabk.",".kaaaaaabbk.","..kaaaabbk..","...kaabbk...","....kbbk....",".....kk....."],

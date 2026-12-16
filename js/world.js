@@ -66,10 +66,12 @@ export class World{
  // saplings grow into a full tree once their time comes, if there's room
  growSaplings(){for(const[i,due]of this.saplings){if(due>this.age)continue;const id=this.fg[i],b=B[id];if(!b.sapling){this.saplings.delete(i);continue}const x=i%this.w,y=(i/this.w)|0;
   if(this.growTree(x,y+1,b.sapling))this.saplings.delete(i);else this.saplings.set(i,this.age+3600)}}
- growTree(x,s,type){const T={oak:['oak_log','oak_leaves',6,10],birch:['birch_log','birch_leaves',8,12],pine:['pine_log','pine_leaves',9,15],palm:['palm_log','palm_leaves',8,12],jungle:['jungle_log','jungle_leaves',13,20],mangrove:['mangrove_log','mangrove_leaves',7,10]}[type];if(!T)return false;
+ growTree(x,s,type){const T={oak:['oak_log','oak_leaves',6,10],birch:['birch_log','birch_leaves',8,12],pine:['pine_log','pine_leaves',9,15],palm:['palm_log','palm_leaves',8,12],jungle:['jungle_log','jungle_leaves',13,20],mangrove:['mangrove_log','mangrove_leaves',7,10],apple:['apple_log','apple_leaves',5,8],mango:['mango_log','mango_leaves',7,11],pear:['pear_log','pear_leaves',6,9]}[type];if(!T)return false;
   const lg=BID[T[0]],lf=BID[T[1]],h=T[2]+Math.floor(Math.random()*(T[3]-T[2]+1));for(let k=2;k<=h+2;k++){const id=this.get(x,s-k);if(SOLID[id]||B[id].log)return false}
   this.set(x,s-1,0);for(let k=1;k<=h;k++)this.set(x,s-k,lg);const ty=s-h,leaf=(X,Y)=>{if(!this.get(X,Y))this.set(X,Y,lf)};
-  if(type==='oak'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+Math.random()*3)leaf(x+dx,ty+dy)}
+  if(type==='oak'||type==='apple'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+Math.random()*3)leaf(x+dx,ty+dy)}
+  else if(type==='pear'){for(let dy=-4;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx/7+dy*dy/12<1)leaf(x+dx,ty+dy)}
+  else if(type==='mango'){for(let dy=-3;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/24+dy*dy/7<1)leaf(x+dx,ty+dy)}
   else if(type==='birch'){for(let dy=-4;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx/5+dy*dy/14<1)leaf(x+dx,ty+dy)}
   else if(type==='pine'){for(let k=0;k<Math.floor(h*.75);k++){const w=Math.floor(k/2.2)+(k%3===2?0:1);for(let dx=-w;dx<=w;dx++)leaf(x+dx,ty-1+k)}leaf(x,ty-2)}
   else if(type==='palm'){leaf(x,ty-1);for(const d of[-1,1])for(let k=1;k<=4;k++){leaf(x+d*k,ty-1+(k>2?1:0));if(k>=3)leaf(x+d*k,ty+(k>2?1:0))}}

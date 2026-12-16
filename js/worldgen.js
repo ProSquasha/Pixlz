@@ -18,10 +18,10 @@ export async function generate(seed,W,H,prog){
  // ---- biomes ----
  // the shores keep the width they had before worlds were widened, so the extra width goes to land and biomes
  const ocean=Math.floor(W/3*.05)+110;for(let i=0;i<W;i++)bio[i]=0;
- const c0=Math.floor(W/2-110),c1=Math.floor(W/2+110);for(let i=c0;i<c1;i++)bio[i]=2;
+ const c0=Math.floor(W/2-260),c1=Math.floor(W/2+260);for(let i=c0;i<c1;i++)bio[i]=2;
  const pickB=p=>{let b;do b=1+Math.floor(r()*7);while(b===p||(p===3&&b===4)||(p===4&&b===3));return b};
- let p=2;for(let x=c0;x>ocean;){const len=170+Math.floor(r()*260),b=pickB(p);for(let i=Math.max(ocean,x-len);i<x;i++)bio[i]=b;x-=len;p=b}
- p=2;for(let x=c1;x<W-ocean;){const len=170+Math.floor(r()*260),b=pickB(p);for(let i=x;i<Math.min(W-ocean,x+len);i++)bio[i]=b;x+=len;p=b}
+ let p=2;for(let x=c0;x>ocean;){const len=510+Math.floor(r()*780),b=pickB(p);for(let i=Math.max(ocean,x-len);i<x;i++)bio[i]=b;x-=len;p=b}
+ p=2;for(let x=c1;x<W-ocean;){const len=510+Math.floor(r()*780),b=pickB(p);for(let i=x;i<Math.min(W-ocean,x+len);i++)bio[i]=b;x+=len;p=b}
  // ---- surface ----
  const AMP=[3,7,13,10,15,17,55,4],OFF=[0,-42,-42,-40,-48,-46,-68,-37];
  let off=new Float32Array(W),amp=new Float32Array(W);for(let x=0;x<W;x++){off[x]=OFF[bio[x]];amp[x]=AMP[bio[x]]}
@@ -59,8 +59,8 @@ export async function generate(seed,W,H,prog){
  // ---- caves ----
  for(let x=0;x<W;x++){const s=surf[x];for(let y=s+5;y<H-4;y++){const i=idx(x,y);if(fg[i]===K.bedrock)continue;
    const d=y-s,df=clamp((y-S)/(H-S),0,1),nearS=clamp((d-5)/22,0,1);let carve=false;
-   const t=N.n2(x*.016,y*.03);if(Math.abs(t)<(.04+df*.035)*nearS)carve=true;
-   else{const c=N2.fbm(x*.011,y*.02,2);if(c>.44-df*.13+(1-nearS)*.4)carve=true}
+   const t=N.n2(x*.016,y*.03);if(Math.abs(t)<(.055+df*.04)*nearS)carve=true;
+   else{const c=N2.fbm(x*.011,y*.02,2);if(c>.41-df*.13+(1-nearS)*.4)carve=true}
    if(y>LY.hell+8&&y<H-14){const hn=N3.n2(x*.008,y*.035)+N3.n2(x*.03,y*.05)*.3;if(hn>-.3)carve=true}
    if(carve)fg[i]=0}
   if((x&255)===0){prog(.2+.2*x/W,'Carving caves');await yieldUI()}}
@@ -68,6 +68,8 @@ export async function generate(seed,W,H,prog){
  for(let k=0;k<W/130;k++){let x=ri(ocean+20,W-ocean-20),y=surf[x]-1,a=Math.PI/2+(r()-.5)*.6;const len=ri(50,170);const rad=1.4+r()*1.2;
   for(let s=0;s<len;s++){for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx+dy*dy<=rad*rad){const X=Math.round(x)+dx,Y=Math.round(y)+dy;if(inb(X,Y)&&fg[idx(X,Y)]!==K.bedrock)fg[idx(X,Y)]=0}
    x+=Math.cos(a);y+=Math.sin(a);a+=(r()-.5)*.35;a=clamp(a,.35,Math.PI-.35)}}
+ // most one-block crawlways are opened up to walking height; some stay as crawlspaces
+ for(let x=1;x<W-1;x++){for(let y=surf[x]+7;y<H-6;y++){const i=idx(x,y);if(fg[i])continue;const up=fg[i-W],dn=fg[i+W];if(up&&dn&&up!==K.bedrock&&r()<.6)fg[i-W]=0}}
  prog(.42,'Seeding ores and minerals');await yieldUI();
  // ---- veins ----
  const STONES=new Set([K.stone,K.granite,K.marble,K.sandstone]),SLATE=new Set([K.slate]),BAS=new Set([K.basalt]),ABY=new Set([K.abyssal_stone]),HELL=new Set([K.hellrock]);
@@ -86,9 +88,10 @@ export async function generate(seed,W,H,prog){
  vein(K.diamond_ore,4500,LY.abyss,LY.hell,3,ABY);vein(K.adamant_ore,2100,LY.abyss,LY.hell,6,ABY,2);vein(K.luminite,3200,LY.abyss,LY.hell,4,ABY);
  vein(K.infernite_ore,1200,LY.hell,H-4,8,HELL,2);vein(K.ash,2500,LY.hell,H-4,14,HELL,2);
  // biome subsurface
- for(let x=0;x<W;x++){const b=bio[x];if(b!==4&&b!==5)continue;const s=surf[x];for(let y=s+6;y<LY.slate;y++){const i=idx(x,y);
-  if(b===4&&fg[i]===K.stone&&N.n2(x*.06,y*.06)>.35)fg[i]=K.ice;
-  if(b===5&&fg[i]===K.stone&&(fg[i-W]===0||fg[i+W]===0||fg[i-1]===0||fg[i+1]===0))fg[i]=K.moss_stone}}
+ for(let x=0;x<W;x++){const b=bio[x];if(b!==4&&b!==5&&b!==6)continue;const s=surf[x];for(let y=s+6;y<LY.slate;y++){const i=idx(x,y);
+  if((b===4||b===6)&&fg[i]===K.stone&&N.n2(x*.06,y*.06)>(b===4?.2:.32))fg[i]=K.ice;
+  if((b===4||b===6)&&(fg[i]===K.stone||fg[i]===K.granite)&&(fg[i-W]===0||fg[i+W]===0||fg[i-1]===0||fg[i+1]===0)&&N3.n2(x*.05,y*.05)>-.1)fg[i]=K.ice;
+  if(b===5&&fg[i]===K.stone&&(fg[i-W]===0||fg[i+W]===0||fg[i-1]===0||fg[i+1]===0))fg[i]=N.n2(x*.07,y*.07)>.05?K.moss_block:K.moss_stone}}
  // mountains: tectonic uplift carries ores, and the odd gem, up into the peaks
  const mcols=[];for(let x=0;x<W;x++)if(bio[x]===6)mcols.push(x);
  if(mcols.length){const MST=new Set([K.stone,K.granite,K.marble]);
@@ -186,9 +189,11 @@ export async function generate(seed,W,H,prog){
  // ---- trees and plants ----
  const air=(x,y)=>inb(x,y)&&!fg[idx(x,y)]&&!lq[idx(x,y)];
  const leaf=(x,y,id)=>{if(inb(x,y)&&!fg[idx(x,y)])fg[idx(x,y)]=id};
- const tree=(x,s,type)=>{const T={mangrove:[K.mangrove_log,K.mangrove_leaves,7,10],oak:[K.oak_log,K.oak_leaves,6,10],birch:[K.birch_log,K.birch_leaves,8,12],pine:[K.pine_log,K.pine_leaves,9,15],palm:[K.palm_log,K.palm_leaves,8,12],jungle:[K.jungle_log,K.jungle_leaves,13,22]}[type];
+ const tree=(x,s,type)=>{const T={mangrove:[K.mangrove_log,K.mangrove_leaves,7,10],oak:[K.oak_log,K.oak_leaves,6,10],birch:[K.birch_log,K.birch_leaves,8,12],pine:[K.pine_log,K.pine_leaves,9,15],palm:[K.palm_log,K.palm_leaves,8,12],jungle:[K.jungle_log,K.jungle_leaves,13,22],apple:[K.apple_log,K.apple_leaves,5,8],mango:[K.mango_log,K.mango_leaves,7,11],pear:[K.pear_log,K.pear_leaves,6,9]}[type];
   const h=ri(T[2],T[3]);for(let k=1;k<=h;k++){if(!air(x,s-k))return;}for(let k=1;k<=h;k++)fg[idx(x,s-k)]=T[0];const tx=x,ty=s-h;
-  if(type==='oak'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+r()*3)leaf(tx+dx,ty+dy,T[1])}
+  if(type==='oak'||type==='apple'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+r()*3)leaf(tx+dx,ty+dy,T[1])}
+  else if(type==='pear'){for(let dy=-4;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx/7+dy*dy/12<1)leaf(tx+dx,ty+dy,T[1])}
+  else if(type==='mango'){for(let dy=-3;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/24+dy*dy/7<1+r()*.1)leaf(tx+dx,ty+dy,T[1])}
   else if(type==='birch'){for(let dy=-4;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if((dx*dx)/5+(dy*dy)/14<1)leaf(tx+dx,ty+dy,T[1])}
   else if(type==='pine'){for(let k=0;k<Math.floor(h*.75);k++){const wdt=Math.floor(k/2.2)+(k%3===2?0:1);for(let dx=-wdt;dx<=wdt;dx++)leaf(tx+dx,ty-1+k,T[1])}leaf(tx,ty-2,T[1])}
   else if(type==='mangrove'){fg[idx(tx,s-1)]=0;for(const d of[-1,1]){if(air(tx+2*d,s-1))fg[idx(tx+2*d,s-1)]=T[0];if(air(tx+d,s-2))fg[idx(tx+d,s-2)]=T[0]}for(let dy=-2;dy<=1;dy++)for(let dx=-5;dx<=5;dx++)if((dx*dx)/28+(dy*dy)/4.5<1+r()*.2)leaf(tx+dx,ty+dy,T[1]);for(const dx of[-4,4])for(let k=2;k<=3+ri(0,2);k++)if(air(tx+dx,ty+k))fg[idx(tx+dx,ty+k)]=K.vine}
@@ -199,6 +204,16 @@ export async function generate(seed,W,H,prog){
   for(let px0=x+ri(6,20);px0<e-14;px0+=ri(28,46)){const pw=ri(10,24),x1=Math.min(e-4,px0+pw);let lv=0;for(let X=px0;X<x1;X++)lv+=surf[X];lv=Math.round(lv/(x1-px0));
    for(let X=px0;X<x1;X++){const edge=Math.min(X-px0,x1-1-X),d=edge<1?1:edge<3?ri(1,2):2;for(let y=surf[X]-6;y<lv;y++)fg[idx(X,y)]=0;for(let k=0;k<d;k++){const i=idx(X,lv+k);fg[i]=0;lq[i]=8}setF(X,lv+d,K.mud);setF(X,lv+d+1,K.mud);surf[X]=lv+d}
 }
+  x=e}
+ // jungle ponds: deeper pools with seaweed and lily pads, home to their own fish
+ for(let x=ocean;x<W-ocean;){if(bio[x]!==5){x++;continue}let e=x;while(e<W&&bio[e]===5)e++;
+  for(let px0=x+ri(30,80);px0<e-40;px0+=ri(110,240)){const pw=ri(12,24),x1=px0+pw;let T=1e9;for(let X=px0-3;X<x1+3;X++)T=Math.min(T,surf[X]);T+=1;const dep=ri(4,8),mid=(px0+x1-1)/2,hw=pw/2;
+   for(let X=px0-3;X<x1+3;X++){for(let y=surf[X]-14;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
+    if(X<px0||X>=x1){for(let y=T;y<T+5;y++)if(!SOLID[fg[idx(X,y)]]||y===T)fg[idx(X,y)]=y===T?K.jungle_grass:K.mud;surf[X]=T;continue}
+    const d=Math.max(1,Math.round(dep*(1-((X-mid)/(hw+1))**2)));for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
+    for(let k=0;k<3;k++)fg[idx(X,T+d+k)]=k<2?K.mud:K.clay;surf[X]=T+d;
+    const fy=T+d-1,v=r();if(d>=4&&v<.28){const h=ri(2,d-2);for(let k=0;k<h;k++)fg[idx(X,fy-k)]=k===h-1?K.kelp_top:K.kelp}else if(v<.7)fg[idx(X,fy)]=K.seagrass;
+    if(!fg[idx(X,T)]&&r()<.3)fg[idx(X,T)]=K.lily_pad}}
   x=e}
  // oases: a small pool ringed with grass and date palms
  for(const[a,b]of deserts){if(b-a<120||r()<.4)continue;const cx=ri(a+40,b-40),pw=ri(4,6),s0=surf[cx];
@@ -237,11 +252,12 @@ export async function generate(seed,W,H,prog){
  for(let x=ocean-30;x<W-ocean+30;x++){const s=surf[x];if(!inb(x,s))continue;const top=fg[idx(x,s)],b=bio[x];if(!air(x,s-1))continue;
   const gr=top===K.grass||top===K.jungle_grass||top===K.snowy_grass||top===K.prairie_grass||top===K.swamp_grass;
   if(b===7&&gr){const nearW=(lq[idx(x-1,s)]||lq[idx(x+1,s)]||lq[idx(x-2,s)]||lq[idx(x+2,s)]||lq[idx(x-1,s+1)]||lq[idx(x+1,s+1)]);if(nearW&&r()<.7){fg[idx(x,s-1)]=K.cattail;continue}if(r()<.09){tree(x,s,'mangrove');x+=5;continue}if(r()<.5){fg[idx(x,s-1)]=K.swamp_tallgrass;continue}}
-  if(b===1&&gr&&r()<.86){if(r()<.05){tree(x,s,'oak');x+=3;continue}fg[idx(x,s-1)]=K.prairie_tallgrass;continue}
-  if(b===2&&gr&&r()<.2){tree(x,s,r()<.7?'oak':'birch');x+=2;continue}
+  if(b===1&&gr&&r()<.86){if(r()<.05){tree(x,s,'oak');x+=3;continue}fg[idx(x,s-1)]=K.prairie_tallgrass;if(r()<.75&&air(x,s-2))fg[idx(x,s-2)]=K.prairie_tallgrass_top;continue}
+  if(b===2&&gr&&r()<.2){const v=r();tree(x,s,v<.56?'oak':v<.8?'birch':'apple');x+=2;continue}
   if(b===1&&gr&&r()<.04){tree(x,s,'oak');x+=3;continue}
   if(b===4&&gr&&r()<.1){tree(x,s,'pine');x+=2;continue}
-  if(b===5&&gr&&r()<.2){tree(x,s,'jungle');x+=4;continue}
+  if(b===5&&gr&&r()<.22){const v=r();tree(x,s,v<.62?'jungle':v<.82?'mango':'pear');x+=v<.62?4:3;continue}
+  if(b===5&&gr){const v=r();if(v<.1)fg[idx(x,s-1)]=K.berry_bush;else if(v<.4)fg[idx(x,s-1)]=K.fern;else if(v<.47)fg[idx(x,s-1)]=K.orchid;else if(v<.9)fg[idx(x,s-1)]=K.tall_grass;else if(v<.93)fg[idx(x,s-1)]=K.wild_hemp;continue}
   if(b===6&&gr&&r()<.05){tree(x,s,'pine');x+=3;continue}
   if(b===3&&top===K.sand){const v=r();if(v<.05){const h=ri(2,4);for(let k=1;k<=h;k++)if(air(x,s-k))fg[idx(x,s-k)]=K.cactus;x+=4;continue}if(v<.075){fg[idx(x,s-1)]=K.prickly_pear_plant;x+=2;continue}if(v<.095){fg[idx(x,s-1)]=K.aloe_plant;continue}}
   if(top===K.sand&&(beach[x]||b===0||bio[Math.min(W-1,x+30)]===0||bio[Math.max(0,x-30)]===0)&&s<w.seaLevel&&r()<(beach[x]?.11:.06)){tree(x,s,'palm');x+=4;continue}
@@ -266,10 +282,20 @@ export async function generate(seed,W,H,prog){
   setF(x0+3,yF-1,K.fire_urn);setF(x0+11,yF-1,K.fire_urn);
   for(let dx=RW;dx<RW+3;dx++){const x=x0+dx;for(let k=1;k<=ri(1,4-(dx-RW));k++)setF(x,yF-k,K.sand)}
   w.ruins.push({x0,yF,urns:[[x0+3,yF-1],[x0+11,yF-1],[sx,yF-5]],head:[sx,yF-3],chests:[[x0+5,yF-1],[x0+9,yF-1]],holes:[[x0+4,yF-8],[x0+10,yF-8]],state:0,t:0})}}
- // cave decorations
- for(let x=2;x<W-2;x++)for(let y=surf[x]+8;y<LY.hell;y++){const i=idx(x,y);if(fg[i]||lq[i])continue;const below=fg[i+W];
-  if(SOLID[below]&&below!==K.bedrock){const v=r();if(v<.004+(y>LY.slate?.004:0))fg[i]=K.glowshroom;else if(v<.008&&y<LY.slate)fg[i]=K.mushroom_plant}
-  else if(bio[x]===5&&y<LY.slate&&SOLID[fg[i-W]]&&r()<.06){for(let k=0;k<ri(2,5);k++){const j=i+k*W;if(fg[j]||lq[j])break;fg[j]=K.vine}}}
+ // cave decorations: lush jungle caves, ice in the cold, dripstone in patches, mushrooms everywhere
+ const freeC=j=>j>0&&j<W*H&&!fg[j]&&!lq[j];
+ const hang=(i,L,ids)=>{let n=0;while(n<L&&freeC(i+n*W)&&freeC(i+(n+1)*W))n++;if(!n)return;for(let k=0;k<n;k++)fg[i+k*W]=k===n-1?ids[2]:k===0&&n>1?ids[0]:ids[1]};
+ for(let x=2;x<W-2;x++){const b=bio[x];for(let y=surf[x]+8;y<LY.hell;y++){const i=idx(x,y);if(fg[i]||lq[i])continue;const below=fg[i+W],above=fg[i-W];
+  const lush=b===5&&y<LY.slate,icy=(b===4||b===6)&&y<LY.slate,drip=N3.n2(x*.025,y*.025)>.05;
+  if(SOLID[below]&&below!==K.bedrock){const v=r();
+   if(lush){if(v<.45)fg[i]=K.moss_carpet;else if(v<.52)fg[i]=K.cave_bloom;else if(v<.57)fg[i]=K.fern;else if(v<.59)fg[i]=K.glowshroom;continue}
+   if(icy){if(v<.06)fg[i]=K.ice_spike;continue}
+   if(drip&&v<.06){if(freeC(i-W)&&r()<.55){fg[i]=K.stalagmite;fg[i-W]=K.stalagmite_tip}else fg[i]=K.stalagmite_tip;continue}
+   if(v<.004+(y>LY.slate?.004:0))fg[i]=K.glowshroom;else if(v<.008&&y<LY.slate)fg[i]=K.mushroom_plant}
+  else if(SOLID[above]&&above!==K.bedrock){const v=r();
+   if(lush&&v<.14){for(let k=0;k<ri(2,5);k++){const j=i+k*W;if(fg[j]||lq[j])break;fg[j]=K.vine}}
+   else if(icy&&v<.16)hang(i,ri(1,4),[K.icicle,K.icicle_mid,K.icicle_tip]);
+   else if(drip&&v<.05)hang(i,ri(1,3),[K.stalactite,K.stalactite,K.stalactite_tip])}}}
  prog(.92,'Lighting the world');await yieldUI();
  // ---- spawn ----
  // no solid block keeps water inside it

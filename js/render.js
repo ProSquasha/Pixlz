@@ -96,6 +96,12 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // tinted torches: a soft wash of their colour around the flame
  const tglow=(X,Y,col,R,a)=>{const g=ctx.createRadialGradient(X,Y,1,X,Y,R);g.addColorStop(0,col+'66');g.addColorStop(.4,col+'26');g.addColorStop(1,col+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-R,Y-R,R*2,R*2);ctx.globalAlpha=1};
  for(let ty=ty0-6;ty<=ty1+6;ty++)for(let tx=tx0-6;tx<=tx1+6;tx++){if(tx<0||ty<0||tx>=W.w||ty>=W.h)continue;const b=B[W.fg[ty*W.w+tx]];if(!b||!b.tint)continue;tglow(tx*TS+8,ty*TS+5,b.tint,TS*5.5*b.light,.9+.1*Math.sin(G.tick*.11+tx*3))}
+ // fireflies: drifting lights in jungle caves, and over jungles and swamps after dark
+ {const p=G.player,ptx=Math.max(0,Math.min(W.w-1,Math.floor((p.x+6)/TS))),pb=W.biome[ptx],pty=(p.y+20)/TS,under=pty>W.surf[ptx]+6&&pty<(W.layers&&W.layers.slate||1e9),dark=(G.playerLight==null?1:G.playerLight)<.55;
+  const F=G.flies||(G.flies=[]),want=pb===5&&under||((pb===5||pb===7)&&!under&&dark);
+  if(want&&F.length<36&&G.tick%3===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7})}
+  for(let i=F.length-1;i>=0;i--){const f=F[i];f.t++;f.x+=Math.sin(f.t*.03+f.ph)*.35;f.y+=Math.cos(f.t*.023+f.ph*1.3)*.25;if(f.t>f.life||(!want&&Math.random()<.02)){F.splice(i,1);continue}
+   const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,6);g.addColorStop(0,`rgba(220,255,120,${.55*a})`);g.addColorStop(1,'rgba(220,255,120,0)');ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,1.5,1.5)}}
  for(const p of [G.player,...(G.remotes||[])]){const h=p.inv[p.sel],tb=h&&!p.dead&&!p.headWater&&B[BID[h.k]];if(tb&&tb.tint)tglow(p.x+p.w/2+p.face*8,p.y+14,tb.tint,TS*5.5*tb.light,.9)}
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  ctx.globalCompositeOperation='source-over';
@@ -221,6 +227,10 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,c(P[2]),-bw/2,Math.round(bh)-1,bw,1);R(ctx,c(P[1]),-bw/4,2,Math.max(1,bw/5),2);
   const n=Math.max(3,Math.round(w/3.5));for(let k=0;k<n;k++){const tx=-bw/2+1+k*(bw-2)/(n-1);for(let j=0;j<h*.58;j+=1){R(ctx,c(k%2?P[0]:P[2]),Math.round(tx+Math.sin(m.t*.06+k+j*.3)*1.2),Math.round(bh+j),1,1)}}
   ctx.globalAlpha=1;break}
+ case'frostbitten':case'stranded':{const fr=m.type==='frostbitten',sk=fr?'#9ac0cc':'#a8a070',cl=fr?'#4a5a7a':'#c8b088',pn=fr?'#2e3a4a':'#6a5a40',lg=Math.sin(m.t*(fr?.09:.22))*(fr?2.5:3.5);
+  R(ctx,c(pn),-3+lg*.4,26,3,12);R(ctx,c(pn),0-lg*.4,26,3,12);R(ctx,c(cl),-4,11,8,15);
+  if(fr){R(ctx,'#e8f4ff',-4,11,3,2);R(ctx,'#e8f4ff',2,18,2,3);R(ctx,'#e8f4ff',-3,24,4,2)}else{R(ctx,c('#a8906a'),-4,24,2,2);R(ctx,c('#a8906a'),2,22,2,4);R(ctx,c('#a03028'),-4,2,9,2)}
+  R(ctx,c(sk),-4,fr?1:3,9,fr?9:7);if(fr){R(ctx,'#e8f4ff',-4,0,9,2);R(ctx,'#cfeaff',-3,2,1,2);R(ctx,'#cfeaff',3,2,1,3)}R(ctx,fr?'#6af':'#200',2,5,2,2);R(ctx,c(sk),1,12,9,3);if(fr)R(ctx,'#cfeaff',8,15,1,2);break}
  case'zombie':case'skeleton':{const sk=m.type==='zombie'?'#7aa060':'#e0dccc',cl=m.type==='zombie'?'#5a4a6a':'#c8c4b4',lg=Math.sin(m.t*.15)*3;
   R(ctx,c(m.type==='zombie'?'#3a3a4a':sk),-3+lg*.4,26,3,12);R(ctx,c(m.type==='zombie'?'#3a3a4a':sk),0-lg*.4,26,3,12);R(ctx,c(cl),-4,11,8,15);if(m.type==='skeleton'){R(ctx,'#888476',-3,14,6,1);R(ctx,'#888476',-3,18,6,1)}
   R(ctx,c(sk),-4,1,9,9);R(ctx,'#200',2,4,2,2);if(m.type==='skeleton')R(ctx,'#200',-1,4,2,2);R(ctx,c(sk),1,12,9,3);break}

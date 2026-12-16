@@ -232,7 +232,7 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
  if(b.crop){const r=(a,c)=>a+Math.floor(Math.random()*(c-a+1));if(b.crop.st<3){out.push([b.crop.t+'_seeds',1]);return out}
   if(b.crop.t==='wheat')out.push(['wheat',r(2,4)],['wheat_seeds',r(1,2)]);else out.push([b.crop.t,r(2,3)],[b.crop.t+'_seeds',1]);return out}
  if(id===BID.fossil){out.push(['bone',1+Math.floor(Math.random()*3)]);const q=Math.random();if(q<.03)out.push(['diamond',1]);else if(q<.15)out.push(['amber',1]);return out}
- if(b.leaf){if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
+ if(b.leaf){if(b.fruit&&Math.random()<.3)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
  if(IT[b.k])out.push([b.k,1]);return out}
 export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;const b=B[id];
@@ -261,7 +261,7 @@ function place(p,s,it,tx,ty){const W=G.world;
 function use1(p,s){s.n--;if(!s.n)p.inv[p.sel]=null}
 function overlapsEnt(r){const p=G.player;const ov=(a)=>a.x<r.x+r.w&&a.x+a.w>r.x&&a.y<r.y+r.h&&a.y+a.h>r.y;if(ov(p))return true;return G.mobs.some(m=>!m.dead&&ov(m))}
 // ---------- birds ----------
-const FRUIT=new Set(['berries','apple','prickly_pear','dates']),RAWMEAT=new Set(['raw_meat','goat_meat','raw_rabbit','buffalo_meat','alligator_meat','raw_wolf','venison','raw_shark']),RAWFISH=new Set(Object.keys(MOB).filter(k=>MOB[k].fish&&!MOB[k].fry).flatMap(k=>['raw_'+k,k+'_fillet']));
+const FRUIT=new Set(['berries','apple','prickly_pear','dates','mango','pear']),RAWMEAT=new Set(['raw_meat','goat_meat','raw_rabbit','buffalo_meat','alligator_meat','raw_wolf','venison','raw_shark']),RAWFISH=new Set(Object.keys(MOB).filter(k=>MOB[k].fish&&!MOB[k].fry).flatMap(k=>['raw_'+k,k+'_fillet']));
 const rawFor=d=>d.fisher?RAWFISH:RAWMEAT;
 // the top of whatever is below the sky in a column: ground, or the water surface
 function topAt(W,tx){tx=clamp(tx,0,W.w-1);let y=W.skyH2[tx];while(y>0&&(W.liq(tx,y-1)&15))y--;return y}
@@ -390,7 +390,7 @@ export function hurtMob(m,dmg,kb){if(m.dead||m.tame||m.ghost)return;if(G.net&&G.
  addText(m.x+m.w/2,m.y-4,''+d,'#fff');sfx('hit');for(let i=0;i<4;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#a22',3);
  if(m.type==='goat'){if(m.male){if(m.st==='graze'||m.st==='rest'){m.st='stomp';m.stT=30}}else m.fear=360}
  if(m.hp<=0){m.dead=1;G.stats.kills++;if(m.keyholder){dropItem(m.x+m.w/2,m.y+m.h/2,'skystone_key',1);const C=(G.world.castles||[]).find(c=>c.x===m.castle);if(C)C.key=1;msg('The golem drops a Skystone Key','#ffe070')}if(m.male)dropItem(m.x+m.w/2,m.y+m.h/2,m.type==='deer'?'antler':'goat_horn',m.type==='deer'?1+(Math.random()<.4?1:0):1);if(m.d.fish&&!m.d.fry&&(m.size||1)>=1.25)dropItem(m.x+m.w/2,m.y+m.h/2,m.type+'_fillet',1+Math.floor(((m.size||1)-1)*4));for(const[k,a,b,ch]of m.d.drops)if(Math.random()<ch)dropItem(m.x+m.w/2,m.y+m.h/2,k,a+Math.floor(Math.random()*(b-a+1)));for(let i=0;i<10;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#888',4);sfx('mobdie')}}
-const WATERKIND={zombie:'sink',skeleton:'sink',mummy:'sink',golem:'sink',slime:'slime',ice_slime:'slime',lava_slime:'slime',desert_slime:'slime',spider:'swim',scorpion:'drown'},LANDAI=['walk','critter','goat','deer','buffalo','fox','climb'];
+const WATERKIND={zombie:'sink',frostbitten:'sink',stranded:'sink',skeleton:'sink',mummy:'sink',golem:'sink',slime:'slime',ice_slime:'slime',lava_slime:'slime',desert_slime:'slime',spider:'swim',scorpion:'drown'},LANDAI=['walk','critter','goat','deer','buffalo','fox','climb'];
 // for walkers stuck underwater: which way along the bottom climbs out by steps of one block or less (0 = no way out)
 function exitDir(W,tx,sy){const floor=x=>{for(let y=sy-3;y<sy+48;y++)if(SOLID[W.get(x,y)])return y;return 1e9};let best=0,bk=99;
  for(const s of[-1,1]){let prev=floor(tx);for(let k=1;k<=34&&k<bk;k++){const x=tx+s*k,f=floor(x);if(prev-f>1)break;if(f<=sy){if(k<bk){bk=k;best=s}break}prev=f}}return best}
@@ -615,14 +615,16 @@ function shelterCovered(tx,ty){const W=G.world;for(let y=ty-1;y>=Math.max(0,ty-1
 function seekShelter(m){if(!G.wx||G.wx.type<2||G.wx.p<.35)return null;const W=G.world,tx=Math.floor((m.x+m.w/2)/TS),ty=Math.floor(m.y/TS);if(zoneAt(tx,ty)!=='surface')return null;
  if(shelterCovered(tx,ty))return 0;for(let d=1;d<=16;d++)for(const s of[-1,1]){const x=tx+s*d,top=W.skyH2[clamp(x,0,W.w-1)]-1;if(Math.abs(top-ty)<4&&shelterCovered(x,top))return s}return null}
 export function regrowPlants(){const W=G.world,p=G.player;for(let k=0;k<5;k++){const x=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*140);if(x<3||x>W.w-4)continue;const y=W.skyH2[x];if(y<=W.skyZ||y>=W.h)continue;
-  const top=W.get(x,y),b=W.biome[x];if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}if(top===BID.prairie_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,Math.random()<.85?BID.prairie_tallgrass:[BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*2)]);continue}if(top===BID.swamp_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,(W.liq(x-1,y)||W.liq(x+1,y))?BID.cattail:BID.swamp_tallgrass);continue}if(top!==BID.grass||W.get(x,y-1)||W.liq(x,y-1))continue;const v=Math.random();W.set(x,y-1,v<.62?BID.tall_grass:v<.74?BID.wild_onion:v<.86?BID.wild_carrot:[BID.flower_red,BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*3)])}}
-export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.dead)return;const hostile=G.mobs.filter(m=>!m.d.passive).length;const cap=isNight()?12:9;
+  const top=W.get(x,y),b=W.biome[x];if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}if(top===BID.prairie_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.6&&!W.get(x,y-2))W.set(x,y-2,BID.prairie_tallgrass_top);W.set(x,y-1,Math.random()<.85?BID.prairie_tallgrass:[BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*2)]);continue}if(top===BID.swamp_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,(W.liq(x-1,y)||W.liq(x+1,y))?BID.cattail:BID.swamp_tallgrass);continue}if(top!==BID.grass||W.get(x,y-1)||W.liq(x,y-1))continue;const v=Math.random();W.set(x,y-1,v<.62?BID.tall_grass:v<.74?BID.wild_onion:v<.86?BID.wild_carrot:[BID.flower_red,BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*3)])}}
+export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.dead)return;
+ // creature limits count only what is around this player, so a second player in co-op gets their own share
+ const near=m=>Math.abs(m.x-p.x)<90*TS&&Math.abs(m.y-p.y)<60*TS&&!m.ghost;const hostile=G.mobs.filter(m=>!m.d.passive&&near(m)).length;const cap=isNight()?12:9;
  const side=Math.random()<.5?-1:1,tx=Math.floor((p.x/TS)+side*(viewTilesW/2+3+Math.random()*14)),ty0=Math.floor(p.y/TS+(Math.random()-.5)*viewTilesH*1.2);
  if(tx<4||tx>W.w-5)return;const zone=zoneAt(tx,ty0),b=W.biome[tx];
  let table;
  if(zone==='surface'){const n=isNight();
-  if(b===0)table=n?[['jellyfish',2],['shark',.3],['castaway',.7]]:[['jellyfish',2.4],['shark',.25],['castaway',.2]];else if(b===3)table=n?[['zombie',3],['scorpion',1],['desert_slime',1]]:[['scorpion',1],['desert_slime',1],['rabbit',2]];else if(b===4)table=n?[['wolf',3],['zombie',3],['ice_slime',1],['tundra_fox',1]]:[['wolf',2],['rabbit',2],['ice_slime',3],['tundra_fox',1.5]];
-  else if(b===6)table=n?[['zombie',3],['goat',2],['wolf',1],['ice_slime',1],['tundra_fox',.6]]:[['goat',5],['ice_slime',1],['rabbit',1.5],['tundra_fox',.8]];
+  if(b===0)table=n?[['jellyfish',2],['shark',.3],['castaway',.7]]:[['jellyfish',2.4],['shark',.25],['castaway',.2]];else if(b===3)table=n?[['stranded',3],['scorpion',1],['desert_slime',1]]:[['scorpion',1],['desert_slime',1],['rabbit',2]];else if(b===4)table=n?[['wolf',3],['frostbitten',3],['ice_slime',1],['tundra_fox',1]]:[['wolf',2],['rabbit',2],['ice_slime',3],['tundra_fox',1.5]];
+  else if(b===6)table=n?[['frostbitten',3],['goat',2],['wolf',1],['ice_slime',1],['tundra_fox',.6]]:[['goat',5],['ice_slime',1],['rabbit',1.5],['tundra_fox',.8]];
   else if(b===1)table=n?[['zombie',6],['slime',1],['buffalo',1],['red_fox',1]]:[['slime',3],['rabbit',3],['buffalo',2],['red_fox',1.2]];
   else if(b===2)table=n?[['zombie',6],['slime',1],['red_fox',1],['deer',.8]]:[['slime',4],['rabbit',3],['red_fox',1.2],['deer',2]];
   else if(b===7)table=n?[['zombie',5],['slime',1],['alligator',2]]:[['slime',3],['rabbit',2],['alligator',3]];
@@ -630,11 +632,13 @@ export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.
  if(zone!=='surface'&&W.bg[Math.floor((p.y+20)/TS)*W.w+Math.floor((p.x+6)/TS)]===WID.catacomb_wall)table='cat';
  const inCat=table==='cat';if(inCat)table=[['mummy',3],['scorpion',1],['zombie',2],['bat',2]];
  else if(zone==='surface'){}
- else if(zone==='sky')table=[['sentinel',3],['fairy',4]];else if(zone==='cave')table=[['bat',3],['slime',3],['zombie',1]];else if(zone==='slate')table=[['skeleton',4],['bat',3],['spider',1]];
+ else if(zone==='sky')table=[['sentinel',3],['fairy',4]];else if(zone==='cave')table=[['bat',3],['slime',2],[b===4||b===6?'frostbitten':b===3?'stranded':'zombie',1.2]];else if(zone==='slate')table=[['skeleton',4],['bat',3],['spider',1]];
  else if(zone==='basalt')table=[['spider',4],['skeleton',2],['bat',2]];else if(zone==='abyss')table=[['wraith',3],['spider',2]];else table=[['imp',4],['lava_slime',3]];
  if(zone!=='surface'&&zone!=='sky'&&ty0-W.surf[clamp(tx,0,W.w-1)]>=300&&!G.mobs.some(m=>m.type==='missing'))table=table.concat([['missing',.7]]);
  let tot=0;for(const e of table)tot+=e[1];let rr=Math.random()*tot,type=table[0][0];for(const e of table){rr-=e[1];if(rr<=0){type=e[0];break}}
- const d=MOB[type];if(!d.passive&&hostile>=cap)return;if(d.passive&&G.mobs.filter(m=>m.d.passive&&!m.tame&&!m.d.bird).length>=4)return;
+ // green slimes are a nuisance: fewer of them, and fewer still in a young world
+ if(type==='slime'&&Math.random()<(W.age<60*60*40?.7:.45))return;
+ const d=MOB[type];if(!d.passive&&hostile>=cap)return;if(d.passive&&G.mobs.filter(m=>m.d.passive&&!m.tame&&!m.d.bird&&near(m)).length>=4)return;
  if(type==='fairy'){for(let y=4;y<W.skyZ;y++)if(SOLID[W.get(tx,y)]){if(!W.get(tx,y-3)&&!W.get(tx,y-2)){spawnMob('fairy',tx*TS+4,(y-3)*TS);}return}return}
  const fly=d.ai==='fly'||d.ai==='flyshoot'||d.ai==='ghost',hT=Math.ceil(d.h/TS),wT=Math.ceil(d.w/TS);
  for(let k=0;k<24;k++){const ty=ty0+(k%2?k:-k)/2|0;if(ty<2||ty>W.h-4)continue;let ok=true;
@@ -644,7 +648,7 @@ export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.
   else if(!fly&&!SOLID[W.get(tx,ty+1)])continue;
   if(inCat&&W.bg[ty*W.w+tx]!==WID.catacomb_wall)continue;
   if(!d.passive&&!d.animal&&EMITnear(tx,ty))continue;
-  if(zone==='surface'&&!d.passive&&!isNight()&&type==='zombie')continue;
+  if(zone==='surface'&&!d.passive&&!isNight()&&(type==='zombie'||type==='frostbitten'||type==='stranded'))continue;
   spawnMob(type,tx*TS,(ty+1)*TS-d.h);if(type==='buffalo'){const n=1+Math.floor(Math.random()*2);for(let q=1;q<=n;q++)spawnMob('buffalo',tx*TS+q*side*44,(ty+1)*TS-d.h-8)}return}}
 function losT(x0,y0,x1,y1){const W=G.world,d=Math.hypot(x1-x0,y1-y0),n=Math.ceil(d/12);for(let i=1;i<n;i++){const t=i/n;if(SOLID[W.get(Math.floor((x0+(x1-x0)*t)/TS),Math.floor((y0+(y1-y0)*t)/TS))])return false}return true}
 function EMITnear(tx,ty){const W=G.world;for(let dy=-8;dy<=8;dy++)for(let dx=-8;dx<=8;dx++){const id=W.get(tx+dx,ty+dy);if(B[id].light>.5)return true}return false}

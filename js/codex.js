@@ -56,6 +56,8 @@ export const BOOK=`<svg class=bookico viewBox="0 0 12 12" aria-hidden="true"><re
 // ---------------- creature lore ----------------
 const LORE={
  slime:['Surface, forests and plains','A wobbling lump of green goo that bounces toward anything warm. Slimes come out by day as well as night, but keep away from torchlight. Their gel lights a good torch.'],
+ frostbitten:['Tundra and mountains at night, cold caves','A zombie frozen through by the northern cold. It plods slowly, but its icy hide shrugs off blows that would fell an ordinary zombie.'],
+ stranded:['Deserts at night, desert caves','A sun-dried zombie of the dunes. Frail and quick to fall, but it closes distance fast. Keep moving.'],
  zombie:['Surface at night, caves','The restless dead of the old villages, shuffling out after sunset. They climb small ledges and never stop following once they have your scent. Dawn sends them back into the soil.'],
  rabbit:['Most surface biomes','Skittish and quick, rabbits bolt at the first footstep. Their coats change with the land: brown in the forest, white in the snow, sandy hares in the desert.'],
  bat:['Caves','Cave bats roost in the dark just below the surface and swarm anyone who wanders in with a light. More nuisance than threat, but they rarely come alone.'],
@@ -128,6 +130,14 @@ const FLORA=[
  ['berry','Berry Bush','plant',['berry_bush'],'Forests','A low bush heavy with red berries, a quick snack and a fox\'s favourite treat.'],
  ['mushroom','Mushroom','plant',['mushroom_plant'],'Forests and caves','A red-capped mushroom that grows in the shade. Edible, and useful in stews and potions.'],
  ['glowshroom','Glowshroom','plant',['glowshroom'],'Deep caves','A mushroom that glows soft blue in the dark. Carry one for a little light, even underwater.'],
+ ['apple_tree','Apple Tree','tree',['apple_log','apple_leaves'],'Forests','A short, round orchard tree. Its leaves often shake loose an apple, and its reddish wood makes apple planks.'],
+ ['mango_tree','Mango Tree','tree',['mango_log','mango_leaves'],'Jungles','A broad jungle tree hung with golden mangoes, sweeter and more filling than an apple.'],
+ ['pear_tree','Pear Tree','tree',['pear_log','pear_leaves'],'Jungles','A tall, narrow fruit tree. Pears fall from its leaves, and its pale wood makes pear planks.'],
+ ['fern','Fern','plant',['fern'],'Jungles','Feathery fronds that carpet the jungle floor. Cut them for plant fibre.'],
+ ['orchid','Orchid','plant',['orchid'],'Jungles','A rare violet bloom hidden among the ferns.'],
+ ['lily_pad','Lily Pad','plant',['lily_pad'],'Jungle ponds','Round leaves floating on still jungle water, some with a pink flower.'],
+ ['cave_bloom','Cave Bloom','plant',['cave_bloom'],'Jungle caves','A violet flower that glows faintly in the lush caves under the jungle.'],
+ ['moss','Moss','plant',['moss_carpet','moss_block'],'Jungle caves','Soft green moss covering the floors and walls of jungle caves.'],
  ['vine','Vine','plant',['vine'],'Jungles','Green creepers hanging from the jungle canopy. Cut them for plant fiber.'],
  ['cactus','Cactus','plant',['cactus'],'Deserts','A spiny column that stores water in the driest places. Mind the needles.'],
  ['deadbush','Dead Bush','plant',['dead_bush'],'Deserts','A dry, twiggy shrub. Break it for sticks.'],
