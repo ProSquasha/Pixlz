@@ -232,10 +232,12 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
  if(b.crop){const r=(a,c)=>a+Math.floor(Math.random()*(c-a+1));if(b.crop.st<3){out.push([b.crop.t+'_seeds',1]);return out}
   if(b.crop.t==='wheat')out.push(['wheat',r(2,4)],['wheat_seeds',r(1,2)]);else out.push([b.crop.t,r(2,3)],[b.crop.t+'_seeds',1]);return out}
  if(id===BID.fossil){out.push(['bone',1+Math.floor(Math.random()*3)]);const q=Math.random();if(q<.03)out.push(['diamond',1]);else if(q<.15)out.push(['amber',1]);return out}
- if(b.leaf){if(b.fruit&&Math.random()<.3)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
+ if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
  if(IT[b.k])out.push([b.k,1]);return out}
-export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;const b=B[id];
+export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;
+ // cutting the top off a grown plant leaves the short plant behind
+ if(B[id].upper){const lo=W.get(tx,ty+1);if(B[lo].lower)W.set(tx,ty+1,BID[B[id].upper])}const b=B[id];
  if(b.chest){const c=W.chests.get(ty*W.w+tx);if(c&&c.some(Boolean)){msg('Empty the chest first','#ffb070');return}W.chests.delete(ty*W.w+tx)}
  if(b.warp){const by=b.warp===2?ty+1:ty;if(G.forgetWarp)G.forgetWarp(tx,by);W.set(tx,by,0);W.set(tx,by-1,0);dropItem(tx*TS+8,ty*TS+8,'warp_pillar',1);sfx('break',1);return}
  if(b.door){for(let dy=-2;dy<=2;dy++){const y=ty+dy;if(B[W.get(tx,y)].door&&Math.abs(dy)<=2){W.set(tx,y,0)}}dropItem(tx*TS+8,ty*TS+8,b.drop||'door',1);sfx('dig',0);return}
@@ -614,8 +616,11 @@ export function checkChestClose(viewTilesW){const W=G.world,o=G.openChest,cur=o?
 function shelterCovered(tx,ty){const W=G.world;for(let y=ty-1;y>=Math.max(0,ty-14);y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf)return true}return false}
 function seekShelter(m){if(!G.wx||G.wx.type<2||G.wx.p<.35)return null;const W=G.world,tx=Math.floor((m.x+m.w/2)/TS),ty=Math.floor(m.y/TS);if(zoneAt(tx,ty)!=='surface')return null;
  if(shelterCovered(tx,ty))return 0;for(let d=1;d<=16;d++)for(const s of[-1,1]){const x=tx+s*d,top=W.skyH2[clamp(x,0,W.w-1)]-1;if(Math.abs(top-ty)<4&&shelterCovered(x,top))return s}return null}
-export function regrowPlants(){const W=G.world,p=G.player;for(let k=0;k<5;k++){const x=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*140);if(x<3||x>W.w-4)continue;const y=W.skyH2[x];if(y<=W.skyZ||y>=W.h)continue;
-  const top=W.get(x,y),b=W.biome[x];if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}if(top===BID.prairie_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.6&&!W.get(x,y-2))W.set(x,y-2,BID.prairie_tallgrass_top);W.set(x,y-1,Math.random()<.85?BID.prairie_tallgrass:[BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*2)]);continue}if(top===BID.swamp_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,(W.liq(x-1,y)||W.liq(x+1,y))?BID.cattail:BID.swamp_tallgrass);continue}if(top!==BID.grass||W.get(x,y-1)||W.liq(x,y-1))continue;const v=Math.random();W.set(x,y-1,v<.62?BID.tall_grass:v<.74?BID.wild_onion:v<.86?BID.wild_carrot:[BID.flower_red,BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*3)])}}
+// a short plant with room above grows into its full two-block form
+const GROW2={prairie_tallgrass:['prairie_tallgrass_low','prairie_tallgrass_top'],tall_grass:['tall_grass_low','tall_grass_top'],fern:['fern_low','fern_top'],cattail:['cattail_low','cattail_top']};
+export function regrowPlants(){const W=G.world,p=G.player;for(let k=0;k<12;k++){const x=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*140);if(x<3||x>W.w-4)continue;const y=W.skyH2[x];if(y<=W.skyZ||y>=W.h)continue;
+  const top=W.get(x,y),b=W.biome[x];if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}{const pl=B[W.get(x,y-1)];if(pl&&GROW2[pl.k]&&!W.get(x,y-2)&&!W.liq(x,y-2)&&Math.random()<.5){const[lo,hi]=GROW2[pl.k];W.set(x,y-1,BID[lo]);W.set(x,y-2,BID[hi]);continue}}
+  if(top===BID.prairie_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,Math.random()<.85?BID.prairie_tallgrass:[BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*2)]);continue}if(top===BID.swamp_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,(W.liq(x-1,y)||W.liq(x+1,y))?BID.cattail:BID.swamp_tallgrass);continue}if(top!==BID.grass||W.get(x,y-1)||W.liq(x,y-1))continue;const v=Math.random();W.set(x,y-1,v<.62?BID.tall_grass:v<.74?BID.wild_onion:v<.86?BID.wild_carrot:[BID.flower_red,BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*3)])}}
 export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.dead)return;
  // creature limits count only what is around this player, so a second player in co-op gets their own share
  const near=m=>Math.abs(m.x-p.x)<90*TS&&Math.abs(m.y-p.y)<60*TS&&!m.ghost;const hostile=G.mobs.filter(m=>!m.d.passive&&near(m)).length;const cap=isNight()?12:9;

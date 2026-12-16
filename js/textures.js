@@ -30,7 +30,7 @@ const ST={
  metal:(c,r)=>g8((x,y)=>(x===0||y===0)?c[2]:(x===7||y===7)?c[1]:(r()<.1?c[2]:c[0])),
  log:(c,r)=>{const p=[c[1],c[0],c[0],c[2],c[0],c[1],c[0],c[2]];return g8((x,y)=>r()<.08?c[1]:p[x])},
  leaf:(c,r)=>g8(()=>r()<.2?null:pick(r,c)),
- fruitleaf:(c,r)=>{const L=c.slice(0,3);return g8((x,y)=>((x*5+y*3)%11===0&&r()<.85)?c[3]:(r()<.2?null:pick(r,L)))},
+ fruitleaf:(c,r)=>{const L=c.slice(0,3);return g8((x,y)=>((x*5+y*3)%19===0&&r()<.55)?c[3]:(r()<.2?null:pick(r,L)))},
  plank:(c,r)=>{const off=[r()*8|0,r()*8|0,r()*8|0];return g8((x,y)=>{const b=Math.floor(y/3);if(y%3===2)return c[1];if(x===off[b%3])return c[1];return r()<.15?c[2]:c[0]})},
  brick:(c,r)=>g8((x,y)=>{if(y%4===3)return c[1];const o=((y>>2)&1)?1:5;if(x===o)return c[1];return r()<.2?c[2]:c[0]}),
  cactus:(c,r)=>g8((x,y)=>(x===0||x===7)?((y%3===0)?c[2]:null):(x===2||x===5)?c[1]:c[0]),
@@ -128,6 +128,21 @@ const DET={
  drip:(c,o,x,y,r)=>{const up=o[0]==='up',tip=o[1],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const f=k/15,wd=tip?Math.max(1,Math.round(7*(1-f))):Math.round(12-5*f),Y=up?15-k:k,X=8-Math.ceil(wd/2)+(tip&&k>9?sk:0);px(c,x,y,'#8a8784',X,Y,wd,1);px(c,x,y,'#a8a5a0',X,Y,1,1);if(wd>2)px(c,x,y,'#6e6b68',X+wd-1,Y,1,1);if(!tip&&k%5===2)px(c,x,y,'#767370',X+1,Y,wd-2,1)}},
  icicle:(c,o,x,y,r)=>{const[a,b]=[[12,8],[8,5],[5,1]][o[0]],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const wd=Math.max(1,Math.round(a+(b-a)*k/15)),X=8-Math.ceil(wd/2)+(o[0]===2&&k>9?sk:0);px(c,x,y,'#bfe6f8',X,k,wd,1);px(c,x,y,'#eef9ff',X,k,1,1);if(wd>2)px(c,x,y,'#8cc4e6',X+wd-1,k,1,1)}if(o[0]===0&&r()<.6){px(c,x,y,'#bfe6f8',2,0,2,4);px(c,x,y,'#bfe6f8',12,0,2,3)}},
  icespike:(c,o,x,y,r)=>{for(let k=0;k<14;k++){const wd=Math.max(1,Math.round(8*(1-k/13)));const X=8-Math.ceil(wd/2);px(c,x,y,'#bfe6f8',X,15-k,wd,1);px(c,x,y,'#eef9ff',X,15-k,1,1)}for(let k=0;k<6;k++){const wd=Math.max(1,3-(k>>1));px(c,x,y,'#a8d8f0',2,15-k,wd,1);px(c,x,y,'#a8d8f0',13-wd+1,15-k,wd,1)}},
+ // two-block plants: fixed strands so the lower and upper halves line up into one plant
+ tall2:(c,o,x,y)=>{const t=o[0],up=o[1];
+  if(t==='cattail'){const S=[[4,9],[8,13],[11,6]],G=[[2,-1],[6,1],[13,1]];
+   if(!up){for(const[bx]of S)px(c,x,y,'#4a7a3a',bx,0,1,16);for(const[bx,d]of G)for(let k=0;k<16;k++)px(c,x,y,'#3e6a32',bx+(k>11?d:0),15-k,1,1);return}
+   for(const[bx,h]of S){px(c,x,y,'#4a7a3a',bx,16-h,1,h);px(c,x,y,'#6a4224',bx-1,16-h+1,3,5);px(c,x,y,'#8a5a32',bx-1,16-h+1,1,5);px(c,x,y,'#c8b878',bx,16-h-1,1,2)}
+   for(const[bx,d]of G){const h=[7,9,5][G.findIndex(g=>g[0]===bx)];for(let k=0;k<h;k++)px(c,x,y,'#3e6a32',bx+d+(k>h/2?d:0),15-k,1,1)}return}
+  if(t==='prairie'){const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'],H=[12,15,9,14,11,8,13],L=[1,-1,1,1,-1,-1,1];
+   for(let i=0;i<7;i++){const bx=1+i*2,cl=cols[i%4];if(!up){for(let k=0;k<16;k++)px(c,x,y,cl,bx,15-k,1,1);if(i%2)px(c,x,y,cols[(i+1)%4],bx+1,6+i,1,4)}
+    else{const h=H[i];for(let k=0;k<h;k++)px(c,x,y,cl,bx+(k>h*.55?L[i]:0),15-k,1,1);px(c,x,y,'#e2d49a',bx+L[i],15-h,1,3);px(c,x,y,'#cdb874',bx+L[i]*2,16-h,1,1)}}return}
+  if(t==='grass'){const H=[9,13,7,12,10],L=[-1,1,-1,1,1];for(let i=0;i<5;i++){const bx=1+i*3,cl=i%2?'#47942e':'#5bb03c';if(!up){for(let k=0;k<16;k++)px(c,x,y,cl,bx,15-k,1,1);px(c,x,y,'#5bb03c',bx+1,8+i,1,6)}
+    else{const h=H[i];for(let k=0;k<h;k++)px(c,x,y,cl,bx+(k>h*.6?L[i]:0),15-k,1,1)}}return}
+  const g='#3c9a34',d='#2a7a28';if(!up){px(c,x,y,d,7,0,2,16);for(const[k,dir]of[[3,-1],[7,1],[11,-1],[13,1]]){for(let j=0;j<6;j++)px(c,x,y,j%2?d:g,8+dir*(j+1),15-k-Math.floor(j*.6),1,1)}}
+  else{px(c,x,y,d,7,4,2,12);px(c,x,y,g,7,2,2,2);for(const[k,dir,len]of[[2,-1,6],[5,1,6],[8,-1,5],[11,1,4],[13,-1,2]]){for(let j=0;j<len;j++)px(c,x,y,j%2?d:g,8+dir*(j+1),15-k-Math.floor(j*.5),1,1)}}},
+ grasstop:(c,o,x,y,r)=>{for(let i=0;i<5;i++){const bx=1+i*3+(r()*2|0),h=3+(r()*10|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,i%2?o[1]:o[0],bx+(k>h*.6?lean:0),15-k,1,1)}},
+ ferntop:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,12],[6,-1,8],[10,1,8]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.4),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k<h-1){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
  prairietop:(c,o,x,y,r)=>{const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'];for(let i=0;i<6;i++){const bx=1+i*2+(r()*2|0),h=4+(r()*10|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,cols[(i+k)%4<2?0:i%4],bx+(k>h*.5?lean:0),15-k,1,1);px(c,x,y,'#e2d49a',bx+lean,Math.max(0,15-h),1,3);px(c,x,y,'#cdb874',bx+lean*2,Math.max(0,16-h),1,1)}},
  jar:(c,o,x,y)=>{const k=o[0],G='rgba(200,230,245,.55)',E='#e8f6ff',D='#8aa8b8';
   if(k==='fish'){px(c,x,y,'rgba(60,130,220,.75)',5,8,6,6);px(c,x,y,'rgba(150,200,255,.8)',5,8,6,1);px(c,x,y,'#e8a040',7,10,3,2);px(c,x,y,'#c87828',6,10,1,2);px(c,x,y,'#101010',9,10,1,1)}

@@ -205,15 +205,28 @@ export async function generate(seed,W,H,prog){
    for(let X=px0;X<x1;X++){const edge=Math.min(X-px0,x1-1-X),d=edge<1?1:edge<3?ri(1,2):2;for(let y=surf[X]-6;y<lv;y++)fg[idx(X,y)]=0;for(let k=0;k<d;k++){const i=idx(X,lv+k);fg[i]=0;lq[i]=8}setF(X,lv+d,K.mud);setF(X,lv+d+1,K.mud);surf[X]=lv+d}
 }
   x=e}
- // jungle ponds: deeper pools with seaweed and lily pads, home to their own fish
+ // jungle ponds: wide pools, deepest off to one side, with seaweed and lily pads, home to their own fish
  for(let x=ocean;x<W-ocean;){if(bio[x]!==5){x++;continue}let e=x;while(e<W&&bio[e]===5)e++;
-  for(let px0=x+ri(30,80);px0<e-40;px0+=ri(110,240)){const pw=ri(12,24),x1=px0+pw;let T=1e9;for(let X=px0-3;X<x1+3;X++)T=Math.min(T,surf[X]);T+=1;const dep=ri(4,8),mid=(px0+x1-1)/2,hw=pw/2;
-   for(let X=px0-3;X<x1+3;X++){for(let y=surf[X]-14;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
-    if(X<px0||X>=x1){for(let y=T;y<T+5;y++)if(!SOLID[fg[idx(X,y)]]||y===T)fg[idx(X,y)]=y===T?K.jungle_grass:K.mud;surf[X]=T;continue}
-    const d=Math.max(1,Math.round(dep*(1-((X-mid)/(hw+1))**2)));for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
-    for(let k=0;k<3;k++)fg[idx(X,T+d+k)]=k<2?K.mud:K.clay;surf[X]=T+d;
+  for(let px0=x+ri(30,80);px0<e-70;px0+=ri(150,290)){const pw=ri(26,48),x1=px0+pw;let T=0,n=0;for(let X=px0-4;X<x1+4;X++){T+=surf[X];n++}T=Math.round(T/n);
+   const dep=ri(5,9),pk=.22+r()*.56,sh=.8+r()*1.4;
+   for(let X=px0-4;X<x1+4;X++){const s0=surf[X];for(let y=Math.min(s0,T)-14;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
+    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+5,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.jungle_grass:y<T+3?K.mud:K.dirt;surf[X]=T;continue}
+    const t=(X-px0+.5)/pw,prof=t<pk?Math.pow(t/pk,.65):Math.pow((1-t)/(1-pk),sh);
+    const d=Math.max(1,Math.round(dep*prof+N2.n2(X*.17,8.8)*1.3));for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
+    for(let y=T+d;y<=Math.max(T+d+2,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+2?K.mud:y===T+d+2?K.clay:K.dirt;surf[X]=T+d;
     const fy=T+d-1,v=r();if(d>=4&&v<.28){const h=ri(2,d-2);for(let k=0;k<h;k++)fg[idx(X,fy-k)]=k===h-1?K.kelp_top:K.kelp}else if(v<.7)fg[idx(X,fy)]=K.seagrass;
     if(!fg[idx(X,T)]&&r()<.3)fg[idx(X,T)]=K.lily_pad}}
+  x=e}
+ // plains ponds: wide and shallow, with seagrass, the odd lily pad and cattails on the banks
+ for(let x=ocean;x<W-ocean;){if(bio[x]!==1){x++;continue}let e=x;while(e<W&&bio[e]===1)e++;
+  for(let px0=x+ri(40,120);px0<e-80;px0+=ri(200,420)){const pw=ri(34,62),x1=px0+pw;let T=0,n=0,lo=1e9,hi=-1;for(let X=px0-4;X<x1+4;X++){T+=surf[X];n++;lo=Math.min(lo,surf[X]);hi=Math.max(hi,surf[X])}if(hi-lo>8)continue;T=Math.round(T/n);
+   const dep=ri(2,3),pk=.2+r()*.6;
+   for(let X=px0-4;X<x1+4;X++){const s0=surf[X];for(let y=Math.min(s0,T)-12;y<T;y++){fg[idx(X,y)]=0;lq[idx(X,y)]=0}
+    if(X<px0||X>=x1){for(let y=T;y<=Math.max(T+4,s0+1);y++)if(y===T||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y===T?K.prairie_grass:K.dirt;surf[X]=T;if(r()<.35){if(r()<.7&&!fg[idx(X,T-2)]){fg[idx(X,T-1)]=K.cattail_low;fg[idx(X,T-2)]=K.cattail_top}else fg[idx(X,T-1)]=K.cattail}continue}
+    const t=(X-px0+.5)/pw,prof=t<pk?Math.pow(t/pk,.5):Math.pow((1-t)/(1-pk),.8);const d=Math.max(1,Math.round(dep*prof+.3));
+    for(let k=0;k<d;k++){const i=idx(X,T+k);fg[i]=0;lq[i]=8}
+    for(let y=T+d;y<=Math.max(T+d+2,s0+1);y++)if(y<T+d+2||!SOLID[fg[idx(X,y)]])fg[idx(X,y)]=y<T+d+1?K.clay:K.dirt;surf[X]=T+d;
+    if(r()<.45)fg[idx(X,T+d-1)]=K.seagrass;if(!fg[idx(X,T)]&&r()<.08)fg[idx(X,T)]=K.lily_pad}}
   x=e}
  // oases: a small pool ringed with grass and date palms
  for(const[a,b]of deserts){if(b-a<120||r()<.4)continue;const cx=ri(a+40,b-40),pw=ri(4,6),s0=surf[cx];
@@ -251,13 +264,14 @@ export async function generate(seed,W,H,prog){
    if(v<.985)fg[idx(x,s-1)]=K.seagrass}}
  for(let x=ocean-30;x<W-ocean+30;x++){const s=surf[x];if(!inb(x,s))continue;const top=fg[idx(x,s)],b=bio[x];if(!air(x,s-1))continue;
   const gr=top===K.grass||top===K.jungle_grass||top===K.snowy_grass||top===K.prairie_grass||top===K.swamp_grass;
-  if(b===7&&gr){const nearW=(lq[idx(x-1,s)]||lq[idx(x+1,s)]||lq[idx(x-2,s)]||lq[idx(x+2,s)]||lq[idx(x-1,s+1)]||lq[idx(x+1,s+1)]);if(nearW&&r()<.7){fg[idx(x,s-1)]=K.cattail;continue}if(r()<.09){tree(x,s,'mangrove');x+=5;continue}if(r()<.5){fg[idx(x,s-1)]=K.swamp_tallgrass;continue}}
-  if(b===1&&gr&&r()<.86){if(r()<.05){tree(x,s,'oak');x+=3;continue}fg[idx(x,s-1)]=K.prairie_tallgrass;if(r()<.75&&air(x,s-2))fg[idx(x,s-2)]=K.prairie_tallgrass_top;continue}
+  if(b===7&&gr){const nearW=(lq[idx(x-1,s)]||lq[idx(x+1,s)]||lq[idx(x-2,s)]||lq[idx(x+2,s)]||lq[idx(x-1,s+1)]||lq[idx(x+1,s+1)]);if(nearW&&r()<.7){if(air(x,s-2)&&r()<.75){fg[idx(x,s-1)]=K.cattail_low;fg[idx(x,s-2)]=K.cattail_top}else fg[idx(x,s-1)]=K.cattail;continue}if(r()<.09){tree(x,s,'mangrove');x+=5;continue}if(r()<.5){fg[idx(x,s-1)]=K.swamp_tallgrass;continue}}
+  if(b===1&&gr&&r()<.86){if(r()<.05){tree(x,s,'oak');x+=3;continue}if(r()<.7&&air(x,s-2)){fg[idx(x,s-1)]=K.prairie_tallgrass_low;fg[idx(x,s-2)]=K.prairie_tallgrass_top}else fg[idx(x,s-1)]=K.prairie_tallgrass;continue}
   if(b===2&&gr&&r()<.2){const v=r();tree(x,s,v<.56?'oak':v<.8?'birch':'apple');x+=2;continue}
   if(b===1&&gr&&r()<.04){tree(x,s,'oak');x+=3;continue}
   if(b===4&&gr&&r()<.1){tree(x,s,'pine');x+=2;continue}
   if(b===5&&gr&&r()<.22){const v=r();tree(x,s,v<.62?'jungle':v<.82?'mango':'pear');x+=v<.62?4:3;continue}
-  if(b===5&&gr){const v=r();if(v<.1)fg[idx(x,s-1)]=K.berry_bush;else if(v<.4)fg[idx(x,s-1)]=K.fern;else if(v<.47)fg[idx(x,s-1)]=K.orchid;else if(v<.9)fg[idx(x,s-1)]=K.tall_grass;else if(v<.93)fg[idx(x,s-1)]=K.wild_hemp;continue}
+  if(b===5&&gr){const v=r();if(v<.1)fg[idx(x,s-1)]=K.berry_bush;else if(v<.42)fg[idx(x,s-1)]=K.fern;else if(v<.48)fg[idx(x,s-1)]=K.orchid;else if(v<.95)fg[idx(x,s-1)]=K.tall_grass;else if(v<.97)fg[idx(x,s-1)]=K.wild_hemp;continue}
+   if(b===2&&gr){const v=r();if(v<.5)fg[idx(x,s-1)]=K.tall_grass;else if(v<.6)fg[idx(x,s-1)]=K.fern;else if(v<.65)fg[idx(x,s-1)]=[K.flower_red,K.flower_yellow,K.flower_blue][ri(0,2)];else if(v<.69)fg[idx(x,s-1)]=K.berry_bush;else if(v<.71)fg[idx(x,s-1)]=K.mushroom_plant;else if(v<.73)fg[idx(x,s-1)]=K.wild_onion;else if(v<.75)fg[idx(x,s-1)]=K.wild_carrot;continue}
   if(b===6&&gr&&r()<.05){tree(x,s,'pine');x+=3;continue}
   if(b===3&&top===K.sand){const v=r();if(v<.05){const h=ri(2,4);for(let k=1;k<=h;k++)if(air(x,s-k))fg[idx(x,s-k)]=K.cactus;x+=4;continue}if(v<.075){fg[idx(x,s-1)]=K.prickly_pear_plant;x+=2;continue}if(v<.095){fg[idx(x,s-1)]=K.aloe_plant;continue}}
   if(top===K.sand&&(beach[x]||b===0||bio[Math.min(W-1,x+30)]===0||bio[Math.max(0,x-30)]===0)&&s<w.seaLevel&&r()<(beach[x]?.11:.06)){tree(x,s,'palm');x+=4;continue}
@@ -282,6 +296,13 @@ export async function generate(seed,W,H,prog){
   setF(x0+3,yF-1,K.fire_urn);setF(x0+11,yF-1,K.fire_urn);
   for(let dx=RW;dx<RW+3;dx++){const x=x0+dx;for(let k=1;k<=ri(1,4-(dx-RW));k++)setF(x,yF-k,K.sand)}
   w.ruins.push({x0,yF,urns:[[x0+3,yF-1],[x0+11,yF-1],[sx,yF-5]],head:[sx,yF-3],chests:[[x0+5,yF-1],[x0+9,yF-1]],holes:[[x0+4,yF-8],[x0+10,yF-8]],state:0,t:0})}}
+ const B_LOG=id=>id===K.oak_log||id===K.birch_log||id===K.jungle_log||id===K.apple_log||id===K.mango_log||id===K.pear_log||id===K.pine_log;
+ // taller undergrowth and leafy bushes in forests and jungles
+ for(let x=ocean;x<W-ocean;x++){const b=bio[x];if(b!==2&&b!==5)continue;const s=surf[x];if(!inb(x,s-2))continue;const pl=fg[idx(x,s-1)];
+  if(pl===K.tall_grass&&air(x,s-2)&&r()<(b===5?.55:.4)){fg[idx(x,s-1)]=K.tall_grass_low;fg[idx(x,s-2)]=K.tall_grass_top}else if(pl===K.fern&&air(x,s-2)&&r()<.5){fg[idx(x,s-1)]=K.fern_low;fg[idx(x,s-2)]=K.fern_top}}
+ for(let x=ocean+4;x<W-ocean-6;x++){const b=bio[x];if((b!==2&&b!==5)||r()>(b===5?.05:.035))continue;const top=fg[idx(x,surf[x])];if(top!==K.grass&&top!==K.jungle_grass)continue;
+  const bw=ri(3,6),bh=bw>4?2:ri(1,2),lf=b===5?K.jungle_bush_leaves:K.bush_leaves;let ok=true;for(let dx=0;dx<bw;dx++){const X=x+dx;if(Math.abs(surf[X]-surf[x])>1||lq[idx(X,surf[X]-1)]||B_LOG(fg[idx(X,surf[X]-1)]))ok=false}if(!ok)continue;
+  for(let dx=0;dx<bw;dx++){const X=x+dx,h=bh-((dx===0||dx===bw-1)&&bh>1?1:0);for(let k=1;k<=h;k++){const i=idx(X,surf[X]-k);if(!fg[i]||!SOLID[fg[i]])fg[i]=lf}const a=idx(X,surf[X]-h-1);if(fg[a]===K.tall_grass_top||fg[a]===K.fern_top||fg[a]===K.prairie_tallgrass_top)fg[a]=0}x+=bw+2}
  // cave decorations: lush jungle caves, ice in the cold, dripstone in patches, mushrooms everywhere
  const freeC=j=>j>0&&j<W*H&&!fg[j]&&!lq[j];
  const hang=(i,L,ids)=>{let n=0;while(n<L&&freeC(i+n*W)&&freeC(i+(n+1)*W))n++;if(!n)return;for(let k=0;k<n;k++)fg[i+k*W]=k===n-1?ids[2]:k===0&&n>1?ids[0]:ids[1]};

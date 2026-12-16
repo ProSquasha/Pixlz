@@ -200,7 +200,17 @@ D('icicle',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem
 D('icicle_mid',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem:1,drop:null,tx:['icicle',1]});
 D('icicle_tip',{n:'Icicle',solid:false,h:.2,p:1,tool:'pick',deco:'ceil',tr:.5,noItem:1,drop:null,tx:['icicle',2]});
 D('ice_spike',{n:'Ice Spike',solid:false,h:.2,p:1,tool:'pick',deco:'floor',tr:.5,noItem:1,drop:null,tx:['icespike']});
-D('prairie_tallgrass_top',{n:'Tall Prairie Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:null,tx:['prairietop']});
+// grown plants two blocks tall: a lower and an upper half drawn as one plant
+D('prairie_tallgrass_top',{n:'Tall Prairie Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:null,upper:'prairie_tallgrass',tx:['tall2','prairie',1]});
+D('tall_grass_top',{n:'Tall Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:null,upper:'tall_grass',tx:['tall2','grass',1]});
+D('fern_top',{n:'Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:null,upper:'fern',tx:['tall2','fern',1]});
+D('prairie_tallgrass_low',{n:'Tall Prairie Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,2],lower:'prairie_tallgrass_top',tx:['tall2','prairie',0]});
+D('tall_grass_low',{n:'Tall Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,2],lower:'tall_grass_top',tx:['tall2','grass',0]});
+D('fern_low',{n:'Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,2],lower:'fern_top',tx:['tall2','fern',0]});
+D('cattail_low',{n:'Cattail',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,3],lower:'cattail_top',tx:['tall2','cattail',0]});
+D('cattail_top',{n:'Cattail',solid:false,h:.03,deco:'floor',noItem:1,drop:null,upper:'cattail',tx:['tall2','cattail',1]});
+D('bush_leaves',{n:'Bush',solid:false,h:.12,leaf:1,tr:.8,noItem:1,tx:['leaf','#3f8a30','#2f7226','#55a23e']});
+D('jungle_bush_leaves',{n:'Jungle Bush',solid:false,h:.12,leaf:1,tr:.8,noItem:1,tx:['leaf','#2a8a2c','#1e7022','#3ca23a']});
 // items that were removed or renamed: old saves turn them into these
 export const ITEM_ALIAS={gunpowder:'black_powder'};
 export const BLOCK_KEYS=B.map(b=>b.k);
