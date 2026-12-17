@@ -157,6 +157,11 @@ const FLORA=[
  ['wheat','Wheat','plant',['wheat_crop_0','wheat_crop_1','wheat_crop_2','wheat_crop_3'],'Farmland','A golden grain grown from wheat seeds on tilled soil. Grind it into flour for dough and bread.'],
  ['hemp','Hemp','plant',['wild_hemp','hemp_crop_0','hemp_crop_1','hemp_crop_2','hemp_crop_3'],'Jungles','A tall plant with fan-shaped leaves. Its fibers spin into cloth, and its seeds grow on farmland.'],
  ['cattail','Cattail','plant',['cattail'],'Swamps','Tall reeds with brown, sausage-shaped heads that grow at the water\'s edge.'],
+ ['swamp_reeds','Tall Swamp Grass','plant',['swamp_reeds_low','swamp_reeds_top'],'Swamps','Dark olive sedge that grows taller than a person, topped with brown seed spikes. Cut it for plant fiber.'],
+ ['pitcher','Pitcher Plant','plant',['pitcher_plant'],'Swamps','A meat-eating plant: insects slip into its red, cup-shaped leaves and drown in the liquid inside. Pick it to plant elsewhere.'],
+ ['marigold','Marsh Marigold','plant',['marsh_marigold'],'Swamps','Bright yellow flowers that thrive in wet, muddy ground, among the first to bloom in the swamp.'],
+ ['smoss','Hanging Moss','plant',['spanish_moss'],'Swamps','Grey-green strands that trail from mangrove branches like old beards. Sometimes gives plant fiber.'],
+ ['duckweed','Duckweed','plant',['duckweed'],'Swamp pools','Tiny floating leaves that spread into a green skin over still swamp water.'],
  ['seagrass','Seagrass','plant',['seagrass'],'Ocean floor','Short green blades that carpet the shallow seafloor and sway with the current.'],
  ['kelp','Tall Seaweed','plant',['kelp','kelp_top'],'Ocean floor','Long ribbons of seaweed rising from the seabed. Salt and dry it at a prep table for a plentiful, if unfilling, snack.'],
  ['coral','Coral','plant',['coral_red','coral_pink','coral_yellow','coral_purple'],'Ocean floor','Branch, brain, fan and tube corals in bright colours. Collect them to decorate your own reef.'],
@@ -198,9 +203,9 @@ function stationName(s){return{workbench:'a Workbench',furnace:'a Furnace',anvil
 const STATIONS=[
  ['workbench','The heart of any camp. Turns wood into planks, tools, weapons, furniture, walls, chests and doors, and builds the other stations.'],
  ['prep_table','A kitchen counter. Cooks real meals from meat, fish, vegetables and fruit, and prepares fish straight from a bucket.'],
- ['furnace','Melts raw ore into ingots, bakes clay into bricks, sand into glass, and cooks meat over the fire.'],
+ ['furnace','Melts raw ore into ingots, bakes clay into bricks, sand into glass, and cooks meat over the fire. It only works while lit: right click it with fuel (logs, coal, charcoal, gel, plant matter or bio-oil).'],
  ['anvil','Hammers copper, bronze, iron and gold ingots into stronger pickaxes, axes, swords and armor.'],
- ['forge','A hotter, heavier furnace. Gets more ingots out of raw ore, makes steel, and works the deep metals: steel, cobalt, mythril and adamant.'],
+ ['forge','A hotter, heavier furnace. Gets more ingots out of raw ore, makes steel, and works the deep metals. Burns only coal, charcoal or bio-oil: right click it with fuel to light it.'],
  ['star_altar','An altar for the rarest materials. Shapes celestium and infernite, the strongest metals there are.']];
 const MINE_SKIP=/statue|warp_pillar|chest|^raw_|bricks|carved|^obsidian_bricks|spikes|stalact|stalag|icicle|ice_spike|block$|_altar|anvil|forge|furnace/;
 function stationsHTML(){
@@ -213,10 +218,11 @@ function stationsHTML(){
  const rows=TIERS.map((t,i)=>{const pk=t.k+'_pickaxe',u=has(pk),prev=i?TIERS[i-1].p:0,same=i&&t.p===prev;
   const seenN=new Set(),blocks=same?[]:B.filter(b=>b&&b.k&&b.p===t.p&&b.p>0&&!MINE_SKIP.test(b.k)&&b.n&&!seenN.has(b.n)&&seenN.add(b.n));
   const names=blocks.map(b=>`<span class=mn><img src="${blockIconURL(BID[b.k])}" alt="">${esc(b.n)}</span>`).join('');
-  return`<tr class="${u?'':'lk'}"><td><span class=tn><span class=tn-ic><img src="${iconURL(pk)}" alt=""></span>${esc(t.n)}${u?'':' <small class=mut>(not made yet)</small>'}</span></td><td>${esc(stationName(t.st).replace(/^an? /,''))}</td>
+  if(!u)return`<tr class=lk><td><span class=tn><span class="tn-ic lk"><img src="${iconURL(pk)}" alt=""><b>?</b></span>???</span></td><td>???</td><td><span class=mut>Locked: craft this pickaxe to see what it can break</span></td></tr>`;
+  return`<tr><td><span class=tn><span class=tn-ic><img src="${iconURL(pk)}" alt=""></span>${esc(t.n)}</span></td><td>${esc(stationName(t.st).replace(/^an? /,''))}</td>
    <td>${same?`<span class=mut>Same as ${esc(TIERS[i-1].n)}: breaks it faster</span>`:names||(i?'<span class=mut>Nothing new: the strongest pickaxes, and the fastest digging</span>':'<span class=mut>Dirt, sand, wood and other soft blocks</span>')}</td></tr>`}).join('');
  return`<p class=mut>Every station unlocks its own recipes. Stand near one while crafting to use it.</p><div class=cx-sts>${cards}</div>
-  <h2 class=cx-h>Pickaxe ladder</h2><p class=mut>A pickaxe breaks anything on its own row and every row above it. Rock that's too hard still breaks, slowly, but drops nothing.</p>
+  <h2 class=cx-h>Pickaxe ladder</h2><p class=mut>A pickaxe breaks anything on its own row and every row above it. Rock that's too hard still breaks, slowly, but drops nothing. Each new pickaxe you craft reveals its row.</p>
   <table class=cx-tier><tr><th>Pickaxe</th><th>Made at</th><th>Can now mine</th></tr>${rows}</table>`}
 
 // ---------------- the Index window ----------------

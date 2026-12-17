@@ -94,9 +94,9 @@ const DET={
  lantern:(c,o,x,y)=>{px(c,x,y,'#2e2e32',7,0,2,3);px(c,x,y,'#3a3a40',4,3,8,2);px(c,x,y,'#ffd27a',5,5,6,7);px(c,x,y,'#fff6c8',6,6,4,4);px(c,x,y,'#3a3a40',4,12,8,2);px(c,x,y,'#3a3a40',4,5,1,7);px(c,x,y,'#3a3a40',11,5,1,7)},
  crystal:(c,o,x,y)=>{px(c,x,y,'#4a4a52',3,13,10,3);c.fillStyle=o[0];c.beginPath();c.moveTo(x+8,y+1);c.lineTo(x+12,y+7);c.lineTo(x+8,y+13);c.lineTo(x+4,y+7);c.fill();px(c,x,y,'#f4e8ff',7,4,2,4)},
  workbench:(c,o,x,y)=>{px(c,x,y,'#8a6236',0,6,16,3);px(c,x,y,'#b0804a',0,5,16,2);px(c,x,y,'#6a4a28',1,9,2,7);px(c,x,y,'#6a4a28',13,9,2,7);px(c,x,y,'#8a8f93',3,2,4,3);px(c,x,y,'#5a3a22',9,1,1,4);px(c,x,y,'#a8aeb6',8,1,3,1)},
- furnace:(c,o,x,y)=>{px(c,x,y,'#6a6d71',1,2,14,14);px(c,x,y,'#8a8d91',1,2,14,2);px(c,x,y,'#2a2a2e',4,7,8,6);px(c,x,y,'#ff8a2a',5,10,6,3);px(c,x,y,'#ffd27a',6,11,4,1);for(const a of[[2,5],[9,4],[12,8],[3,13]])px(c,x,y,'#55585c',a[0],a[1],2,1)},
+ furnace:(c,o,x,y)=>{px(c,x,y,'#6a6d71',1,2,14,14);px(c,x,y,'#8a8d91',1,2,14,2);px(c,x,y,'#2a2a2e',4,7,8,6);px(c,x,y,'#3a3634',5,11,6,2);px(c,x,y,'#4a4440',6,12,2,1);for(const a of[[2,5],[9,4],[12,8],[3,13]])px(c,x,y,'#55585c',a[0],a[1],2,1)},
  anvil:(c,o,x,y)=>{px(c,x,y,'#4a4e54',1,6,14,3);px(c,x,y,'#6a6e74',1,5,14,1);px(c,x,y,'#3a3e44',0,6,2,2);px(c,x,y,'#3a3e44',6,9,4,4);px(c,x,y,'#4a4e54',3,13,10,3)},
- forge:(c,o,x,y)=>{px(c,x,y,'#3a3236',1,4,14,12);px(c,x,y,'#5a4a46',0,2,16,3);px(c,x,y,'#1a1416',3,7,10,6);px(c,x,y,'#ff5a1a',4,9,8,4);px(c,x,y,'#ffd040',5,10,6,2);px(c,x,y,'#7a8696',12,0,2,3)},
+ forge:(c,o,x,y)=>{px(c,x,y,'#3a3236',1,4,14,12);px(c,x,y,'#5a4a46',0,2,16,3);px(c,x,y,'#1a1416',3,7,10,6);px(c,x,y,'#3a2e2a',4,11,8,2);px(c,x,y,'#4a3a34',6,12,3,1);px(c,x,y,'#7a8696',12,0,2,3)},
  altar:(c,o,x,y)=>{px(c,x,y,'#3a3a52',2,10,12,6);px(c,x,y,'#5a5a7a',1,9,14,2);px(c,x,y,'#ffe070',7,2,2,6);px(c,x,y,'#ffe070',5,4,6,2);px(c,x,y,'#fffbe0',7,4,2,2);px(c,x,y,'#9aeeff',3,11,2,2);px(c,x,y,'#9aeeff',11,11,2,2)},
  chest:(c,o,x,y)=>{px(c,x,y,'#8a5a2a',1,5,14,11);px(c,x,y,'#a86e36',1,5,14,4);px(c,x,y,'#5a3a1a',1,9,14,1);px(c,x,y,'#c8a040',7,8,2,3);px(c,x,y,'#5a3a1a',1,5,1,11);px(c,x,y,'#5a3a1a',14,5,1,11)},
  bed:(c,o,x,y)=>{px(c,x,y,'#6a4a28',0,8,2,8);px(c,x,y,'#6a4a28',14,11,2,5);px(c,x,y,'#c84a4a',2,10,14,4);px(c,x,y,'#efe6d6',2,8,5,3);px(c,x,y,'#8a6236',0,14,16,2)},
@@ -151,6 +151,12 @@ const DET={
  icicle:(c,o,x,y,r)=>{const[a,b]=[[12,8],[8,5],[5,1]][o[0]],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const wd=Math.max(1,Math.round(a+(b-a)*k/15)),X=8-Math.ceil(wd/2)+(o[0]===2&&k>9?sk:0);px(c,x,y,'#bfe6f8',X,k,wd,1);px(c,x,y,'#eef9ff',X,k,1,1);if(wd>2)px(c,x,y,'#8cc4e6',X+wd-1,k,1,1)}if(o[0]===0&&r()<.6){px(c,x,y,'#bfe6f8',2,0,2,4);px(c,x,y,'#bfe6f8',12,0,2,3)}},
  icespike:(c,o,x,y,r)=>{for(let k=0;k<14;k++){const wd=Math.max(1,Math.round(8*(1-k/13)));const X=8-Math.ceil(wd/2);px(c,x,y,'#bfe6f8',X,15-k,wd,1);px(c,x,y,'#eef9ff',X,15-k,1,1)}for(let k=0;k<6;k++){const wd=Math.max(1,3-(k>>1));px(c,x,y,'#a8d8f0',2,15-k,wd,1);px(c,x,y,'#a8d8f0',13-wd+1,15-k,wd,1)}},
  // two-block plants: fixed strands so the lower and upper halves line up into one plant
+ campfire:(c,o,x,y)=>{const st=o[0];// a ring of stones, crossed logs, and fire by stage
+  for(const[sx,col]of[[1,'#6a6a70'],[4,'#7a7a80'],[11,'#6a6a70'],[13,'#808088']])px(c,x,y,col,sx,13,3,3);
+  const lg=st?'#6a4424':'#3a3434',lk=st?'#4a2e16':'#2a2626';px(c,x,y,lg,2,12,12,2);px(c,x,y,lk,2,13,12,1);px(c,x,y,lg,4,10,3,3);px(c,x,y,lg,9,10,3,3);px(c,x,y,lk,7,11,2,2);
+  if(st===0){px(c,x,y,'#5a5456',5,11,6,1);px(c,x,y,'#8a8486',7,10,2,1);return}
+  if(st===1){for(const[ex,ey,col]of[[5,11,'#ff6a1a'],[8,12,'#ffa030'],[10,11,'#ff4a10'],[7,10,'#ff8a20']])px(c,x,y,col,ex,ey,1,1);return}
+  const tall=st===3;px(c,x,y,'#ff5a14',4,tall?5:8,8,tall?7:4);px(c,x,y,'#ff8a20',5,tall?3:7,6,tall?8:5);px(c,x,y,'#ffc040',6,tall?5:8,4,tall?6:3);px(c,x,y,'#fff0a0',7,tall?8:10,2,tall?3:1);if(tall){px(c,x,y,'#ff8a20',3,8,1,3);px(c,x,y,'#ff8a20',12,7,1,3);px(c,x,y,'#ffc040',8,1,1,2)}},
  tall2:(c,o,x,y)=>{const t=o[0],up=o[1];
   if(t==='cattail'){const S=[[4,9],[8,13],[11,6]],G=[[2,-1],[6,1],[13,1]];
    if(!up){for(const[bx]of S)px(c,x,y,'#4a7a3a',bx,0,1,16);for(const[bx,d]of G)for(let k=0;k<16;k++)px(c,x,y,'#3e6a32',bx+(k>11?d:0),15-k,1,1);return}
@@ -280,6 +286,8 @@ helmet:["............","............","...kkkkkk...","..kccaaaak..",".kcaaaaaabk
 chestplate:["............",".kkk....kkk.","kcaakkkkaabk","kaaacaaaaabk","kkaaaaaaabkk",".kcaaaaaabk.",".kaaaaaaabk.",".kaaaaaaabk.",".kbbbbbbbbk.","..kkkkkkkk..","............","............"],
 leggings:["............",".kkkkkkkkk..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkaabk.",".kaak..kabk.",".kaak..kabk.",".kaak..kabk.",".kbbk..kbbk.",".kkkk..kkkk.","............","............"],
 fishbucket:["......abb...",".....kab....","..k..kak.k..",".kwkkkakkwk.",".kwssaassWk.","..kwssssWk..","..kwssssWk..","..kwssssWk..","...kwssWk...","...kwWWWk...","....kkkk....","............"],
+saddle:["............","............","..kkk.......",".kaaak......",".kaaaakkkk..","kaaaaaaaaak.","kbbbbbbbbbk.",".kkkckkckk..","....kc......","...kwwk.....","...kwwk.....","....kk......"],
+flintsteel:["............","..kkk.......",".kfffk......",".kfFFfk.....","..kfffk.....","...kkk..kk..","......kkaak.",".....kaaaak.","....kaabbk..","....kabk....","....kkk.....","............"],
 rawore:["............","............","....kkk.....","...kccak....","..kcaabakk..","..kaabkcak..",".kcabbkaabk.",".kaaabaabbk.","..kbbbbbbk..","...kkkkkk...","............","............"],
 ingot:["............","............","............","....kkkkkk..","...kcccccak.","..kcaaaaabk.",".kcaaaaabbk.",".kaaaaabbk..",".kbbbbbbk...",".kkkkkkk....","............","............"],
 gem:["............","....kkkk....","...kccaak...","..kcaaaabk..",".kcaaaaaabk.",".kaaaaaaabk.","..kaaaaabk..","...kaaabk...","....kabk....",".....kk.....","............","............"],

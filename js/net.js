@@ -2,6 +2,7 @@
 // The host is in charge of the world, water, mobs, chests and time. Each player moves their own character.
 // Guests only talk to the host; the host passes on what each guest does to the others.
 import {G,spawnMob,hurtMob,hurtPlayer,dropItem,msg,addItem,urnLit,hearAt,putFish} from './entities.js';
+import {hostFuel,fuelPack,fuelApply} from './fire.js';
 import {sfx} from './music.js';
 import {TS,B,MOB,IT} from './data.js';
 import {igniteHost,firesPack,firesApply} from './undergrowth.js';
@@ -196,6 +197,7 @@ function hostMsg(o,P){const T=o.t;
  else if(T==='tp'){if(o.who===0)tpMe(o);else{const Q=NET.peers.find(q=>q.id===o.who);if(Q)sendTo(Q,{t:'tp',x:o.x,y:o.y,by:o.by})}}
  else if(T==='trauma'){if(G.traumatized&&!G.player.dead)G.traumatized();others(P,{t:'trauma'})}
  else if(T==='fishput'){if(typeof o.x==='number'&&typeof o.y==='number')putFish(o)}
+ else if(T==='fuel'){hostFuel(o)}
  else if(T==='ignite'){if(typeof o.x==='number'&&typeof o.y==='number')igniteHost(o.x,o.y)}
  else if(T==='chat'){const s2=String(o.s).slice(0,120);msg(`${P.name}: ${s2}`,'#cfe8ff');others(P,{t:'chat',s:s2,by:P.name})}}
 // /tp: the other player moves you to them, or you to someone
@@ -229,6 +231,7 @@ function clientMsg(o){const T=o.t;if(!NET.joined&&!EARLY.has(T)){(NET.q=NET.q||[
  else if(T==='hb'){send({t:'hb2',ts:o.ts})}
  else if(T==='roster'){NET.roster=Array.isArray(o.a)?o.a:[]}
  else if(T==='locks'){NET.locks=new Map(o.a||[])}
+ else if(T==='fuels'){fuelApply(o.a)}
  else if(T==='cok'){NET.asking=-1;NET.granted=o.i;if(Array.isArray(o.slots))applyChest(o.i,o.slots);if(api.openChest)api.openChest(o.i%G.world.w,(o.i/G.world.w)|0);chestSync()}
  else if(T==='cdeny'){NET.asking=-1;msg(`${o.by||'Someone'} is using this chest`,'#ffb070')}
  else if(T==='took'){const f=G.pendTake&&G.pendTake[o.id];if(f){delete G.pendTake[o.id];if(o.ok)f()}}
@@ -298,6 +301,7 @@ export function netTick(){if(!NET.on)return;const now=Date.now();
    sendTo(P,o)}
   if(G.tick%6===0){const q=lqRegion(r.x/TS,r.y/TS),key=q.x0+','+q.y0+':'+q.r.join(',');if(key!==P.lqLast||G.tick%120===0){P.lqLast=key;sendTo(P,Object.assign({t:'lq'},q))}}
   if(G.tick%5===0){const R2=60*TS,a=[];for(const d of G.drops){if(Math.abs(d.x-cx)>R2||Math.abs(d.y-cy)>R2)continue;if(!d.nid)d.nid=NET.did=(NET.did||0)+1;a.push([d.nid,d.k,d.n,Math.round(d.x),Math.round(d.y),Math.min(d.age,999),d.ex||0])}sendTo(P,{t:'drops',a})}
+  if(G.tick%60===30)sendTo(P,{t:'fuels',a:fuelPack(r.x/TS,r.y/TS)});
   if(G.tick%10===5&&(G.fires.size||P.fireN)){const a=firesPack(r.x/TS,r.y/TS);if(a.length||P.fireN)sendTo(P,{t:'fires',a});P.fireN=a.length}}
  if(G.tick%120===0)send({t:'env',time:G.time,w:api.weatherState()})}
 // the host also lets creatures turn up around each friend

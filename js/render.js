@@ -9,6 +9,7 @@ import {hash2,clamp,lerp,makeNoise} from './util.js';
 import {drawBackdrop} from './backdrop.js';
 import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
 import {drawFishing} from './fishing.js';
+import {drawFireOverlays} from './fire.js';
 // plants and leaves are drawn every frame so they can sway in the wind
 const DYN=new Uint8Array(1024);for(const b of B)if(b.deco==='floor'||b.leaf)DYN[b.id]=1;
 const chunks=new Map();let lightCv=null,lightCx=null,lightImg=null,lightVer=-1;const LUT=new Uint8Array(256);for(let i=0;i<256;i++)LUT[i]=Math.round(255*(1-Math.pow(i/255,.75)));
@@ -65,10 +66,13 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12);
   ctx.fillStyle=lava?'#ff6a1a':murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
+ drawFireOverlays(ctx,tx0,ty0,tx1,ty1);
  for(const d of G.drops){const ic=itemIcon(d.k);ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12)}
+ // a stolen snack, clutched in a gull's feet (or under it while it eats)
+ for(const m of G.mobs){if(!m.loot||m.dead||!IT[m.loot])continue;const ic=itemIcon(m.loot),f=m.st==='feast';ctx.drawImage(ic,m.x+m.w/2-5+(f?m.face*4:0),m.y+m.h-(f?7:3),10,10)}
  // mobs
  for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
- drawChuteFade(ctx);if(!p.dead){if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
+ drawChuteFade(ctx);if(!p.dead){if(p.mount){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.mount.y+8)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
  for(const r of G.remotes||[]){if(r.dead)continue;drawPlayer(ctx,r,null);ctx.font='bold 9px sans-serif';ctx.textAlign='center';const nm=r.name||'Friend',tw=ctx.measureText(nm).width+6;ctx.fillStyle='rgba(10,8,20,.65)';ctx.fillRect(Math.round(r.x+6-tw/2),Math.round(r.y-15),tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(nm,Math.round(r.x+6),Math.round(r.y-6));ctx.textAlign='left'}
  // projectiles
  for(const q of G.proj){if(q.t==='arrow'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(Math.atan2(q.vy,q.vx));ctx.fillStyle='#7a5a3a';ctx.fillRect(-8,-.5,12,1.5);ctx.fillStyle='#ccc';ctx.fillRect(4,-1,3,2.5);ctx.fillStyle='#fff';ctx.fillRect(-9,-1.5,3,3);ctx.restore()}
@@ -222,6 +226,9 @@ export function drawMobPortrait(type){const d=MOB[type];if(!d)return'';const c=d
  const m={type,d,x:0,y:0,w:d.w,h:d.h,vx:0,vy:0,face:1,t:30,flash:0,so:0,ground:true,hp:d.hp,maxHp:d.hp,male:true,size:1,var:type==='macaw'?0:1,ph:0,col:['#9a9490','#7a746e'],st:'idle',state:'idle',swim:0};
  const s=Math.min(60/d.w,60/d.h,4);g.translate(36,36);g.scale(s,s);m.x=-d.w/2;m.y=-d.h/2;drawMob(g,m);return c.toDataURL()}
 function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
+ // kneeling (a zombie eating): the body drops onto its knees, shins folded back behind it
+ if(m.baby>0&&!d.fox&&!d.fish){const s=.55+.45*(1-m.baby/(m.babyMax||9000));ctx.translate(0,h*(1-s));ctx.scale(s,s)}
+ const kn=m.kneel&&m.h>30;if(kn){R(ctx,c('#3a3a4a'),-9,h-4,8,4);ctx.save();ctx.beginPath();ctx.rect(-30,-30,60,h+30);ctx.clip();ctx.translate(0,10+Math.round(Math.sin(G.tick*.25))*.5)}
  if(G.ugMob&&G.ugMob(ctx,m,c,w,h,X)){}else switch(m.type){
  case'slime':case'lava_slime':case'ice_slime':case'desert_slime':{if(m.quiver)ctx.translate(Math.round(Math.sin(G.tick*1.9)*.7),0);const fd=m.dissolve?Math.max(0,1-m.dissolve/70):1,sq=(m.ground?1:clamp(1+m.vy*.05,.8,1.25))*(m.dissolve?Math.max(.25,1-m.dissolve/90):1),hh=h*sq,ww=w/sq;ctx.fillStyle=c(d.col);ctx.globalAlpha=(m.type==='lava_slime'?1:.85)*fd;ctx.fillRect(-ww/2,h-hh,ww,hh);ctx.fillRect(-ww/2+2,h-hh-2,ww-4,2);ctx.globalAlpha=fd;R(ctx,'rgba(255,255,255,.5)',-ww/2+2,h-hh+1,3,2);R(ctx,'#102010',1,h-hh+4,2,2);R(ctx,'#102010',4,h-hh+4,2,2);ctx.globalAlpha=1;break}
  case'sentinel':{const wf=Math.sin(m.t*.22),cw=c('#f6f9ff'),cs=c('#d6e2f2'),cd2=c('#b6c6de');
@@ -318,6 +325,7 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,dc,-9+lg*.5,12,2,6);R(ctx,wc,-6-lg*.5,12,2,6);R(ctx,dc,3-lg*.5,12+stp*.3,2,6);R(ctx,wc,6+lg*.5,12+stp,2,6);
   R(ctx,wc,-11,4,19,8);R(ctx,dc,-11,10,19,2);R(ctx,wc,-13,3,3,3);
   R(ctx,wc,6,-1,6,7);R(ctx,c('#e8e2d6'),11,2,3,4);R(ctx,dc,10,6,2,male?4:2);R(ctx,'#1a1414',9,1,1,1);R(ctx,dc,5,0,2,2);
+  if(m.saddle){R(ctx,c('#7a4a24'),-7,2,10,3);R(ctx,c('#9a6234'),-6,1,8,2);R(ctx,c('#c8955a'),-8,1,2,2);R(ctx,c('#5e3a1c'),-3,5,2,6);R(ctx,'#a8aeb6',-3,10,2,2)}
   if(male){R(ctx,hc,6,-4,2,3);R(ctx,hc,3,-6,4,2);R(ctx,hc,1,-5,2,3);R(ctx,hc,1,-2,2,1)}else{R(ctx,hc,7,-3,1,2);R(ctx,hc,6,-4,1,1)}
   break}
  case'missing':{if(m.state==='rise'){// it stops shaking. The head comes up first, then it unfolds, slowly, to its full height
@@ -342,4 +350,5 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   const aa=ch?-.2:sc?-1.6:.15+Math.sin(m.t*.05)*.1;ctx.save();ctx.translate(-1,15);ctx.rotate(ch?-1.35:aa);R(ctx,sh,-1,0,2,17);ctx.restore();ctx.save();ctx.translate(1,15);ctx.rotate(ch?-1.5:sc?1.6:-.1);R(ctx,pale,-1,0,2,17);R(ctx,pale,-2,16,3,2);ctx.restore();
   ctx.save();ctx.translate(sc&&m.cd>30?(Math.random()-.5)*1.5:0,7);if(sc)ctx.rotate(-.5-(m.cd>30?Math.random()*.15:0));else if(m.lookUp)ctx.rotate(m.lookUp>0?-.45:.35);R(ctx,pale,-4,-7,8,10);R(ctx,sh,-4,1,8,2);R(ctx,'#14080a',1,-3,2,2);R(ctx,'#14080a',-2,-3,2,2);if(sc){R(ctx,'#14080a',-1,0,3,5)}else R(ctx,'#2a1416',-1,1,3,1);ctx.restore();break}
  case'shark':{const g=c('#4e5e6e'),d=c('#3a4856'),b=c('#dfe4e8'),sw=Math.sin(m.t*.12)*1.5;R(ctx,g,-20,3,36,10);R(ctx,g,-24,5,6,6);R(ctx,b,-16,10,30,4);R(ctx,g,14,4,8,8);R(ctx,b,15,10,7,3);R(ctx,g,20,6,5,5);ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(0,-8);ctx.lineTo(5,3);ctx.fill();ctx.beginPath();ctx.moveTo(-24,8);ctx.lineTo(-34,-2+sw);ctx.lineTo(-30,8);ctx.lineTo(-34,16+sw);ctx.fill();ctx.fillStyle=d;ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(-6,19);ctx.lineTo(4,13);ctx.fill();for(let i=0;i<3;i++)R(ctx,d,8+i*2,6,1,4);R(ctx,'#000',18,6,2,2);R(ctx,'#8a1a1a',19,6,1,1);ctx.fillStyle='#f4f4f0';for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(14+i*2,10);ctx.lineTo(15+i*2,12);ctx.lineTo(16+i*2,10);ctx.fill()}R(ctx,'#2a1010',14,10,10,1);break}}
+ if(kn){ctx.restore();const ic=itemIcon('flesh');ctx.drawImage(ic,4,17+Math.round(Math.sin(G.tick*.25)),8,8)}
  ctx.restore();if(m.hp<m.maxHp&&!G.noBars){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x,m.y-6,m.w,3);ctx.fillStyle='#e84a3a';ctx.fillRect(x,m.y-6,m.w*Math.max(0,m.hp/m.maxHp),3)}}

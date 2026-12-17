@@ -99,6 +99,10 @@ D('crystal_lamp',{n:'Crystal Lamp',solid:false,h:.2,light:.95,tx:['crystal','#b8
 D('workbench',{n:'Workbench',solid:false,h:.5,tool:'axe',station:1,tx:['workbench']});
 D('furnace',{n:'Furnace',solid:false,h:.8,p:1,light:.35,station:1,tx:['furnace']});
 D('anvil',{n:'Anvil',solid:false,h:.8,p:1,station:1,tx:['anvil']});
+D('campfire',{n:'Campfire',solid:false,h:.3,deco:'floor',tx:['campfire',0]});
+D('campfire_embers',{n:'Campfire',solid:false,h:.3,deco:'floor',light:.32,tint:'#ff5a1a',noItem:1,drop:'campfire',tx:['campfire',1]});
+D('campfire_low',{n:'Campfire',solid:false,h:.3,deco:'floor',light:.62,tint:'#ff8a2a',noItem:1,drop:'campfire',tx:['campfire',2]});
+D('campfire_lit',{n:'Campfire',solid:false,h:.3,deco:'floor',light:.95,tint:'#ffa040',noItem:1,drop:'campfire',tx:['campfire',3]});
 D('forge',{n:'Forge',solid:false,h:1,p:1,light:.5,station:1,tx:['forge']});
 D('star_altar',{n:'Star Altar',solid:false,h:1,p:1,light:.6,station:1,tx:['altar']});
 D('chest',{n:'Chest',solid:false,h:.5,tool:'axe',chest:1,tx:['chest']});
@@ -283,7 +287,7 @@ for(const k of['planks','birch_planks','pine_planks','palm_planks','jungle_plank
 for(const[w]of WOODS2)IT[w+'_planks'].plank=1;
 for(const[w,N,a,d,l]of WOODS2){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed'];I(w+'_door',{n:N+' Door',type:'door',doorB:BID[w+'_door_closed'],icon:{shape:'door',cols:[a,d,l]}})}
 for(const[w,N,a,d,l]of WOODS){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed']}
-export const ANYNAME={planks:'Planks (any wood)',oak_planks:'Oak Planks',WATER:'Water Bucket'};
+export const ANYNAME={LOGS:'Logs (any wood)',planks:'Planks (any wood)',oak_planks:'Oak Planks',WATER:'Water Bucket'};
 for(const w of WL){if(!w)continue;I(w.k,{n:w.n,type:'wall',wall:w.id,icon:{wall:w.id}})}
 I('door',{n:'Oak Door',type:'door',doorB:BID.door_closed,icon:{shape:'door',cols:['#b0804a','#7e5a30','#c4945a']}});for(const[w,N,a,d,l]of WOODS)I(w+'_door',{n:N+' Door',type:'door',doorB:BID[w+'_door_closed'],icon:{shape:'door',cols:[a,d,l]}});
 const tri=c=>[c,shade(c,.68),shade(c,1.3)];
@@ -429,13 +433,15 @@ const SHIELD_BLOCK={iron:.45,gold:.5,steel:.55,cobalt:.6,mythril:.67,adamant:.74
 TIERS.forEach((t,i)=>{if(!SHIELD_BLOCK[t.k])return;I(t.k+'_shield',{n:t.n+' Shield',type:'equip',shield:1,block:SHIELD_BLOCK[t.k],stack:1,tier:i,col:t.c,icon:{shape:'shield',cols:tri(t.c),pal:{w:'#6a4a2a'}}})});
 export const HAND={tool:'hand',p:0,spd:.5,dmg:3};
 export const BUCKETS=[['wooden','Wooden','#b0804a','planks','workbench'],['lead','Lead','#68727f','lead_ingot','anvil'],...TIERS.filter(t=>t.def).map(t=>[t.k,t.n,t.c,t.bar,t.st])];
-for(const[k,n,c]of BUCKETS){I(k+'_bucket',{n:n+' Bucket',type:'bucket',mat:k,stack:16,icon:{shape:'bucket',cols:tri(c),pal:{s:'#26222a'}}});I(k+'_bucket_water',{n:n+' Bucket of Water',type:'bucket',mat:k,water:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#3a7ad8'}}})}
+I('flint_and_steel',{n:'Flint and Steel',type:'igniter',stack:1,icon:{shape:'flintsteel',cols:['#9aa0a8','#5a5e66','#d8dce2'],pal:{f:'#4a4a52',F:'#7a7a84'}}});
+I('saddle',{n:'Saddle',type:'saddle',stack:1,icon:{shape:'saddle',cols:['#9a6234','#5e3a1c','#c8955a'],pal:{w:'#a8aeb6'}}});
+for(const[k,n,c]of BUCKETS){I(k+'_bucket_milk',{n:n+' Bucket of Milk',type:'milk',mat:k,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#f4f2ec'}}});I(k+'_bucket',{n:n+' Bucket',type:'bucket',mat:k,stack:16,icon:{shape:'bucket',cols:tri(c),pal:{s:'#26222a'}}});I(k+'_bucket_water',{n:n+' Bucket of Water',type:'bucket',mat:k,water:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#3a7ad8'}}})}
 
 // ---------------- RECIPES ----------------
 export const STATIONS=['workbench','furnace','anvil','forge','star_altar'];
 export const R=[];
 const rc=(out,n,inp,st='none')=>R.push({out,n,inp,st});
-rc('planks',4,{oak_log:1});rc('mangrove_planks',4,{mangrove_log:1});rc('charcoal',1,{mangrove_log:1},'furnace');for(const w of['birch','pine','palm','jungle'])rc(w+'_planks',4,{[w+'_log']:1});rc('fence',3,{oak_planks:4,stick:2},'workbench');
+rc('campfire',1,{LOGS:3,coal:2});rc('campfire',1,{LOGS:3,charcoal:2});rc('campfire',1,{LOGS:3,gel:5});rc('flint_and_steel',1,{flint:1,iron_ingot:1});rc('saddle',1,{leather:4,rope:2,copper_ingot:2,iron_ingot:1},'anvil');rc('planks',4,{oak_log:1});rc('mangrove_planks',4,{mangrove_log:1});rc('charcoal',1,{mangrove_log:1},'furnace');for(const w of['birch','pine','palm','jungle'])rc(w+'_planks',4,{[w+'_log']:1});rc('fence',3,{oak_planks:4,stick:2},'workbench');
 rc('stick',4,{planks:2});rc('workbench',1,{planks:10});
 rc('blue_torch',2,{stick:1,blue_gel:1});rc('flame_torch',2,{stick:1,flame_gel:1});rc('torch',4,{stick:1,coal:1});rc('torch',4,{stick:1,charcoal:1});rc('torch',2,{stick:1,gel:1});
 rc('wooden_hammer',1,{planks:8},'workbench');

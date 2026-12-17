@@ -7,6 +7,7 @@ import {BIONAME} from './worldgen.js';
 import {ugAt} from './ugen.js';
 import {mineAt} from './mgen.js';
 import {coords} from './map.js';
+import {nearFire,fmt as fuelFmt} from './fire.js';
 import {zoneAt,coldStage,COLD_NAMES} from './entities.js';
 import {NAMES as WXN,isCold} from './weather.js';
 import {CATS,catOf,recipeUnlocked,markKnown,openIndex,closeIndex,BOOK,JBOOK} from './codex.js';
@@ -30,7 +31,9 @@ export function buildUI(){
   const el=e.target.closest&&e.target.closest('[data-tip]');if(el&&!UI.cursor){tip.innerHTML=el.dataset.tip;tip.style.display='block'}else tip.style.display='none'});
  updateHUD(true)}
 function arr(src){return src==='inv'?G.player.inv:src==='chest'?(G.openChest&&G.openChest.slots):src==='armor'?G.player.armor:null}
+addEventListener('keydown',e=>{if(e.code==='KeyQ')UI.qHeld=true});addEventListener('keyup',e=>{if(e.code==='KeyQ')UI.qHeld=false});addEventListener('blur',()=>{UI.qHeld=false});
 function slotDown(e,el){const src=el.dataset.src,i=+el.dataset.i,right=e.button===2;
+ if(UI.qHeld&&!right&&src!=='trash'){const a=arr(src);if(a&&a[i]&&!UI.cursor){UI.trash=a[i];a[i]=null;sfx('click');refreshAll();return}}
  if(src==='trash'){if(UI.cursor){UI.trash=UI.cursor;UI.cursor=null}else if(UI.trash){UI.cursor=UI.trash;UI.trash=null}refreshAll();return}
  const a=arr(src);if(!a)return;const s=a[i],c=UI.cursor;
  if(e.shiftKey&&!right&&s){quickMove(src,i);refreshAll();return}
@@ -63,7 +66,7 @@ export function itemTip(k,n){if(typeof n!=='object')n=null;const it=IT[k];if(!it
  if(it.type==='wall')l.push('Background wall');return l.join('<br>')}
 function slot(s,src,i,extra=''){const t=s?itemTip(s.k,s):'';return`<div class="slot ${extra}" data-src="${src}" data-i="${i}" ${s?`data-tip="${t.replace(/"/g,'&quot;')}"`:''}>${s?`<img src="${iconURL(s.k)}" alt=""><span>${s.n>1?s.n:''}</span>`:''}</div>`}
 export function nearStations(){const p=G.player,W=G.world,set=new Set(['none']);const cx=Math.floor((p.x+6)/TS),cy=Math.floor((p.y+20)/TS);
- for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const b=B[W.get(cx+dx,cy+dy)];if(b.station)set.add(b.k)}return set}
+ for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const b=B[W.get(cx+dx,cy+dy)];if(b.station&&(!G.stationLit||G.stationLit(cx+dx,cy+dy)))set.add(b.k)}return set}
 // chests within crafting reach share their contents with the crafting menu
 export function nearChests(){const p=G.player,W=G.world,out=[];const cx=Math.floor((p.x+6)/TS),cy=Math.floor((p.y+20)/TS);
  for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const x=cx+dx,y=cy+dy;if(!B[W.get(x,y)].chest)continue;const i=y*W.w+x;if(G.chestLocked&&G.chestLocked(i))continue;// another player has it open
@@ -78,7 +81,7 @@ function refreshCraft(){const box=$('#craft');if(!box)return;const st=nearStatio
  craftList=all.filter(e=>e.u&&(UI.cat==='all'||catOf(e.r.out)===UI.cat)).map(e=>({r:e.r,i:e.i,ok:canCraft(e.r,st,LISTS)})).filter(e=>(UI.filter==='all'||e.ok)&&(!UI.search||IT[e.r.out].n.toLowerCase().includes(UI.search)));
  if(UI.filter==='all')craftList.sort((a,b)=>b.ok-a.ok);
  $('#stations').textContent='Near: '+[...st].filter(s=>s!=='none').map(stName).join(', ')||'Near: nothing';if(st.size===1)$('#stations').textContent='No crafting station nearby';{const nc=LISTS.length-1;if(nc)$('#stations').textContent+=` · using ${nc} chest${nc>1?'s':''}`}
- box.innerHTML=craftList.map(({r,i,ok})=>`<div class="rc ${ok?'':'no'}" data-r="${i}" data-tip="${itemTip(r.out).replace(/"/g,'&quot;')}"><img src="${iconURL(r.out)}" alt=""><div><b>${esc(IT[r.out].n)}${r.n>1?' ×'+r.n:''}</b><small>${Object.entries(r.inp).map(([k,n])=>{const have=countIn(LISTS,k);return`<i class="${have>=n?'':'miss'}"><img src="${iconURL(k==='oak_planks'?'planks':k)}" alt="">${n} ${esc(ANYNAME[k]||IT[k].n)}</i>`}).join('')}${r.st!=='none'?`<i class="${st.has(r.st)?'':'miss'}">at ${esc(stName(r.st))}</i>`:''}</small></div></div>`).join('')||`<p class=mut>${UI.filter==='can'?'Nothing craftable here yet. Gather wood, then make a Workbench. Try "All recipes" to browse.':'No recipes match.'}</p>`;
+ box.innerHTML=craftList.map(({r,i,ok})=>`<div class="rc ${ok?'':'no'}" data-r="${i}" data-tip="${itemTip(r.out).replace(/"/g,'&quot;')}"><img src="${iconURL(r.out)}" alt=""><div><b>${esc(IT[r.out].n)}${r.n>1?' ×'+r.n:''}</b><small>${Object.entries(r.inp).map(([k,n])=>{const have=countIn(LISTS,k);return`<i class="${have>=n?'':'miss'}"><img src="${iconURL(k==='oak_planks'?'planks':k==='LOGS'?'oak_log':k)}" alt="">${n} ${esc(ANYNAME[k]||IT[k].n)}</i>`}).join('')}${r.st!=='none'?`<i class="${st.has(r.st)?'':'miss'}">at ${esc(stName(r.st))}</i>`:''}</small></div></div>`).join('')||`<p class=mut>${UI.filter==='can'?'Nothing craftable here yet. Gather wood, then make a Workbench. Try "All recipes" to browse.':'No recipes match.'}</p>`;
  box.innerHTML+=locked?`<p class=locknote>${BOOK} ${locked} recipe${locked>1?'s':''} still locked. Pick up new materials to discover them, or open the Index to see the tech tree.</p>`:''}
 function craft(i,shift){const r=R[i];const st=nearStations();let times=shift?10:1,made=0;const p=G.player,L=craftLists();const before=L.slice(1).map(c=>JSON.stringify(c));
  while(times-->0&&canCraft(r,st,L)){if(!shift){const c=UI.cursor;if(c&&(c.k!==r.out||c.n+r.n>IT[r.out].stack))break}
@@ -114,7 +117,7 @@ export function updateHUD(force){if(!hot)return;const p=G.player;if(!p)return;
  // the underground's own places get their own names
  if(W.under&&W.under.length&&ugAt(W,tx,ty))zn='The Undergrowth';else if(W.mines&&W.mines.length&&mineAt(W,tx,ty))zn='Mineshaft';
  const hr=Math.floor((G.time*24+6)%24),mn=Math.floor((G.time*24*60)%60);
- const ih=`<b>${esc(zn)}</b><span>${depth>0?depth+' m deep':Math.max(0,-depth)+' m up'}</span><span title="X: blocks east of spawn · Y: height above sea level">X ${coords(tx,ty).x} · Y ${coords(tx,ty).y}</span><span>${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}</span>${G.wx&&G.wx.type&&G.wx.p>.15&&(z==='surface'||z==='sky')?`<span style="color:#b8cce8">${WXN[G.wx.type][isCold(W.biome[tx])?1:0]}</span>`:''}${p.fx&&p.fx.nourish>0?`<span style="color:#ffd070">Nourished ${Math.floor(p.fx.nourish/3600)}:${String(Math.floor(p.fx.nourish/60)%60).padStart(2,'0')}</span>`:''}${p.fx&&p.fx.poison>0?`<span style="color:#9ad040">Poisoned ${Math.ceil(p.fx.poison/60)}s</span>`:''}${cst?`<span style="color:${['','#c8e0f8','#9ac4f4','#7aa8ff'][cst]}">❄ ${COLD_NAMES[cst]}</span>`:''}${p.warm&&p.fx&&p.fx.cold>0?'<span style="color:#ffc070">Warming up</span>':''}${p.crawl?'<span class=np>Crawling</span>':''}${p.fx&&p.fx.fireres>0?`<span style="color:#ffa040">Fire resistance ${Math.floor(p.fx.fireres/3600)}:${String(Math.floor(p.fx.fireres/60)%60).padStart(2,'0')}</span>`:''}${p.regenT>0?`<span style="color:#f08ac0">Regeneration ${Math.ceil(p.regenT/60)}s</span>`:''}${p.potionCD>0?`<span class=np>Potion cooldown ${Math.ceil(p.potionCD/60)}s</span>`:''}<span class=np>♪ ${esc(nowPlaying())}</span>`;if(ih!==cache.i){cache.i=ih;info.innerHTML=ih}
+ const ih=`<b>${esc(zn)}</b><span>${depth>0?depth+' m deep':Math.max(0,-depth)+' m up'}</span><span title="X: blocks east of spawn · Y: height above sea level">X ${coords(tx,ty).x} · Y ${coords(tx,ty).y}</span>${(()=>{const f=nearFire(p);return f?`<span style="color:#ffb060">🔥 ${f.k==='campfire'?'Campfire':f.k==='forge'?'Forge':'Furnace'}${f.k==='campfire'?' ('+f.st.toLowerCase()+')':''}: ${fuelFmt(f.t)}</span>`:''})()}<span>${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}</span>${G.wx&&G.wx.type&&G.wx.p>.15&&(z==='surface'||z==='sky')?`<span style="color:#b8cce8">${WXN[G.wx.type][isCold(W.biome[tx])?1:0]}</span>`:''}${p.fx&&p.fx.nourish>0?`<span style="color:#ffd070">Nourished ${Math.floor(p.fx.nourish/3600)}:${String(Math.floor(p.fx.nourish/60)%60).padStart(2,'0')}</span>`:''}${p.fx&&p.fx.poison>0?`<span style="color:#9ad040">Poisoned ${Math.ceil(p.fx.poison/60)}s</span>`:''}${cst?`<span style="color:${['','#c8e0f8','#9ac4f4','#7aa8ff'][cst]}">❄ ${COLD_NAMES[cst]}</span>`:''}${p.warm&&p.fx&&p.fx.cold>0?'<span style="color:#ffc070">Warming up</span>':''}${p.crawl?'<span class=np>Crawling</span>':''}${p.fx&&p.fx.fireres>0?`<span style="color:#ffa040">Fire resistance ${Math.floor(p.fx.fireres/3600)}:${String(Math.floor(p.fx.fireres/60)%60).padStart(2,'0')}</span>`:''}${p.regenT>0?`<span style="color:#f08ac0">Regeneration ${Math.ceil(p.regenT/60)}s</span>`:''}${p.potionCD>0?`<span class=np>Potion cooldown ${Math.ceil(p.potionCD/60)}s</span>`:''}<span class=np>♪ ${esc(nowPlaying())}</span>`;if(ih!==cache.i){cache.i=ih;info.innerHTML=ih}
  const mh=G.msgs.map(m=>`<div style="color:${m.c};opacity:${Math.min(1,Math.round(m.life/8)/5)}">${esc(m.t)}</div>`).join('');if(mh!==cache.m){cache.m=mh;msgs.innerHTML=mh}}
 const cache={b:'',i:'',m:''};
 const clamp01=v=>v<0?0:v>1?1:v;
