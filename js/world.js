@@ -6,7 +6,7 @@ export class World{
   this.fg=new Uint8Array(n);this.bg=new Uint8Array(n);this.lq=new Uint8Array(n);
   this.skyH=new Int16Array(w);this.skyH2=new Int16Array(w);this.skyZ=Math.floor(h*.17);this.surf=new Int16Array(w);this.biome=new Uint8Array(w);
   this.chests=new Map();this.dirtyT=[];this.lqQ=[];this.lqIn=new Uint8Array(n);this.layers={};this.seaLevel=0;this.spawn={x:0,y:0};
-  this.onBreak=null;this.light=null;this.crops=new Map();this.saplings=new Map();this.age=0;this.ruins=[];this.wrecks=[];this.castles=[];this.cursed=new Set()}
+  this.onBreak=null;this.light=null;this.crops=new Map();this.saplings=new Map();this.age=0;this.ruins=[];this.wrecks=[];this.castles=[];this.under=[];this.cursed=new Set()}
  inb(x,y){return x>=0&&y>=0&&x<this.w&&y<this.h}
  get(x,y){if(x<0||x>=this.w||y>=this.h)return BID.bedrock;if(y<0)return 0;return this.fg[y*this.w+x]}
  wall(x,y){if(!this.inb(x,y))return 0;return this.bg[y*this.w+x]}
@@ -110,11 +110,11 @@ export class World{
    for(let x=0;x<rw;x++){for(let y=1;y<rh;y++){const j=y*rw+x,v=L[j-rw]*dec[j];if(v>L[j])L[j]=v}for(let y=rh-2;y>=0;y--){const j=y*rw+x,v=L[j+rw]*dec[j];if(v>L[j])L[j]=v}}}
   return L}
  // ---------- save ----------
- toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed]}}
+ toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[]}}
  static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
   const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
   if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint8Array(256);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
-  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
+  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
   // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
   {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
   w.computeSky();w.refillWater();return w}

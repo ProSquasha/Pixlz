@@ -28,7 +28,7 @@ export function updateFishing(){const p=G.player,F=p&&p.fishing,W=G.world;if(!F)
   if(Math.hypot(F.x-t.x,F.y-t.y)>22*TS){stop(p,'The line went slack');return}
   if(!F.lured&&F.t%30===0){let best=9*TS;for(const m of G.mobs){if(!m.d.fish||m.d.fry||m.hooked||m.dead||m.landed||m.cd>0||m.lure)continue;const d2=Math.hypot(m.x+m.w/2-F.x,m.y-F.y);if(d2<best){best=d2;F.lured=m}}if(F.lured){F.lured.lure=F;F.biteT=150+Math.floor(Math.random()*330);if(G.netClaim)G.netClaim(F.lured)}}
   if(F.lured){const m=F.lured;if(m.dead||!G.mobs.includes(m)){F.lured=null;F.st='wait';return}
-   if(F.st==='wait'&&--F.biteT<=0){F.st='bite';F.win=55;sfx('plop');for(let i=0;i<6;i++)G.parts.push({x:F.x,y:F.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,c:'rgba(190,220,255,.9)',life:18,g:.15})}
+   if(F.st==='wait'&&--F.biteT<=0){F.st='bite';F.win=m.d.wary?32:55;sfx('plop');for(let i=0;i<6;i++)G.parts.push({x:F.x,y:F.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,c:'rgba(190,220,255,.9)',life:18,g:.15})}
    else if(F.st==='bite'&&--F.win<=0){m.lure=null;m.cd=420;F.lured=null;F.st='wait';msg('It got away... wait for another bite','#cfd8e8')}}}
  else if(F.st==='reel'){const f=F.fish;if(!f||f.dead){stop(p);return}const sz=f.size||1;if(F.pulled>0)F.pulled--;
   if(--F.surge<=0)F.surge=Math.random()<.02?40:0;F.D+=f.d.str*.2*sz*(F.surge>0?2.2:1);F.ang+=Math.sin(F.t*.05)*.004;

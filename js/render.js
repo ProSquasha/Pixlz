@@ -4,6 +4,7 @@ import {drawBoats,drawOar} from './boats.js';
 import {atlas,wallAtlas,atlasXY,wallXY,VAR,itemIcon} from './textures.js';
 import {G} from './entities.js';
 import {LAVA} from './world.js';
+import {ugDraw,ugGlow} from './undergrowth.js';
 import {hash2,clamp,lerp,makeNoise} from './util.js';
 import {drawBackdrop} from './backdrop.js';
 import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
@@ -59,12 +60,13 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
   else if(b.leaf)ctx.drawImage(atlas,sx,sy,TS,TS,X+sw,Y,TS,TS);
   else for(let k=0;k<4;k++)ctx.drawImage(atlas,sx,sy+k*4,TS,4,X+Math.round(sw*(4-k)/4),Y+k*4,TS,4)}}
  // liquids
- for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const murk=!lava&&W.biome[tx]===7&&ty<W.surf[tx]+12;
+ const UGv=(W.under||[]).filter(U=>U.x1>=tx0&&U.x0<=tx1&&U.y1>=ty0&&U.y0<=ty1);
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12);
   ctx.fillStyle=lava?'#ff6a1a':murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
  for(const d of G.drops){const ic=itemIcon(d.k);ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12)}
  // mobs
- for(const m of G.mobs)drawMob(ctx,m);
+ for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
  drawChuteFade(ctx);if(!p.dead){if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
  // whatever is held in the off-hand, in the back hand
  for(const q of [p,...(G.remotes||[])]){const o=q.armor&&q.armor[4];if(!o||q.dead||q.riding||q.crawl)continue;const sw=Math.sin((q.walk||0))*2,hx=q.x+6-q.face*5,hy=q.y+21+sw;
@@ -79,6 +81,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
   else if(q.t==='feather'){ctx.fillStyle='#e8f0ff';ctx.fillRect(q.x-4,q.y-1,8,2)}
   else if(q.t==='ball'){ctx.fillStyle='rgba(255,240,200,.5)';ctx.fillRect(q.x-q.vx*.6,q.y-q.vy*.6-.5,Math.abs(q.vx*.6)||1,1);ctx.fillStyle='#d8dce4';ctx.fillRect(q.x-1,q.y-1,2,2)}
   else if(q.t==='minibomb'){ctx.fillStyle='#3e3a34';ctx.fillRect(q.x-3,q.y-3,6,6);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+1,q.y-5,2,2)}
+  else if(q.t==='molotov'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.spin||G.tick*.3);ctx.drawImage(itemIcon('molotov'),-6,-6,12,12);ctx.restore()}
   else if(q.t==='bomb'){ctx.fillStyle='#2a2a32';ctx.fillRect(q.x-4,q.y-4,8,8);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+2,q.y-6,2,2)}}
  // particles
  ctx.font='8px "Pixelify Sans",monospace';ctx.textAlign='center';for(const q of G.parts){if(q.smoke){const f=q.life/q.max;ctx.globalAlpha=Math.min(.55,f*.8);ctx.fillStyle=q.c;const s=q.s*(1+(1-f)*2.4);ctx.fillRect(q.x-s/2,q.y-s/2,s,s);ctx.globalAlpha=1;continue}if(q.flash){ctx.fillStyle=q.c;ctx.globalAlpha=q.life/4;ctx.fillRect(q.x-q.s/2,q.y-q.s/2,q.s,q.s);ctx.globalAlpha=1;continue}if(q.text){ctx.globalAlpha=Math.min(1,q.life/20);ctx.fillStyle='#000';ctx.fillText(q.text,q.x+.6,q.y+.6);ctx.fillStyle=q.c;ctx.fillText(q.text,q.x,q.y);ctx.globalAlpha=1;continue}ctx.fillStyle=q.c;ctx.fillRect(q.x-1,q.y-1,2,2)}
@@ -107,6 +110,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
   for(let i=F.length-1;i>=0;i--){const f=F[i];f.t++;f.x+=Math.sin(f.t*.03+f.ph)*.35;f.y+=Math.cos(f.t*.023+f.ph*1.3)*.25;if(f.t>f.life||(!want&&Math.random()<.02)){F.splice(i,1);continue}
    const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,6);g.addColorStop(0,`rgba(220,255,120,${.55*a})`);g.addColorStop(1,'rgba(220,255,120,0)');ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,1.5,1.5)}}
  for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+(h===p.inv[p.sel]?p.face*8:-p.face*5),p.y+(h===p.inv[p.sel]?14:20),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
+ ugGlow(ctx);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  ctx.globalCompositeOperation='source-over';
  drawBolt(ctx);drawCaveDrips(ctx);
@@ -198,7 +202,7 @@ export function drawMobPortrait(type){const d=MOB[type];if(!d)return'';const c=d
  const m={type,d,x:0,y:0,w:d.w,h:d.h,vx:0,vy:0,face:1,t:30,flash:0,so:0,ground:true,hp:d.hp,maxHp:d.hp,male:true,size:1,var:type==='macaw'?0:1,ph:0,col:['#9a9490','#7a746e'],st:'idle',state:'idle',swim:0};
  const s=Math.min(60/d.w,60/d.h,4);g.translate(36,36);g.scale(s,s);m.x=-d.w/2;m.y=-d.h/2;drawMob(g,m);return c.toDataURL()}
 function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
- switch(m.type){
+ if(G.ugMob&&G.ugMob(ctx,m,c,w,h,X)){}else switch(m.type){
  case'slime':case'lava_slime':case'ice_slime':case'desert_slime':{if(m.quiver)ctx.translate(Math.round(Math.sin(G.tick*1.9)*.7),0);const fd=m.dissolve?Math.max(0,1-m.dissolve/70):1,sq=(m.ground?1:clamp(1+m.vy*.05,.8,1.25))*(m.dissolve?Math.max(.25,1-m.dissolve/90):1),hh=h*sq,ww=w/sq;ctx.fillStyle=c(d.col);ctx.globalAlpha=(m.type==='lava_slime'?1:.85)*fd;ctx.fillRect(-ww/2,h-hh,ww,hh);ctx.fillRect(-ww/2+2,h-hh-2,ww-4,2);ctx.globalAlpha=fd;R(ctx,'rgba(255,255,255,.5)',-ww/2+2,h-hh+1,3,2);R(ctx,'#102010',1,h-hh+4,2,2);R(ctx,'#102010',4,h-hh+4,2,2);ctx.globalAlpha=1;break}
  case'sentinel':{const wf=Math.sin(m.t*.22),cw=c('#f6f9ff'),cs=c('#d6e2f2'),cd2=c('#b6c6de');
   // angel wings: layered feathers that sweep with each beat
@@ -254,12 +258,13 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
  case'mummy':{const b='#d8ccb0',d='#a89c80',lg=Math.sin(m.t*.09)*2.5;R(ctx,c(d),-3+lg*.4,26,3,12);R(ctx,c(d),0-lg*.4,26,3,12);R(ctx,c(b),-4,11,8,15);for(let k=0;k<5;k++)R(ctx,c(d),-4,13+k*3,8,1);
   R(ctx,c(b),-4,1,9,9);R(ctx,c(d),-4,3,9,1);R(ctx,c(d),-4,7,9,1);R(ctx,'#1a0a08',0,4,5,2);R(ctx,'#ff2a1a',1,4,1,1);R(ctx,'#ff2a1a',3,4,1,1);R(ctx,c(b),1,12,10,3);R(ctx,c(d),5,12,1,3);R(ctx,c(d),8,12,1,3);if(m.t%40<20)R(ctx,c(d),9,15,1,3);break}
  case'rabbit':{const[bc,ec]=m.col||['#d8c8b0','#c8b090'],el=m.hare?6:4;R(ctx,c(bc),X,4,w,6);R(ctx,c(bc),2,0,4,5);R(ctx,c(ec),3,-el,1,el);R(ctx,c(ec),5,-el,1,el);R(ctx,m.col&&m.col[0]==='#2e2a2a'?'#c8b040':'#200',5,2,1,1);R(ctx,c(m.col&&m.col[0]==='#f2f2ee'?'#ffffff':'#f4f0e8'),X,5,2,2);break}
- case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':{const P=d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
+ case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
   const wig=Math.sin(m.t*(m.landed?.5:.25))*(m.landed?2:1);R(ctx,c(P[0]),X+2,1,w-6,h-2);R(ctx,c(P[0]),X+4,0,w-10,h);R(ctx,c(P[1]),X+3,h-3,w-8,2);R(ctx,c(P[2]),X-1,1+wig*.5,3,h-2);R(ctx,c(P[2]),X+w*.4,-1,w*.3,2);
   R(ctx,c(P[0]),X+w-5,1,3,h-2);R(ctx,'#101010',X+w-5,Math.floor(h/3),1,1);
   if(m.type==='gar'){R(ctx,c(P[0]),X+w-3,h/2-1,5,1.5)}if(m.type==='catfish'){R(ctx,c(P[2]),X+w-3,h-2,4,1);R(ctx,c(P[2]),X+w-3,h-3,3,1)}
   if(m.type==='swordfish'){R(ctx,c('#c8ccd4'),X+w-3,h/2-1,12,1.5);R(ctx,c(P[2]),X+w*.3,-4,w*.25,4)}if(m.type==='tuna'){for(let i=0;i<4;i++)R(ctx,c('#e8c040'),X+4+i*3,h-1,1,1)}
-  if(m.type==='piranha'){R(ctx,'#f4f4f0',X+w-4,h-3,1,1);R(ctx,'#f4f4f0',X+w-3,h-3,1,1)}if(m.type==='trout'){R(ctx,c('#d87868'),X+4,h/2,w-10,1)}break}
+  if(m.type==='piranha'){R(ctx,'#f4f4f0',X+w-4,h-3,1,1);R(ctx,'#f4f4f0',X+w-3,h-3,1,1)}if(m.type==='trout'){R(ctx,c('#d87868'),X+4,h/2,w-10,1)}
+  if(m.type==='longeye'){R(ctx,c(P[0]),X+w-3,h/2-1,6,1.5);R(ctx,c(P[1]),X+w-9,-2,5,2);R(ctx,'#101010',X+w-7,-2,2,1)}if(m.type==='striker'){R(ctx,c(P[2]),X+w-5,h-3,6,2);R(ctx,'#f4f4f0',X+w-4,h-4,1,1);R(ctx,'#f4f4f0',X+w-2,h-4,1,1);R(ctx,c(P[2]),X+w*.25,-3,w*.35,3)}if(d.glow&&!m.dark){R(ctx,'#ffe0a0',X+3,h/2,w-9,1);R(ctx,'#fff2c0',X+w-6,1,1,1)}break}
  case'sparrow':case'cardinal':case'blue_jay':case'crow':case'vulture':case'hawk':case'eagle':case'snowy_owl':case'barn_owl':case'toucan':case'macaw':case'cockatoo':case'seagull':case'osprey':{
   if(m.peck>0){const k=m.peck>12?(24-m.peck)/12:m.peck/12;ctx.translate(0,h);ctx.rotate(.55*k);ctx.translate(0,-h)}
   let P=d.pal;if(m.type==='macaw'){P={red:['#d82a2a','#2a5ad0','#f0c020','#d82a2a','#e8e0d0'],yellow:['#f0c020','#2a8ad0','#f8e070','#f0c020','#3a3a3a'],blue:['#2a6ad8','#2a3a8a','#f0c020','#2a6ad8','#2a2a2a'],green:['#3aa040','#d82a2a','#a8d850','#3aa040','#2a2a2a']}[m.v||'red']}

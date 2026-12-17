@@ -2,6 +2,7 @@
 import {World,LAVA} from './world.js';
 import {BID as K,WID,LOOT,SOLID,WETOK} from './data.js';
 import {makeNoise,mulberry32,clamp} from './util.js';
+import {genUndergrowth,ugAt} from './ugen.js';
 export const BIONAME=['Ocean','Plains','Forest','Desert','Tundra','Jungle','Mountains','Swamp'];
 export const SIZES={small:[7200,900],medium:[12000,1200],large:[18000,1600]};
 const yieldUI=()=>new Promise(r=>setTimeout(r,0));
@@ -303,10 +304,13 @@ export async function generate(seed,W,H,prog){
  for(let x=ocean+4;x<W-ocean-6;x++){const b=bio[x];if((b!==2&&b!==5)||r()>(b===5?.05:.035))continue;const top=fg[idx(x,surf[x])];if(top!==K.grass&&top!==K.jungle_grass)continue;
   const bw=ri(3,6),bh=bw>4?2:ri(1,2),lf=b===5?K.jungle_bush_leaves:K.bush_leaves;let ok=true;for(let dx=0;dx<bw;dx++){const X=x+dx;if(Math.abs(surf[X]-surf[x])>1||lq[idx(X,surf[X]-1)]||B_LOG(fg[idx(X,surf[X]-1)]))ok=false}if(!ok)continue;
   for(let dx=0;dx<bw;dx++){const X=x+dx,h=bh-((dx===0||dx===bw-1)&&bh>1?1:0);for(let k=1;k<=h;k++){const i=idx(X,surf[X]-k);if(!fg[i]||!SOLID[fg[i]])fg[i]=lf}const a=idx(X,surf[X]-h-1);if(fg[a]===K.tall_grass_top||fg[a]===K.fern_top||fg[a]===K.prairie_tallgrass_top)fg[a]=0}x+=bw+2}
+ // the Undergrowth: a vast overgrown hall in the stone caverns of some biomes
+ prog(.88,'Growing the Undergrowth');await yieldUI();
+ genUndergrowth({w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean,fillChest});
  // cave decorations: lush jungle caves, ice in the cold, dripstone in patches, mushrooms everywhere
  const freeC=j=>j>0&&j<W*H&&!fg[j]&&!lq[j];
  const hang=(i,L,ids)=>{let n=0;while(n<L&&freeC(i+n*W)&&freeC(i+(n+1)*W))n++;if(!n)return;for(let k=0;k<n;k++)fg[i+k*W]=k===n-1?ids[2]:k===0&&n>1?ids[0]:ids[1]};
- for(let x=2;x<W-2;x++){const b=bio[x];for(let y=surf[x]+8;y<LY.hell;y++){const i=idx(x,y);if(fg[i]||lq[i])continue;const below=fg[i+W],above=fg[i-W];
+ for(let x=2;x<W-2;x++){const b=bio[x];for(let y=surf[x]+8;y<LY.hell;y++){const i=idx(x,y);if(fg[i]||lq[i])continue;if(w.under.length&&ugAt(w,x,y))continue;const below=fg[i+W],above=fg[i-W];
   const lush=b===5&&y<LY.slate,icy=(b===4||b===6)&&y<LY.slate,drip=N3.n2(x*.025,y*.025)>.05;
   if(SOLID[below]&&below!==K.bedrock){const v=r();
    if(lush){if(v<.45)fg[i]=K.moss_carpet;else if(v<.52)fg[i]=K.cave_bloom;else if(v<.57)fg[i]=K.fern;else if(v<.59)fg[i]=K.glowshroom;continue}

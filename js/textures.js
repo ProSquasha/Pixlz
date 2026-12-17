@@ -124,6 +124,13 @@ const DET={
  fern:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,13],[5,-1,10],[11,1,10],[3,-1,7],[13,1,7]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.45),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k>2){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
  lily:(c,o,x,y,r)=>{px(c,x,y,'#3a8a3a',2,3,12,2);px(c,x,y,'#4ea24a',3,2,10,1);px(c,x,y,'#2a6a2a',3,5,10,1);px(c,x,y,'#1e4e22',8,3,1,2);if(r()<.45){px(c,x,y,'#f0a0c8',6,0,3,2);px(c,x,y,'#fff0f6',7,0,1,1)}},
  mosscarpet:(c,o,x,y,r)=>{for(let i=0;i<16;i++){const h=1+(r()*3|0);px(c,x,y,i%3?'#4e8a3a':'#3e7430',i,16-h,1,h);if(r()<.18)px(c,x,y,'#7ab85a',i,15-h,1,1)}},
+ lumivine:(c,o,x,y)=>{for(const vx of[5,10]){for(let vy=0;vy<9;vy++)px(c,x,y,vy%4===0?'#227e26':'#2f9a30',vx+(vy%6<3?0:1),vy,1,1)}px(c,x,y,'#3e7a2a',6,8,4,2);
+  px(c,x,y,'#c0601a',5,9,6,6);px(c,x,y,'#ff9a30',5,10,6,4);px(c,x,y,'#ff9a30',6,9,4,6);px(c,x,y,'#ffd070',6,10,3,3);px(c,x,y,'#fff2c0',7,10,1,1)},
+ glowkelp:(c,o,x,y)=>{const pods=o[0]===1,st='#3e6a2a',lf='#4e8a34',dk='#2e4e1e';
+  for(const[bx,ph]of[[5,0],[10,3]]){for(let k=0;k<16;k++){const X=bx+(((k+ph)>>2)%2?1:0);px(c,x,y,st,X,15-k,1,1);if((k+ph)%5===0){px(c,x,y,lf,X+1,15-k,3,1);px(c,x,y,dk,X+1,14-k,2,1)}if((k+ph)%5===2){px(c,x,y,lf,X-3,15-k,3,1);px(c,x,y,dk,X-2,14-k,2,1)}if(!pods&&(k+ph)%7===3)px(c,x,y,'#ff9a30',X,14-k,1,1)}}
+  if(pods){for(const[a,b]of[[3,2],[8,1],[11,5],[5,7],[9,10],[2,11]]){px(c,x,y,'#b0541a',a,b,3,3);px(c,x,y,'#ff9a30',a,b,2,2);px(c,x,y,'#ffe08a',a,b,1,1)}}},
+ emberbloom:(c,o,x,y)=>{px(c,x,y,'#2e5a2a',7,9,2,7);px(c,x,y,'#3e7a2a',4,12,3,1);px(c,x,y,'#3e7a2a',9,11,3,1);px(c,x,y,'#3e7a2a',3,11,1,1);
+  px(c,x,y,'#c0501a',4,4,8,5);px(c,x,y,'#ff8a2a',5,3,6,5);px(c,x,y,'#ffb050',6,4,4,3);px(c,x,y,'#fff0b0',7,5,2,1);px(c,x,y,'#ff8a2a',3,6,1,2);px(c,x,y,'#ff8a2a',12,6,1,2)},
  cavebloom:(c,o,x,y)=>{px(c,x,y,'#2e6a4a',7,8,2,8);px(c,x,y,'#2e6a4a',5,12,2,1);px(c,x,y,'#2e6a4a',9,11,2,1);px(c,x,y,'#9a7aff',5,3,6,5);px(c,x,y,'#c8b8ff',6,4,4,3);px(c,x,y,'#f0e8ff',7,5,2,1)},
  drip:(c,o,x,y,r)=>{const up=o[0]==='up',tip=o[1],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const f=k/15,wd=tip?Math.max(1,Math.round(7*(1-f))):Math.round(12-5*f),Y=up?15-k:k,X=8-Math.ceil(wd/2)+(tip&&k>9?sk:0);px(c,x,y,'#8a8784',X,Y,wd,1);px(c,x,y,'#a8a5a0',X,Y,1,1);if(wd>2)px(c,x,y,'#6e6b68',X+wd-1,Y,1,1);if(!tip&&k%5===2)px(c,x,y,'#767370',X+1,Y,wd-2,1)}},
  icicle:(c,o,x,y,r)=>{const[a,b]=[[12,8],[8,5],[5,1]][o[0]],sk=(r()*3|0)-1;for(let k=0;k<16;k++){const wd=Math.max(1,Math.round(a+(b-a)*k/15)),X=8-Math.ceil(wd/2)+(o[0]===2&&k>9?sk:0);px(c,x,y,'#bfe6f8',X,k,wd,1);px(c,x,y,'#eef9ff',X,k,1,1);if(wd>2)px(c,x,y,'#8cc4e6',X+wd-1,k,1,1)}if(o[0]===0&&r()<.6){px(c,x,y,'#bfe6f8',2,0,2,4);px(c,x,y,'#bfe6f8',12,0,2,3)}},
@@ -211,6 +218,12 @@ mango:["............","......kk....",".....kgk....","...kkkakk...","..kcaaaaak..
 skykey:["..kkkkk.....",".kcaaabk....","kca.f.abk...","ka.fff.bk...","kab.f.bbk...",".kabbbbk....","..kkabkk....","...kabk.....","...kabkkk...","...kabaak...","...kabkkk...","...kkk......"],
 canoe:["............","............","............","k..........k","kck......kck",".kcccccccck.",".kaaaaaaaak.","..kaawaawk..","...kbbbbk...","....kkkk....","............","............"],
 shield:["............","..kkkkkkkk..",".kcaaaaaabk.",".kaawwwwabk.",".kaawccwabk.",".kaawccwabk.",".kaawwwwabk.",".kaaaaaabbk.","..kaaaabbk..","...kaabbk...","....kbbk....",".....kk....."],
+lumifruit:["......g.....",".....gg.....","....kkkk....","...kcccak...","..kcaaaaak..","..kcaaaaak..","..kaaaaaak..","..kaaaaabk..","...kaaabk...","....kkkk....","............","............"],
+trapvine:["..........k.",".........kak",".....kk.kak.","....kabkab..","...kab.ak...","..kab..k....",".kab..kok...",".kb..kooo...","..k..kwk....",".....kk.....","............","............"],
+glowpod:["............","....kkk.....","...kcaak....","..kcaaabk...","..kaaaabk.k.","...kabbk.kck","....kkk.kabk",".........kk.","...kk.......","..kcak......","..kabk......","...kk......."],
+biooil:["............","...wwwwww...","...kkkkkk...","..kcaaaaak..","..kcooooak..","..kcfooook..","..kcooooak..","..kcfoooak..","..koooooak..","..kbbbbbbk..","...kkkkkk...","............"],
+molotov:["....r.......","...rf.......","....w.......","....w.......","...kkk......","...kck......","..kcaak.....",".kcoooak....",".kcfoook....",".kooooak....",".kbbbbbk....","..kkkkk....."],
+grappler:[".kk.........","kook........","kook........",".kakk.......","..kbak......","...kbak.....","....kssk....",".....kwWk...","......kwWk..",".......kwWk.","........kwk.",".........k.."],
 jar:["............","...wwwwww...","...kkkkkk...","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kaaaaabk..","..kbbbbbbk..","...kkkkkk...","............"],
 drumstick:["............", ".......kkk..", "......kcaak.", ".....kcaaabk", "....kcaaaabk", "....kaaaabk.", "...kkaabbk..", "..kwkkbkk...", ".kwwk.kk....", "kwwk........", ".kk.........", "............"],
 steak:["............", "...kkkkkk...", "..kfcaaaafk.", ".kfaawaaaafk", ".kfaawaaabfk", ".kfwwwwaabfk", ".kfaawaabbfk", "..kfaawbbfk.", "...kffffkk..", "....kkkk....", "............", "............"],

@@ -102,6 +102,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  else{p.vy+=.4;if(up&&p.ground&&input.jump){p.vy=-7.3;sfx('jump')}if(!up&&p.vy<-2.5)p.vy+=.5;p.vy=Math.min(p.vy,12)}
  gear(p,input);
  if(input.dropTap&&p.ground){p.drop=12}if(p.drop>0)p.drop--;
+ if(G.ugMove)G.ugMove(p);
  const wasGround=p.ground;moveEnt(p,true);p.so*=.6;
  {const sp=spikesUnder(p);if(sp){p.vx*=.55;if(p.landVy>4)hurtPlayer(Math.round(10+p.landVy*3),null);else if(G.tick%30===0)hurtPlayer(6,null)}}
  if(p.landVy){trample(p);p.landVy=0}
@@ -136,6 +137,7 @@ export function startUse(p,mouseW){const s=selItem(p);const it=s?IT[s.k]:null;p.
  if(it&&it.type==='bandage')return bandage(p,s,it);
  if(it&&it.type==='gun')return useGun(p,s,it);
  if(it&&it.type==='throw')return throwBomb(p,s,mouseW);
+ if(it&&it.type==='grapple')return G.ugGrapple&&G.ugGrapple(p,it,mouseW);
  if(it&&it.type==='boomerang'){if(G.proj.some(q=>q.t==='boomerang'))return;const sx=p.x+p.w/2,sy=p.y+14,a=Math.atan2(mouseW.y-sy,mouseW.x-sx);G.proj.push({t:'boomerang',x:sx,y:sy,vx:Math.cos(a)*7.5,vy:Math.sin(a)*7.5,dmg:it.dmg,out:32,life:400,hit:new Set(),spin:0});sfx('cast');p.useT=12;p.useDur=12;return}
  if(p.useT>0)return;const dur=it&&it.tool==='sword'?it.swing:it&&it.type==='tool'?Math.round(20/Math.sqrt(it.spd||1)):18;p.useT=dur;p.useDur=dur;p.swingHit.clear();sfx('swing')}
 function bandage(p,s,it){if(p.useT>0)return;if(p.bandCD>0){msg('Still tending the last wound','#ccc');return}if(p.hp>=p.maxHp){msg('No wounds to bandage','#ccc');return}
@@ -156,6 +158,7 @@ function consume(p,s,it){if(p.useT>0)return;if(it.type==='essence'){p.vision=p.v
  if(it.type==='potion'&&it.fireRes){p.fx=p.fx||{};p.fx.fireres=Math.max(p.fx.fireres||0,it.fireRes);s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=20;p.useDur=20;sfx('eat');msg('Fire resistance for 2 minutes: lava and fireballs can\'t hurt you','#ffa040');return}
  if(it.type==='potion'){if(p.potionCD>0){msg('Potion sickness: wait a moment','#ffb070');return}if(p.hp>=p.maxHp)return;p.hp=Math.min(p.maxHp,p.hp+it.heal);p.potionCD=1800;addText(p.x+6,p.y-6,'+'+it.heal,'#70ff90');if(it.regen){p.regenT=it.regen;msg('Regeneration','#f08ac0')}}
  else{if(p.food>=100&&p.hp>=p.maxHp&&!it.nourish){msg('You are full','#ccc');return}p.food=Math.min(100,p.food+it.food);p.hp=Math.min(p.maxHp,p.hp+it.heal);addText(p.x+6,p.y-6,'+'+it.food+' food','#ffd070');p.fx=p.fx||{};
+  if(it.lumi){const had=p.fx.lumi>0;p.fx.lumi=Math.max(p.fx.lumi||0,it.lumi);msg(had?'The glow in your eyes is renewed':'Your eyes drink in the glow: you see further in the dark for a while','#ffb050')}
   if(it.nourish){p.fx.nourish=Math.max(p.fx.nourish||0,it.nourish);msg(`Nourished for ${Math.round(it.nourish/3600)} minutes`,'#ffd070')}
   if(it.poison){p.fx.poison=Math.max(p.fx.poison||0,it.poison);msg('That tasted metallic... you feel sick','#9ad040')}
   if(it.bowl){s.n--;if(!s.n)p.inv[p.sel]=null;const left=addItem(p,'wooden_bowl',1);if(left)dropItem(p.x+6,p.y+10,'wooden_bowl',1);p.useT=20;p.useDur=20;sfx('eat');return}}
@@ -189,10 +192,10 @@ export function trample(e){const W=G.world;const y=Math.floor((e.y+e.h+1)/TS),a=
 function useBucket(p,s,it,tx,ty){const W=G.world;const lq=W.liq(tx,ty);
  if(!it.water){if(!(lq&15))return false;if(lq&LAVA){msg('The bucket would melt in lava','#ffb070');return false}W.lq[ty*W.w+tx]=0;W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);
   const full=it.mat+'_bucket_water';if(s.n>1){s.n--;const left=addItem(p,full,1);if(left)dropItem(p.x+6,p.y+10,full,1)}else p.inv[p.sel]={k:full,n:1};sfx('splash');return true}
- if(SOLID[W.get(tx,ty)]||(lq&15)>=8)return false;W.lq[ty*W.w+tx]=8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);p.inv[p.sel]={k:it.mat+'_bucket',n:1};sfx('splash');return true}
+ if(SOLID[W.get(tx,ty)]||(lq&15)>=8)return false;if(G.ugWater)G.ugWater(tx,ty);W.lq[ty*W.w+tx]=8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);p.inv[p.sel]={k:it.mat+'_bucket',n:1};sfx('splash');return true}
 function useBow(p,it,m){if(p.bowCD>0)return;if(countItem(p,'flint_arrow')<=0){if(G.tick%30===0)msg('No arrows','#ffb070');return}removeItem(p,'flint_arrow',1);p.bowCD=it.cd;
  const sx=p.x+p.w/2,sy=p.y+14,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'arrow',x:sx,y:sy,vx:Math.cos(a)*it.vel,vy:Math.sin(a)*it.vel,dmg:it.dmg+IT.flint_arrow.dmg,life:180,friendly:1,g:.12});sfx('bow');p.useT=10;p.useDur=10}
-function throwBomb(p,s,m){if(p.useT>0)return;const mini=IT[s.k].mini;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:mini?'minibomb':'bomb',x:sx,y:sy,vx:Math.cos(a)*(mini?7:6.5),vy:Math.sin(a)*(mini?7:6.5)-1,fuse:mini?80:110,life:999,g:.25});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16}
+function throwBomb(p,s,m){if(p.useT>0)return;if(IT[s.k].molotov){const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'molotov',x:sx,y:sy,vx:Math.cos(a)*7.5,vy:Math.sin(a)*7.5-1,life:400,g:.25,spin:0});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16;sfx('cast');return}const mini=IT[s.k].mini;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:mini?'minibomb':'bomb',x:sx,y:sy,vx:Math.cos(a)*(mini?7:6.5),vy:Math.sin(a)*(mini?7:6.5)-1,fuse:mini?80:110,life:999,g:.25});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16}
 export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[s.k]:null;const W=G.world;
  if(p.riding){p.blocking=false;return}if(G.mineBoat&&G.mineBoat(p,input,mouseW)){p.mine.p=0;return}
  const eq=p.armor[3];p.blocking=!!(input.mouseR&&!input.rUsed&&eq&&IT[eq.k].shield&&it&&it.type==='tool'&&it.tool!=='rod'&&!p.dead&&!p.jarHold);
@@ -202,7 +205,7 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
    for(const m of G.mobs){if(m.dead||p.swingHit.has(m))continue;const mx=m.x+m.w/2,my=m.y+m.h/2,cx=p.x+p.w/2,cy=p.y+16;const dx=(mx-cx)*p.face;
     if(dx>-6&&dx<rch+m.w/2&&Math.abs(my-cy)<26+m.h/2){p.swingHit.add(m);hurtMob(m,dmg,p.face*(tool&&tool.tool==='sword'?4:2.5))}}}}
  if(!input.mouseL){p.mine.p=0;p.placeLock=false;return}
- const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='potion'||it.type==='essence'||it.type==='throw'||(it.type==='tool'&&it.tool==='bow'));
+ const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='potion'||it.type==='essence'||it.type==='throw'||it.type==='grapple'||(it.type==='tool'&&it.tool==='bow'));
  if(consumable){startUse(p,mouseW);return}
  const placing=it&&(it.type==='pillar'||it.type==='block'||it.type==='wall'||it.type==='door'||it.type==='seed'||it.type==='bucket');
  // after placing the last of a stack, the hand stays still until the button is let go, so it doesn't break what it just placed
@@ -394,10 +397,12 @@ export function spawnMob(type,x,y){const d=MOB[type];const m={male:(type==='goat
  m.ph=Math.random()*6.28;if(type==='fairy')m.var=Math.floor(Math.random()*4);if(type==='jellyfish'){const s=[.7,1,1.45][Math.floor(Math.random()*3)];m.size=s;m.var=Math.floor(Math.random()*3);m.w=Math.round(d.w*s);m.h=Math.round(d.h*s);m.hp=m.maxHp=Math.round(d.hp*s);m.dmgS=Math.round(d.dmg*s)}
  if(type==='rabbit'){const W=G.world,b=W.biome[clamp(Math.floor(x/TS),0,W.w-1)];m.col=RABBIT_COL[b]||RABBIT_COL[2];m.hare=b===3}
  G.mobs.push(m);return m}
+// meat from a creature the fire killed comes out cooked
+function cookedOf(k){for(const c of['cooked_'+k,'cooked_'+k.replace(/^raw_/,''),'cooked_'+k.replace(/_meat$/,'')])if(IT[c]&&IT[c].type==='food')return c;return k}
 export function hurtMob(m,dmg,kb){if(m.dead||m.tame||m.ghost)return;if(G.net&&G.net.client&&m.netX!=null){G.net.send({t:'hit',id:m.nid,dmg,kb});m.flash=8;sfx('hit');return}if(m.type==='sentinel')m.provoked=1;if(m.d.fish&&!m.d.dmg&&!m.landed&&!m.hooked){if(!m.flee){m.flee=1;m.fade=1;depleteFish(m.x,.25)}return}const d=Math.max(1,Math.round(dmg-(m.d.def||0)*.5));m.hp-=d;m.flash=8;m.vx+=kb;m.vy=Math.min(m.vy,-2.5);m.aggro=true;if(m.type==='deer'&&m.male)m.pursue=(m.pursue||0)+120;if(m.type==='buffalo'){for(const o of G.mobs)if(o.type==='buffalo'&&Math.hypot(o.x-m.x,o.y-m.y)<12*TS){o.angry=900;if(o.st!=='charge')o.st='stomp',o.stT=40}}
  addText(m.x+m.w/2,m.y-4,''+d,'#fff');sfx('hit');for(let i=0;i<4;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#a22',3);
  if(m.type==='goat'){if(m.male){if(m.st==='graze'||m.st==='rest'){m.st='stomp';m.stT=30}}else m.fear=360}
- if(m.hp<=0){m.dead=1;G.stats.kills++;if(m.keyholder){dropItem(m.x+m.w/2,m.y+m.h/2,'skystone_key',1);const C=(G.world.castles||[]).find(c=>c.x===m.castle);if(C)C.key=1;msg('The golem drops a Skystone Key','#ffe070')}if(m.male)dropItem(m.x+m.w/2,m.y+m.h/2,m.type==='deer'?'antler':'goat_horn',m.type==='deer'?1+(Math.random()<.4?1:0):1);if(m.d.fish&&!m.d.fry&&(m.size||1)>=1.25)dropItem(m.x+m.w/2,m.y+m.h/2,m.type+'_fillet',1+Math.floor(((m.size||1)-1)*4));for(const[k,a,b,ch]of m.d.drops)if(Math.random()<ch)dropItem(m.x+m.w/2,m.y+m.h/2,k,a+Math.floor(Math.random()*(b-a+1)));for(let i=0;i<10;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#888',4);sfx('mobdie')}}
+ if(m.hp<=0){m.dead=1;G.stats.kills++;if(G.ugDie)G.ugDie(m);if(m.keyholder){dropItem(m.x+m.w/2,m.y+m.h/2,'skystone_key',1);const C=(G.world.castles||[]).find(c=>c.x===m.castle);if(C)C.key=1;msg('The golem drops a Skystone Key','#ffe070')}if(m.male)dropItem(m.x+m.w/2,m.y+m.h/2,m.type==='deer'?'antler':'goat_horn',m.type==='deer'?1+(Math.random()<.4?1:0):1);if(m.d.fish&&!m.d.fry&&(m.size||1)>=1.25)dropItem(m.x+m.w/2,m.y+m.h/2,m.type+'_fillet',1+Math.floor(((m.size||1)-1)*4));for(const[k,a,b,ch]of m.d.drops)if(Math.random()<ch)dropItem(m.x+m.w/2,m.y+m.h/2,m.burn>0?cookedOf(k):k,a+Math.floor(Math.random()*(b-a+1)));for(let i=0;i<10;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#888',4);sfx('mobdie')}}
 const WATERKIND={zombie:'sink',frostbitten:'sink',stranded:'sink',skeleton:'sink',mummy:'sink',golem:'sink',slime:'slime',ice_slime:'slime',lava_slime:'slime',desert_slime:'slime',spider:'swim',scorpion:'drown'},LANDAI=['walk','critter','goat','deer','buffalo','fox','climb'];
 // for walkers stuck underwater: which way along the bottom climbs out by steps of one block or less (0 = no way out)
 function exitDir(W,tx,sy){const floor=x=>{for(let y=sy-3;y<sy+48;y++)if(SOLID[W.get(x,y)])return y;return 1e9};let best=0,bk=99;
@@ -427,7 +432,8 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
    const lqF=W.liq(Math.floor(mx/TS),Math.floor((m.y+m.h-1)/TS)),feetW=(lqF&15)&&!(lqF&LAVA);
   if(m.d.passive&&(ai==='critter'||ai==='goat')){if(m.t%40===0)m.shelter=seekShelter(m);}else m.shelter=null;
   const wk=WATERKIND[m.type]||(m.d.animal&&LANDAI.includes(ai)?'swim':null);
-  if(m.dissolve){// a slime melting away on the bottom
+  if(G.ugAI&&G.ugAI(m,p,W,inW,dist,mx,my)){}
+  else if(m.dissolve){// a slime melting away on the bottom
    m.dissolve++;m.vy=Math.min(m.vy+.05,.5);m.vx*=.85;moveEnt(m,false);if(m.t%4===0)G.parts.push({x:mx+(Math.random()-.5)*m.w,y:m.y+m.h*Math.random(),vx:(Math.random()-.5)*.4,vy:-.5-Math.random()*.6,c:Math.random()<.5?(m.d.col||'#5ad65a'):'rgba(220,240,255,.8)',life:24,g:-.02});if(m.d.desert&&m.t%3===0)steam(mx,m.y,2);if(m.dissolve>70)m.dead=1}
   else if((inW||feetW)&&wk==='sink'){// the undead can't swim: they sink and trudge along the bottom
    m.vy=Math.min(m.vy+.12,1.3);let go=0;if(m.t%60===0||m.exitD===undefined){const tx=Math.floor(mx/TS);let sy=Math.floor(my/TS);while(sy>0&&(W.liq(tx,sy-1)&15))sy--;m.exitD=exitDir(W,tx,sy)}
@@ -553,7 +559,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
    m.face=Math.sign(m.vx)||m.face;moveEnt(m,false)}
   m.so*=.6;if(m.d.ai!=='fly'&&m.d.ai!=='ghost'&&m.d.ai!=='flyshoot'&&spikesUnder(m)){m.vx*=.5;if(m.landVy>4)hurtMob(m,Math.round(12+m.landVy*3),0);else if(m.t%30===0)hurtMob(m,8,0)}
   if(m.landVy){if(!(m.d.bird||m.d.fish||m.d.ai==='critter'||m.d.ai==='fox'||m.d.ai==='fairy'||(m.d.animal&&m.w<=12)))trample(m);m.landVy=0}// birds and small animals are too light to trample crops
-  if(!m.d.passive&&!p.dead&&m.d.dmg>0&&!(m.scared>0)&&!calm&&ai!=='scorp'&&!m.docile){if(m.x<p.x+p.w&&m.x+m.w>p.x&&m.y<p.y+p.h&&m.y+m.h>p.y){if(m.type==='jellyfish'){if(p.inWater&&!(m.cd>0)){hurtPlayer(m.dmgS||m.d.dmg,m);m.cd=50;msg('Stung by a jellyfish!','#ff9ad0')}}else hurtPlayer(m.d.dmg,m)}}
+  if(!m.d.passive&&!p.dead&&m.d.dmg>0&&!(m.scared>0)&&!calm&&ai!=='scorp'&&!m.docile&&!m.d.noTouch){if(m.x<p.x+p.w&&m.x+m.w>p.x&&m.y<p.y+p.h&&m.y+m.h>p.y){if(m.type==='jellyfish'){if(p.inWater&&!(m.cd>0)){hurtPlayer(m.dmgS||m.d.dmg,m);m.cd=50;msg('Stung by a jellyfish!','#ff9ad0')}}else hurtPlayer(m.d.dmg,m)}}
   if(G.combatT>0&&target&&!m.d.passive&&dist<12*TS)G.combatT=Math.max(G.combatT,180)}G._tgt=null}
 
 // ---------- projectiles ----------
@@ -570,7 +576,8 @@ export function updateProj(){const W=G.world,p=G.player;
      rm=true;break}}
    if(rm)G.proj.splice(i,1);continue}
   q.x+=q.vx;q.y+=q.vy;q.life--;let rm=q.life<=0;
-  if(q.t==='bomb'||q.t==='minibomb'){if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){q.x-=q.vx;q.y-=q.vy;q.vx*=-.35;q.vy*=-.35}if(--q.fuse<=0){if(q.t==='bomb')explode(q.x,q.y,3.6);else explode(q.x,q.y,2.3,true);rm=true}if(G.tick%4===0)part(q.x,q.y-4,'#ffcc40',1,10)}
+  if(q.t==='molotov'){q.spin+=.3;let hit=SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]||isWater(W,Math.floor(q.x/TS),Math.floor(q.y/TS))||rm;for(const m of G.mobs)if(!m.dead&&!m.tame&&q.x>m.x-2&&q.x<m.x+m.w+2&&q.y>m.y-2&&q.y<m.y+m.h+2){hit=true;break}if(G.tick%3===0)part(q.x,q.y-5,'#ffb040',1,10);if(hit){if(G.ugIgnite)G.ugIgnite(q.x-q.vx,q.y-q.vy);sfx('break');rm=true}}
+  else if(q.t==='bomb'||q.t==='minibomb'){if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){q.x-=q.vx;q.y-=q.vy;q.vx*=-.35;q.vy*=-.35}if(--q.fuse<=0){if(q.t==='bomb')explode(q.x,q.y,3.6);else explode(q.x,q.y,2.3,true);rm=true}if(G.tick%4===0)part(q.x,q.y-4,'#ffcc40',1,10)}
   else{if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){rm=true;if(q.t==='arrow'&&Math.random()<.4)dropItem(q.x-q.vx,q.y-q.vy,'flint_arrow',1)}
    if(q.friendly){for(const m of G.mobs){if(!m.dead&&q.x>m.x&&q.x<m.x+m.w&&q.y>m.y&&q.y<m.y+m.h){hurtMob(m,q.dmg,Math.sign(q.vx)*3);rm=true;break}}}
    else if(!p.dead&&q.x>p.x&&q.x<p.x+p.w&&q.y>p.y&&q.y<p.y+p.h){if(!(q.t==='fireball'&&p.fx&&p.fx.fireres>0))hurtPlayer(q.dmg,q);rm=true}else if(G.netProjHit&&G.netProjHit(q))rm=true

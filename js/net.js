@@ -3,6 +3,7 @@
 import {G,spawnMob,hurtMob,hurtPlayer,dropItem,msg,addItem} from './entities.js';
 import {sfx} from './music.js';
 import {TS,B,MOB,IT} from './data.js';
+import {igniteHost,firesPack,firesApply} from './undergrowth.js';
 
 export const NET={on:false,host:false,client:false,code:'',status:'',peerName:'',conn:null};
 const PEERJS='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
@@ -92,10 +93,10 @@ export async function startJoin(code,name){if(NET.on)return;if(!canNet()){setSta
 const pstate=p=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10,vx:+p.vx.toFixed(2),vy:+p.vy.toFixed(2),face:p.face,walk:+(p.walk||0).toFixed(2),ground:p.ground?1:0,crawl:p.crawl?1:0,climb:p.climb?1:0,
  useT:p.useT|0,useDur:p.useDur|0,bl:p.blocking?1:0,ba:+(p.blockA||0).toFixed(2),dead:p.dead?1:0,inv0:p.inv0|0,held:p.inv[p.sel]?p.inv[p.sel].k:null,armor:p.armor.map(a=>a?a.k:null),chute:p.chute?1:0,ride:p.riding?1:0,hp:p.hp,aim:G.mouseW?+Math.atan2(G.mouseW.y-(p.y+13),G.mouseW.x-(p.x+p.w/2)).toFixed(3):null,
  gun:p.gun&&p.gun.mode==='reload'?[p.gun.t,p.gun.T]:null,rc:p.recoilT|0,mi:p.mine&&p.mine.p>0?[p.mine.x,p.mine.y,+p.mine.p.toFixed(2)]:null,
- fi:p.fishing?[Math.round(p.fishing.x),Math.round(p.fishing.y),+(p.fishing.bob||0).toFixed(1),p.fishing.st]:null});
+ fi:p.fishing?[Math.round(p.fishing.x),Math.round(p.fishing.y),+(p.fishing.bob||0).toFixed(1),p.fishing.st]:null,gr:p.grap?[Math.round(p.grap.tx),Math.round(p.grap.ty),p.grap.st]:null,bu:p.burn>0?1:0});
 function remoteFrom(s,name){let r=(G.remotes||[])[0];if(!r){r={remote:1,name,w:12,h:40,x:s.x,y:s.y,so:0,inv:[null],sel:0,armor:[null,null,null,null],mine:{x:-1,y:-1,p:0}};G.remotes=[r]}
  r.tx=s.x;r.ty=s.y;r.vx=s.vx;r.vy=s.vy;r.face=s.face;r.walk=s.walk;r.ground=!!s.ground;r.crawl=!!s.crawl;r.climb=!!s.climb;r.useT=s.useT;r.useDur=s.useDur||1;r.blocking=!!s.bl;r.blockA=s.ba;r.dead=!!s.dead;r.inv0=s.inv0;r.hp=s.hp;
- r.inv[0]=s.held&&IT[s.held]?{k:s.held,n:1}:null;r.armor=s.armor.map(k=>k&&IT[k]?{k,n:1}:null);r.chute=s.chute?{t:20}:null;r.name=name;r.aim=s.aim;r.gun=s.gun?{mode:'reload',t:s.gun[0],T:s.gun[1]}:null;r.recoilT=s.rc||0;r.mi=s.mi;r.fishing=s.fi?{x:s.fi[0],y:s.fi[1],bob:s.fi[2],st:s.fi[3]}:null;if(r.x==null||Math.hypot(r.x-s.x,r.y-s.y)>200){r.x=s.x;r.y=s.y}return r}
+ r.inv[0]=s.held&&IT[s.held]?{k:s.held,n:1}:null;r.armor=s.armor.map(k=>k&&IT[k]?{k,n:1}:null);r.chute=s.chute?{t:20}:null;r.name=name;r.aim=s.aim;r.gun=s.gun?{mode:'reload',t:s.gun[0],T:s.gun[1]}:null;r.recoilT=s.rc||0;r.mi=s.mi;r.fishing=s.fi?{x:s.fi[0],y:s.fi[1],bob:s.fi[2],st:s.fi[3]}:null;r.grap=s.gr?{tx:s.gr[0],ty:s.gr[1],st:s.gr[2]}:null;r.burn=s.bu?1:0;if(r.x==null||Math.hypot(r.x-s.x,r.y-s.y)>200){r.x=s.x;r.y=s.y}return r}
 const MOBSKIP=new Set(['d','home','swingHit','hit','owner','target','path','hook','line']);
 function mobPack(m){const o={};for(const k in m){if(MOBSKIP.has(k))continue;const v=m[k];const t=typeof v;if(t==='number')o[k]=Math.round(v*100)/100;else if(t==='string'||t==='boolean')o[k]=v}return o}
 function projPack(q){const o={};for(const k in q){const v=q[k],t=typeof v;if(t==='number')o[k]=Math.round(v*100)/100;else if(t==='string'||t==='boolean')o[k]=v}return o}
@@ -127,6 +128,7 @@ function hostMsg(o){const T=o.t;
  else if(T==='hit'){const m=G.mobs.find(q=>q.nid===o.id);if(m)hurtMob(m,o.dmg,o.kb)}
  else if(T==='drop'){if(IT[o.k]&&o.n>0)G.drops.push({x:o.x,y:o.y,w:8,h:8,vx:o.vx||0,vy:o.vy||0,k:o.k,n:o.n,age:0})}
  else if(T==='pick'){const i=G.drops.findIndex(d=>d.nid===o.id);if(i>=0){const d=G.drops[i];G.drops.splice(i,1);send({t:'give',k:d.k,n:d.n})}}
+ else if(T==='ignite'){if(typeof o.x==='number'&&typeof o.y==='number')igniteHost(o.x,o.y)}
  else if(T==='chat')msg(`${NET.peerName}: ${String(o.s).slice(0,120)}`,'#cfe8ff')}
 // which player a mob pays attention to: the nearer living one
 G.pickTarget=m=>{const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return null;const p=G.player,mx=m.x+m.w/2,my=m.y+m.h/2;
@@ -148,6 +150,9 @@ function clientMsg(o){const T=o.t;
  else if(T==='drops')syncDrops(o.a);
  else if(T==='env'){G.time=o.time;if(o.w&&api.loadWeather)api.loadWeather(o.w)}
  else if(T==='fx')addFx(o.a);
+ else if(T==='fires')firesApply(o.a||[]);
+ else if(T==='trap'){const m=G.mobs.find(q=>q.nid===o.id);if(m&&!G.player.dead){G.player.trapped=m;msg('A Trap Jaw snaps shut on your feet! Cut your way out','#ffb050')}}
+ else if(T==='burn'){if(G.ugBurnMe)G.ugBurnMe()}
  else if(T==='chat')msg(`Host: ${String(o.s).slice(0,120)}`,'#cfe8ff')}
 function applyLq(o){const W=G.world;let k=0,v=0,c=0;for(let y=o.y0;y<o.y0+o.h;y++){const row=y*W.w;for(let x=o.x0;x<o.x0+o.w;x++){if(!c){v=o.r[k++];c=o.r[k++]}c--;const i=row+x;if(W.lq[i]!==v){W.lq[i]=v;W.markDirty(x,y)}}}}
 const byId=new Map();
@@ -184,6 +189,7 @@ export function netTick(){if(!NET.on||!NET.conn)return;const r=G.remotes&&G.remo
   if(NET.host&&r){const cx=r.x+6,cy=r.y+20,R=70*TS;o.mobs=[];for(const m of G.mobs){if(m.dead||m.ghost)continue;if(Math.abs(m.x-cx)>R||Math.abs(m.y-cy)>R)continue;if(!m.nid)m.nid=NET.mid=(NET.mid||0)+1;o.mobs.push(mobPack(m))}}
   send(o)}
  if(NET.host&&r){if(G.tick%6===0)send(Object.assign({t:'lq'},lqRegion(r.x/TS,r.y/TS)));
-  if(G.tick%5===0){const cx=r.x+6,cy=r.y+20,R=60*TS,a=[];for(const d of G.drops){if(Math.abs(d.x-cx)>R||Math.abs(d.y-cy)>R)continue;if(!d.nid)d.nid=NET.did=(NET.did||0)+1;a.push([d.nid,d.k,d.n,Math.round(d.x),Math.round(d.y),Math.min(d.age,999)])}send({t:'drops',a})}if(G.tick%120===0)send({t:'env',time:G.time,w:api.weatherState()})}}
+  if(G.tick%5===0){const cx=r.x+6,cy=r.y+20,R=60*TS,a=[];for(const d of G.drops){if(Math.abs(d.x-cx)>R||Math.abs(d.y-cy)>R)continue;if(!d.nid)d.nid=NET.did=(NET.did||0)+1;a.push([d.nid,d.k,d.n,Math.round(d.x),Math.round(d.y),Math.min(d.age,999)])}send({t:'drops',a})}if(G.tick%120===0)send({t:'env',time:G.time,w:api.weatherState()});
+  if(G.tick%10===5&&(G.fires.size||NET.fireN)){const a=firesPack(r.x/TS,r.y/TS);if(a.length||NET.fireN)send({t:'fires',a});NET.fireN=a.length}}}
 // the host also lets creatures turn up around the friend
 export function hostSpawnAround(fn){const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return;const p=G.player;G.player=r;r.p_dead=0;try{fn()}finally{G.player=p}}

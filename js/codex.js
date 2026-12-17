@@ -112,6 +112,12 @@ const LORE={
  tuna:['Deep ocean','Fast, powerful and heavy. Landing a tuna takes a steady hand and a strong line.'],
  swordfish:['Deep ocean','The rarest catch in the sea. Its long bill can be forged into a blade.'],
  small_fry:['Desert oases and shallow pools','Tiny fish too small to keep. They scatter at the slightest ripple.'],
+ nibbler:['Undergrowth pools','A small orange fish that glows softly in the murky water. Nibblers gather in loose shoals and make easy prey for strikers.'],
+ longeye:['Undergrowth pools','A long, gar-like fish with a single stretched eye along its head. It sees a swimmer coming from far off and is quick to spit out a hook.'],
+ striker:['Undergrowth pools','A stubby ambush hunter that dims its glow and hides in the weed, then shoots up to bite whatever passes. It will even bite a swimmer, then realise its mistake and dart away.'],
+ lantern_fly:['The Undergrowth','A huge, slow moth-like insect with a glowing abdomen. It coasts through the dark and rests hanging beneath the vines.'],
+ ammonite:['Undergrowth pools','A coiled shellfish that glows orange as it drifts along the bottom, puffing itself forward with little jets.'],
+ trap_jaw:['The Undergrowth','A carnivorous plant shaped like a bear trap. Step on one and it snaps shut on your feet, then lashes at you with its vines until you cut it down. Its vines are tough enough to make a Grappler.'],
 };
 // ---------------- flora ----------------
 // [key, name, kind, blocks that reveal it, found in, description]
@@ -151,6 +157,9 @@ const FLORA=[
  ['seagrass','Seagrass','plant',['seagrass'],'Ocean floor','Short green blades that carpet the shallow seafloor and sway with the current.'],
  ['kelp','Tall Seaweed','plant',['kelp','kelp_top'],'Ocean floor','Long ribbons of seaweed rising from the seabed. Salt and dry it at a prep table for a plentiful, if unfilling, snack.'],
  ['coral','Coral','plant',['coral_red','coral_pink','coral_yellow','coral_purple'],'Ocean floor','Branch, brain, fan and tube corals in bright colours. Collect them to decorate your own reef.'],
+ ['lumi_vine','Lumi Fruit','plant',['lumi_vine'],'The Undergrowth','A rare glowing orange fruit hanging from the Undergrowth vines. Eating one lets you see further in the dark for a few minutes.'],
+ ['glow_kelp','Glowweed','plant',['glow_kelp','glow_kelp_pods'],'Undergrowth pools','Dense weed on the pool floors. Some stalks carry clusters of oily, glowing seed pods; three pods and a jar make Bio-Oil.'],
+ ['ember_bloom','Ember Bloom','plant',['ember_bloom'],'The Undergrowth','A small flower that glows like a coal. It lights the mossy ground between the Undergrowth pools.'],
 ];
 const FLORA_BY=new Map();for(const f of FLORA)for(const k of f[3])if(BID[k]!=null)FLORA_BY.set(BID[k],f);
 function floraIcon(f){return f[2]==='tree'?treeIconURL(BID[f[3][0]],BID[f[3][1]]):blockIconURL(BID[f[3].length>1&&/crop/.test(f[3][f[3].length-1])&&!/wild/.test(f[3][0])?f[3][3]:f[3][0]])}
