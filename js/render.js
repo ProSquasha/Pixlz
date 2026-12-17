@@ -114,10 +114,12 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // statue eyes in the ruins glow through the darkness once the urns are lit
  for(const R2 of W.ruins){if(R2.state<1)continue;const[hx,hy]=R2.head;if(W.get(hx,hy)!==BID.statue_head_lit)continue;if(hx<tx0-2||hx>tx1+2||hy<ty0-2||hy>ty1+2)continue;const X=hx*TS,Y=hy*TS,f=.6+.4*Math.sin(G.tick*.12);ctx.fillStyle='#ff3020';ctx.fillRect(X+5,Y+7,2,1);ctx.fillRect(X+9,Y+7,2,1);ctx.globalAlpha=.3*f;ctx.fillRect(X+3,Y+5,10,5);ctx.globalAlpha=1}
  // eyes that shine through the dark
- for(const m of G.mobs){if(m.type!=='missing'||m.dead)continue;const f=m.face,ex=m.x+m.w/2,ey=m.y+(m.so||0)+4,sc=m.state==='scream';ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
+ for(const m of G.mobs){if(m.type!=='missing'||m.dead||m.state==='sob'||m.state==='pace')continue;const f=m.face,crawl=m.h<20,ex=m.x+m.w/2+(crawl?f*12:0),ey=m.y+(m.so||0)+(crawl?4:4),sc=m.state==='scream';ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
  drawPlayerMarkers(ctx,W_,H_,z);
  if(WX.flash>.02){ctx.fillStyle=`rgba(235,240,255,${(WX.flash*.45).toFixed(3)})`;ctx.fillRect(0,0,W_,H_)}}
+// colours only bred fish have: golden, ghostly and midnight
+const FISHVAR={1:['#e8b030','#fff0b0','#a86a10'],2:['#e8e4ec','#ffd8e4','#b8a8c0'],3:['#3a3a8a','#58d0c0','#1e1e4a']};
 // co-op: a friend off screen shows as a little head on the edge, pointing their way, with how many blocks away they are
 function drawPlayerMarkers(ctx,W_,H_,z){const p=G.player;if(!p)return;
  for(const r of G.remotes||[]){if(r.dead&&!r.name)continue;const wx=r.x+6,wy=r.y+14,sx=W_/2+(wx-cam.x)*z+cam.sx,sy=H_/2+(wy-cam.y)*z+cam.sy;if(sx>-10&&sx<W_+10&&sy>-30&&sy<H_+10)continue;
@@ -273,7 +275,7 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
  case'mummy':{const b='#d8ccb0',d='#a89c80',lg=Math.sin(m.t*.09)*2.5;R(ctx,c(d),-3+lg*.4,26,3,12);R(ctx,c(d),0-lg*.4,26,3,12);R(ctx,c(b),-4,11,8,15);for(let k=0;k<5;k++)R(ctx,c(d),-4,13+k*3,8,1);
   R(ctx,c(b),-4,1,9,9);R(ctx,c(d),-4,3,9,1);R(ctx,c(d),-4,7,9,1);R(ctx,'#1a0a08',0,4,5,2);R(ctx,'#ff2a1a',1,4,1,1);R(ctx,'#ff2a1a',3,4,1,1);R(ctx,c(b),1,12,10,3);R(ctx,c(d),5,12,1,3);R(ctx,c(d),8,12,1,3);if(m.t%40<20)R(ctx,c(d),9,15,1,3);break}
  case'rabbit':{const[bc,ec]=m.col||['#d8c8b0','#c8b090'],el=m.hare?6:4;R(ctx,c(bc),X,4,w,6);R(ctx,c(bc),2,0,4,5);R(ctx,c(ec),3,-el,1,el);R(ctx,c(ec),5,-el,1,el);R(ctx,m.col&&m.col[0]==='#2e2a2a'?'#c8b040':'#200',5,2,1,1);R(ctx,c(m.col&&m.col[0]==='#f2f2ee'?'#ffffff':'#f4f0e8'),X,5,2,2);break}
- case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
+ case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=m.v?FISHVAR[m.v]||d.pal:d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
   const wig=Math.sin(m.t*(m.landed?.5:.25))*(m.landed?2:1);R(ctx,c(P[0]),X+2,1,w-6,h-2);R(ctx,c(P[0]),X+4,0,w-10,h);R(ctx,c(P[1]),X+3,h-3,w-8,2);R(ctx,c(P[2]),X-1,1+wig*.5,3,h-2);R(ctx,c(P[2]),X+w*.4,-1,w*.3,2);
   R(ctx,c(P[0]),X+w-5,1,3,h-2);R(ctx,'#101010',X+w-5,Math.floor(h/3),1,1);
   if(m.type==='gar'){R(ctx,c(P[0]),X+w-3,h/2-1,5,1.5)}if(m.type==='catfish'){R(ctx,c(P[2]),X+w-3,h-2,4,1);R(ctx,c(P[2]),X+w-3,h-3,3,1)}
@@ -295,7 +297,9 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   if(m.tame&&!m.baby)R(ctx,c('#c03030'),X+ww*.5,h-3,2,1);break}
  case'red_fox':case'tundra_fox':case'cream_fox':{const P={red_fox:['#d0602a','#a8481e','#f4ece0','#2a1a14'],tundra_fox:['#eef2f6','#c8d0d8','#ffffff','#7a8088'],cream_fox:['#e8d8b0','#c8b48a','#fff8ea','#8a7458']}[m.type],sc=m.baby>0?.6:1,mv=Math.abs(m.vx)>.15,lg=mv?Math.sin(m.t*.4)*1.5:0,sit=m.sit;ctx.translate(0,h*(1-sc));ctx.scale(sc,sc);
   R(ctx,c(P[3]),X+3+lg,sit?9:8,2,4);R(ctx,c(P[3]),X+13-lg,8,2,4);R(ctx,c(P[0]),X+1,sit?5:3,15,6);R(ctx,c(P[1]),X+3,sit?9:7,11,2);R(ctx,c(P[0]),X-6,sit?7:2,8,4);R(ctx,c(P[2]),X-8,sit?8:3,3,3);R(ctx,c(P[0]),X+13,0,7,6);R(ctx,c(P[2]),X+15,4,5,2);R(ctx,c(P[0]),X+13,-3,2,3);R(ctx,c(P[0]),X+17,-3,2,3);R(ctx,c(P[3]),X+20,2,1,1);R(ctx,m.type==='cream_fox'?'#d82020':'#1a1010',X+17,1,1,1);if(m.tame&&!m.baby){R(ctx,c('#c03030'),X+12,5,2,2)}break}
- case'bat':{const wf=Math.sin(m.t*.5)*4;R(ctx,c('#3a2a3a'),-3,2,6,6);ctx.fillStyle=c('#2a1a2a');ctx.beginPath();ctx.moveTo(-3,4);ctx.lineTo(-9,1+wf);ctx.lineTo(-6,7);ctx.fill();ctx.beginPath();ctx.moveTo(3,4);ctx.lineTo(9,1+wf);ctx.lineTo(6,7);ctx.fill();R(ctx,'#f44',0,4,1,1);R(ctx,'#f44',2,4,1,1);break}
+ case'bat':{if(m.asleep){// asleep: hanging upside down, wings wrapped round it
+   const sw=Math.sin(m.t*.03)*.5;R(ctx,c('#2a1a2a'),-3,-2,6,9);R(ctx,c('#3a2a3a'),-2,-1,4,7);R(ctx,c('#1e121e'),-1,-3,1,2);R(ctx,c('#1e121e'),1,-3,1,2);R(ctx,c('#3a2a3a'),-2,6+sw,4,3);R(ctx,c('#2a1a2a'),-3,8+sw,1,1);R(ctx,c('#2a1a2a'),2,8+sw,1,1);break}
+  const wf=Math.sin(m.t*.5)*4;R(ctx,c('#3a2a3a'),-3,2,6,6);ctx.fillStyle=c('#2a1a2a');ctx.beginPath();ctx.moveTo(-3,4);ctx.lineTo(-9,1+wf);ctx.lineTo(-6,7);ctx.fill();ctx.beginPath();ctx.moveTo(3,4);ctx.lineTo(9,1+wf);ctx.lineTo(6,7);ctx.fill();R(ctx,'#f44',0,4,1,1);R(ctx,'#f44',2,4,1,1);break}
  case'spider':{R(ctx,c('#2a2228'),-6,3,12,8);R(ctx,c('#3a3036'),4,4,6,6);ctx.strokeStyle=c('#1a1418');ctx.lineWidth=1.2;for(let i=0;i<4;i++){const o=Math.sin(m.t*.3+i)*2;ctx.beginPath();ctx.moveTo(-3+i*3,8);ctx.lineTo(-8+i*5,12+o);ctx.stroke()}R(ctx,'#f33',8,5,1,1);R(ctx,'#f33',8,7,1,1);break}
  case'scorpion':{if(m.shake>0)ctx.translate(Math.round(Math.sin(G.tick*1.7)*.8),0);const sk=m.strike>0?Math.sin((16-m.strike)/16*Math.PI):0;R(ctx,c('#a8743a'),-8,5,14,6);R(ctx,c('#8a5a2a'),-10,0,4,6);R(ctx,c('#8a5a2a'),-10+sk*8,-2-sk*2,6,3);R(ctx,c('#c03a1a'),-6+sk*10,-3-sk*2+sk*4,2,2);R(ctx,c('#8a5a2a'),6,6,4,3);for(let i=0;i<3;i++)R(ctx,c('#6a4a20'),-6+i*4,11,1,2);break}
  case'wolf':{const lg=Math.abs(m.vx)>.2?Math.sin(m.t*.28)*2:0,g=c('#4a4c50'),d=c('#34363a'),l=c('#5e6064');for(const[lx,o]of[[-11,1],[-7,-1],[6,1],[10,-1]])R(ctx,d,lx+o*lg*.5,12,3,7);R(ctx,g,-12,4,22,9);R(ctx,d,-12,10,22,3);for(const[a,b2]of[[-10,3],[-6,2],[-1,3],[3,2],[7,3]])R(ctx,d,a,b2,2,2);R(ctx,l,-8,6,3,1);R(ctx,l,1,7,4,1);R(ctx,g,6,0,9,9);R(ctx,d,5,1,3,8);R(ctx,g,13,4,5,4);R(ctx,d,14,7,4,2);R(ctx,g,7,-3,2,4);R(ctx,g,11,-3,2,4);R(ctx,'#000',11,2,2,2);R(ctx,'#f4f0e0',14,7,1,2);R(ctx,'#f4f0e0',16,7,1,2);R(ctx,d,-17,3,6,3);R(ctx,d,-19,5,3,2);break}
@@ -309,7 +313,14 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,wc,6,-1,6,7);R(ctx,c('#e8e2d6'),11,2,3,4);R(ctx,dc,10,6,2,male?4:2);R(ctx,'#1a1414',9,1,1,1);R(ctx,dc,5,0,2,2);
   if(male){R(ctx,hc,6,-4,2,3);R(ctx,hc,3,-6,4,2);R(ctx,hc,1,-5,2,3);R(ctx,hc,1,-2,2,1)}else{R(ctx,hc,7,-3,1,2);R(ctx,hc,6,-4,1,1)}
   break}
- case'missing':{const ch=m.state==='chase',sc=m.state==='scream',sp=ch?.32:.12,lg=Math.sin(m.t*sp)*(ch?5:3),pale=c('#e8e4dc'),sh=c('#bdb6aa');
+ case'missing':{if(m.state==='sob'||m.state==='pace'){// curled up on the ground, face in its hands, shaking
+   const pale=c('#e8e4dc'),sh=c('#bdb6aa'),jit=Math.sin(m.t*.9)>.6?1:0,heave=Math.sin(m.t*.12)*1;
+   R(ctx,sh,-6,42,12,4);R(ctx,pale,-5,38,10,5);R(ctx,pale,-4,30+heave,8,10);R(ctx,sh,-4,33+heave,8,1);R(ctx,sh,-4,36+heave,8,1);
+   R(ctx,pale,1+jit,26+heave,7,8);R(ctx,sh,1+jit,32+heave,7,1);R(ctx,pale,4+jit,30+heave,2,9);R(ctx,pale,6,38,3,3);break}
+  if(m.h<20){// on all fours, squeezing through a gap
+   const pale=c('#e8e4dc'),sh=c('#bdb6aa'),lg=Math.sin(m.t*.5)*3;R(ctx,pale,-14,4,24,6);R(ctx,sh,-14,8,24,1);R(ctx,pale,9,2,8,8);R(ctx,'#14080a',13,4,2,2);R(ctx,'#14080a',10,4,2,2);
+   for(const[x0,ph]of[[-12,0],[-6,2],[4,1],[8,3]]){const o=Math.sin(m.t*.5+ph)*3;R(ctx,ph%2?sh:pale,x0+o,9,2,5)}R(ctx,pale,14+lg*.3,9,3,5);break}
+  const ch=m.state==='chase',sc=m.state==='scream',sp=ch?.32:.12,lg=Math.sin(m.t*sp)*(ch?5:3),pale=c('#e8e4dc'),sh=c('#bdb6aa');
   R(ctx,sh,-3+lg*.5,30,2,16);R(ctx,pale,0-lg*.5,30,2,16);R(ctx,sh,-3+lg*.5,45,3,1);R(ctx,pale,0-lg*.5,45,3,1);
   R(ctx,pale,-3,14,5,17);R(ctx,sh,-3,22,5,1);R(ctx,sh,-3,25,5,1);R(ctx,sh,-3,19,5,1);
   const aa=ch?-.2:sc?-1.6:.15+Math.sin(m.t*.05)*.1;ctx.save();ctx.translate(-1,15);ctx.rotate(ch?-1.35:aa);R(ctx,sh,-1,0,2,17);ctx.restore();ctx.save();ctx.translate(1,15);ctx.rotate(ch?-1.5:sc?1.6:-.1);R(ctx,pale,-1,0,2,17);R(ctx,pale,-2,16,3,2);ctx.restore();

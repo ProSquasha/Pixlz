@@ -271,6 +271,7 @@ arrow:["..........kk",".........kck","........kak.",".......kwk..","......kwk...
 helmet:["............","............","...kkkkkk...","..kccaaaak..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkbabk.",".kak....kbk.",".kak....kbk.",".kk......kk.","............","............"],
 chestplate:["............",".kkk....kkk.","kcaakkkkaabk","kaaacaaaaabk","kkaaaaaaabkk",".kcaaaaaabk.",".kaaaaaaabk.",".kaaaaaaabk.",".kbbbbbbbbk.","..kkkkkkkk..","............","............"],
 leggings:["............",".kkkkkkkkk..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkaabk.",".kaak..kabk.",".kaak..kabk.",".kaak..kabk.",".kbbk..kbbk.",".kkkk..kkkk.","............","............"],
+fishbucket:["......abb...",".....kab....","..k..kak.k..",".kwkkkakkwk.",".kwssaassWk.","..kwssssWk..","..kwssssWk..","..kwssssWk..","...kwssWk...","...kwWWWk...","....kkkk....","............"],
 rawore:["............","............","....kkk.....","...kccak....","..kcaabakk..","..kaabkcak..",".kcabbkaabk.",".kaaabaabbk.","..kbbbbbbk..","...kkkkkk...","............","............"],
 ingot:["............","............","............","....kkkkkk..","...kcccccak.","..kcaaaaabk.",".kcaaaaabbk.",".kaaaaabbk..",".kbbbbbbk...",".kkkkkkk....","............","............"],
 gem:["............","....kkkk....","...kccaak...","..kcaaaabk..",".kcaaaaaabk.",".kaaaaaaabk.","..kaaaaabk..","...kaaabk...","....kabk....",".....kk.....","............","............"],

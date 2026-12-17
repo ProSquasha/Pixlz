@@ -101,7 +101,15 @@ G.ugMove=p=>{
 // it grabs solid blocks, platforms and caps, and tree trunks and stems
 const hookable=id=>{if(!id)return false;if(SOLID[id]||PLAT[id])return true;const b=B[id];return!!(b&&b.tool==='axe'&&!b.deco)};
 // swinging the Grappler throws its vine at what you point at; the first thing in the way is what it grabs
-G.ugGrapple=(p,it,mw)=>{if(p.grap||p.trapped||p.useT>0||p.dead)return;const hx=p.x+p.w/2,hy=p.y+14,dx=mw.x-hx,dy=mw.y-hy,l=Math.hypot(dx,dy)||1,max=Math.min(it.range*TS,l+10);
+// the Grappler holds four throws: each one comes back 5 seconds after the last throw (one at a time),
+// there's half a second between throws, and using all four wears it out for 40 seconds
+const GR_MAX=4,GR_REC=300,GR_GAP=30,GR_LOCK=2400;
+function grapTick(p){if(!p.gr)p.gr={used:0,rec:0,gap:0,lock:0};const g=p.gr;if(g.gap>0)g.gap--;
+ if(g.lock>0){if(--g.lock===0){g.used=0;msg('The Grappler is ready again','#9fe0a0')}return}
+ if(g.used>0&&!p.grap&&++g.rec>=GR_REC){g.rec=0;g.used--}}
+G.ugGrapple=(p,it,mw)=>{if(p.grap||p.trapped||p.useT>0||p.dead)return;if(!p.gr)p.gr={used:0,rec:0,gap:0,lock:0};const gr=p.gr;
+ if(gr.lock>0){if(!gr.warn||G.tick-gr.warn>60){gr.warn=G.tick;msg(`The Grappler is worn out: ${Math.ceil(gr.lock/60)}s`,'#ffb070')}return}if(gr.gap>0)return;
+ gr.used++;gr.rec=0;gr.gap=GR_GAP;if(gr.used>=GR_MAX){gr.lock=GR_LOCK;msg('The Grappler is worn out for 40 seconds','#ffb070')}const hx=p.x+p.w/2,hy=p.y+14,dx=mw.x-hx,dy=mw.y-hy,l=Math.hypot(dx,dy)||1,max=Math.min(it.range*TS,l+10);
  p.grap={st:'out',tx:hx,ty:hy,vx:dx/l*24,vy:dy/l*24,d:0,max};p.useT=14;p.useDur=14;sfx('cast')};
 
 // ---------------- fire ----------------
@@ -154,6 +162,7 @@ export function firesApply(a){G.fires=new Map();for(let k=0;k<a.length;k+=2)G.fi
 // ---------------- the tick ----------------
 export function ugTick(host,view){const W=G.world;if(!W)return;G.ugView=view;
  if(host){if(G.tick%50===25&&W.under&&W.under.length){spawnAt(G.player);const r=G.remotes&&G.remotes[0];if(r&&!r.dead)spawnAt(r)}hostFire()}
+ if(G.player)grapTick(G.player);
  burnTick();for(const r of G.remotes||[])if(r.burn&&!r.dead&&G.tick%3===0)flame(r.x,r.y,12,40);const p=G.player;if(p&&p.fx&&p.fx.lumi>0){p.fx.lumi--;if(p.fx.lumi===0)msg('The glow fades from your eyes','#c8a070');if(p.fx.lumi%40===0)G.parts.push({x:p.x+3+Math.random()*6,y:p.y+6,vx:0,vy:-.3,c:'#ffb050',life:18,g:0})}}
 
 // ---------------- light ----------------
@@ -188,6 +197,9 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
  for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0;if(x<tx0-1||x>tx1+1||y<ty0-1||y>ty1+1)continue;const X=x*TS,Y=y*TS,f=G.tick*.25+i;
   for(let k=0;k<4;k++){const h=6+((Math.sin(f+k*1.7)+1)*4.5|0),bx=X+2+k*3+Math.round(Math.sin(f*.7+k));R(ctx,'#ff5a1a',bx,Y+TS-h,3,h);R(ctx,'#ffa030',bx,Y+TS-h+2,2,h-3);R(ctx,'#ffe080',bx+1,Y+TS-h*.45,1,h*.3)}
   if((G.tick+i)%9===0)G.parts.push({x:X+4+Math.random()*8,y:Y+4,vx:(Math.random()-.5)*.3,vy:-.7,c:Math.random()<.6?'#ff9a2a':'#ffd060',life:18,g:-.02});if((G.tick+i)%37===0)G.parts.push({x:X+8,y:Y,vx:(Math.random()-.5)*.2,vy:-.4,c:'#4a4440',life:70,max:70,smoke:1,s:3+Math.random()*3,g:-.003})}
+ {const p=G.player,s=p&&p.inv[p.sel];if(s&&IT[s.k]&&IT[s.k].type==='grapple'&&!p.dead){const gr=p.gr||{used:0,lock:0,rec:0},cx=p.x+p.w/2,y=p.y-9;
+  for(let k=0;k<GR_MAX;k++){const X=cx-10+k*6,ready=gr.lock<=0&&k<GR_MAX-gr.used;R(ctx,'rgba(10,8,20,.6)',X-2,y-2,5,5);R(ctx,gr.lock>0?'#6a3a2a':ready?'#8ad04a':'#2e4a26',X-1,y-1,3,3)}
+  if(gr.lock>0){R(ctx,'rgba(10,8,20,.6)',cx-12,y+4,24,2);R(ctx,'#ff9a3a',cx-12,y+4,24*(1-gr.lock/GR_LOCK),2)}else if(gr.used>0){R(ctx,'#8ad04a',cx-12,y+4,24*(gr.rec/GR_REC),1)}}}
  for(const q of[G.player,...(G.remotes||[])]){const g=q&&q.grap;if(!g||q.dead)continue;const hx=q.x+q.w/2+q.face*4,hy=q.y+14,dx=g.tx-hx,dy=g.ty-hy,l=Math.hypot(dx,dy)||1,n=Math.max(2,Math.ceil(l/5));
   ctx.strokeStyle='#2e6a1e';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(hx,hy);for(let k=1;k<=n;k++){const t=k/n,wv=Math.sin(t*9+G.tick*.4)*(g.st==='pull'?.6:2)*(1-t);ctx.lineTo(hx+dx*t-dy/l*wv,hy+dy*t+dx/l*wv)}ctx.stroke();ctx.strokeStyle='#8ad04a';ctx.lineWidth=1;ctx.stroke();
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}

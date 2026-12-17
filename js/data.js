@@ -536,12 +536,15 @@ for(const k of['nibbler','longeye','striker'])MOB[k].glow='#ff9a3a';MOB.longeye.
 MOB.lantern_fly={animal:1,n:'Lantern Fly',hp:10,dmg:0,w:16,h:10,ai:'lfly',spd:.45,passive:1,glow:'#ffb050',drops:[]};
 MOB.ammonite={animal:1,n:'Glow Ammonite',hp:10,dmg:0,w:12,h:11,ai:'ammo',spd:.25,passive:1,glow:'#ff9a40',drops:[['sea_shell',1,1,.6]]};
 MOB.trap_jaw={n:'Trap Jaw',hp:45,dmg:9,def:2,w:16,h:9,ai:'trap',spd:0,noTouch:1,glow:'#ff9a30',drops:[['trap_jaw_vine',1,2,1]]};
-F('lumi_fruit','Lumi Fruit','lumifruit',['#ffa030','#c0601a','#ffe8a0'],10,4,{lumi:3*3600,icon:{shape:'lumifruit',cols:['#ffa030','#c0601a','#ffe8a0'],pal:{g:'#3e7a2a'}}});
+F('lumi_fruit','Lumi Fruit','lumifruit',['#ffa030','#c0601a','#ffe8a0'],10,4,{lumi:4*3600,icon:{shape:'lumifruit',cols:['#ffa030','#c0601a','#ffe8a0'],pal:{g:'#3e7a2a'}}});
 M('trap_jaw_vine','Trap Jaw Vine','trapvine',['#6ab83a','#2e6a1e','#a8e070'],{icon:{shape:'trapvine',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{o:'#ff9a30',w:'#f4f0e0'}}});
 M('glow_pod','Glowweed Seed Pod','glowpod',['#ff9a30','#b0541a','#ffe08a']);
 M('bio_oil','Bio-Oil','biooil',['#cfe4ee','#8aa8b8','#ffffff'],{icon:{shape:'biooil',cols:['#cfe4ee','#8aa8b8','#ffffff'],pal:{o:'#ff9a30',f:'#ffd070',w:'#8a5a30'}}});
 I('molotov',{n:'Molotov',type:'throw',molotov:1,stack:20,icon:{shape:'molotov',cols:['#cfe4ee','#8aa8b8','#ffffff'],pal:{o:'#ff9a30',f:'#ffd070',w:'#d8c8a0',r:'#ff5a1a'}}});
 I('grappler',{n:'Grappler',type:'grapple',stack:1,range:13.75,icon:{shape:'grappler',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{w:'#9a6b3f',W:'#6e4a2a',s:'#c8ced6',S:'#8a929c',o:'#ff9a30'}}});
+// fish in a bucket: small and medium fish scooped up alive (a lead bucket slowly poisons them)
+export const BUCKET_FISH=Object.keys(FISH).filter(k=>k!=='small_fry'&&FISH[k][4]<=18);
+for(const k of BUCKET_FISH){const f=FISH[k];I('bucketed_'+k,{n:'Bucket of '+f[0],type:'fishbucket',fish:k,stack:1,icon:{shape:'fishbucket',cols:[f[1],f[3],f[2]],pal:{s:'#3a7ad8',w:'#8a8e96',W:'#5a5e66'}}});rc('cooked_'+k+'_fillet',2,{['bucketed_'+k]:1},'prep_table')}
 // ---------------- LOOT ----------------
 export const LOOT={
  mine:[['raw_copper',3,8],['raw_tin',3,8],['raw_iron',2,5],['coal',4,12],['torch',4,12],['bread',1,3],['jerky',1,3],['rope',8,20],['bandage',1,3,.5],['healing_potion',1,1,.4],['lantern',1,1,.3],['raw_gold',1,3,.18],['bronze_pickaxe',1,1,.16],['iron_pickaxe',1,1,.08]],

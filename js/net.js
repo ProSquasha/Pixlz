@@ -1,6 +1,6 @@
 // Pixlz — co-op over WebRTC. One player hosts and runs the world; a friend joins with a short code.
 // The host is in charge of the world, water, mobs, chests and time. Each player moves their own character.
-import {G,spawnMob,hurtMob,hurtPlayer,dropItem,msg,addItem,urnLit} from './entities.js';
+import {G,spawnMob,hurtMob,hurtPlayer,dropItem,msg,addItem,urnLit,hearAt,putFish} from './entities.js';
 import {sfx} from './music.js';
 import {TS,B,MOB,IT} from './data.js';
 import {igniteHost,firesPack,firesApply} from './undergrowth.js';
@@ -136,11 +136,16 @@ function hostMsg(o){const T=o.t;
  else if(T==='drop'){if(IT[o.k]&&o.n>0)G.drops.push({x:o.x,y:o.y,w:8,h:8,vx:o.vx||0,vy:o.vy||0,k:o.k,n:o.n,age:0})}
  else if(T==='pick'){const i=G.drops.findIndex(d=>d.nid===o.id);if(i>=0){const d=G.drops[i];G.drops.splice(i,1);send({t:'give',k:d.k,n:d.n})}}
  else if(T==='tp')tpMe(o);
+ else if(T==='trauma'){if(G.traumatized&&!G.player.dead)G.traumatized()}
+ else if(T==='scoop'){const m=G.mobs.find(q=>q.nid===o.id&&q.d.fish);if(m)m.dead=1}
+ else if(T==='fishput'){if(typeof o.x==='number'&&typeof o.y==='number')putFish(o)}
  else if(T==='ignite'){if(typeof o.x==='number'&&typeof o.y==='number')igniteHost(o.x,o.y)}
  else if(T==='chat')msg(`${NET.peerName}: ${String(o.s).slice(0,120)}`,'#cfe8ff')}
 // /tp: the other player moves you to them, or you to someone
 function tpMe(o){const p=G.player;if(typeof o.x!=='number'||typeof o.y!=='number'||p.dead)return;p.x=o.x;p.y=o.y;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;sfx('essence');msg(o.by?`${o.by} teleported you`:'Teleported','#cfe8ff')}
 export function netTp(x,y,by){send({t:'tp',x,y,by})}
+// the host plays creatures' calls; the friend hears the ones near them
+G.netSound=(n,x,y)=>{const r=G.remotes&&G.remotes[0];if(!NET.host||!r)return;if(Math.hypot(r.x-x,r.y-y)<30*TS)send({t:'snd',n,x:Math.round(x),y:Math.round(y)})};
 export function myNetName(){return NET.host?(NET.myName||'Host'):(NET.myName||'Friend')}
 // which player a mob pays attention to: the nearer living one
 G.pickTarget=m=>{const r=G.remotes&&G.remotes[0];if(!NET.host||!r||r.dead)return null;
@@ -166,6 +171,9 @@ function clientMsg(o){const T=o.t;
  else if(T==='env'){G.time=o.time;if(o.w&&api.loadWeather)api.loadWeather(o.w)}
  else if(T==='fx')addFx(o.a);
  else if(T==='fires')firesApply(o.a||[]);
+ else if(T==='snatch'){const p=G.player,s=p.inv[p.sel];if(s&&s.k===o.k){s.n--;if(!s.n)p.inv[p.sel]=null;msg(`A seagull snatched your ${(IT[o.k]&&IT[o.k].n||'snack').toLowerCase()}!`,'#ffd070')}}
+ else if(T==='trauma'){if(G.traumatized&&!G.player.dead)G.traumatized()}
+ else if(T==='snd'){if(typeof o.n==='string'&&/^[a-z]{2,12}$/.test(o.n))hearAt(o.n,+o.x||0,+o.y||0)}
  else if(T==='tp')tpMe(o);
  else if(T==='trap'){const m=G.mobs.find(q=>q.nid===o.id);if(m&&!G.player.dead){G.player.trapped=m;msg('A Trap Jaw snaps shut on your feet! Cut your way out','#ffb050')}}
  else if(T==='burn'){if(G.ugBurnMe)G.ugBurnMe()}

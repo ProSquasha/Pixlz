@@ -309,7 +309,7 @@ export async function generate(seed,W,H,prog){
  prog(.88,'Growing the Undergrowth');await yieldUI();
  genUndergrowth({w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean,fillChest});
  // mineshafts: abandoned mining tunnels through the stone caverns
- genMineshafts({w,W,H,fg,bg,lq,surf,LY,r,ri,fillChest,ugAt});
+ genMineshafts({w,W,H,fg,bg,lq,surf,LY,r,ri,fillChest,ugAt,bio});
  // cave decorations: lush jungle caves, ice in the cold, dripstone in patches, mushrooms everywhere
  const freeC=j=>j>0&&j<W*H&&!fg[j]&&!lq[j];
  const hang=(i,L,ids)=>{let n=0;while(n<L&&freeC(i+n*W)&&freeC(i+(n+1)*W))n++;if(!n)return;for(let k=0;k<n;k++)fg[i+k*W]=k===n-1?ids[2]:k===0&&n>1?ids[0]:ids[1]};
