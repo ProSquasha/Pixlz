@@ -1,11 +1,12 @@
 // Pixlz — HUD, inventory, crafting, chests, menus (DOM)
 import {IT,R,B,BID,STATIONS,TS,TIERS,ANYNAME} from './data.js';
 import {iconURL} from './textures.js';
-import {G,addItem,countItem,removeItem,msg,dropItem,defense,hasCleanWater,countIn,removeIn,invCap,packBusy} from './entities.js';
+import {G,exOf,addItem,countItem,removeItem,msg,dropItem,defense,hasCleanWater,countIn,removeIn,invCap,packBusy} from './entities.js';
 import {sfx,nowPlaying} from './music.js';
 import {BIONAME} from './worldgen.js';
 import {ugAt} from './ugen.js';
 import {mineAt} from './mgen.js';
+import {coords} from './map.js';
 import {zoneAt,coldStage,COLD_NAMES} from './entities.js';
 import {NAMES as WXN,isCold} from './weather.js';
 import {CATS,catOf,recipeUnlocked,markKnown,openIndex,closeIndex,BOOK} from './codex.js';
@@ -43,13 +44,13 @@ function quickMove(src,i){const p=G.player,a=arr(src),s=a[i];const it=IT[s.k];
  if(src==='inv'&&it.offhand&&!G.openChest){const o=p.armor[4];p.armor[4]=s;a[i]=o||null;return}
  if(src==='inv'&&it.type==='equip'){if(packBusy(p)){msg('Empty the backpack rows before taking it off','#ffb070');return}const o=p.armor[3];p.armor[3]=s;a[i]=o;return}
  if(src==='armor'&&i===3&&packBusy(p)){msg('Empty the backpack rows before taking it off','#ffb070');return}
- if(src==='armor'){const left=addItem(p,s.k,s.n);if(!left)a[i]=null;return}
- if(src==='inv'&&G.openChest){const left=putInto(G.openChest.slots,s.k,s.n);if(left)s.n=left;else a[i]=null;return}
- if(src==='chest'){const left=addItem(p,s.k,s.n);if(left)s.n=left;else a[i]=null;return}
+ if(src==='armor'){const left=addItem(p,s.k,s.n,exOf(s));if(!left)a[i]=null;return}
+ if(src==='inv'&&G.openChest){const left=putInto(G.openChest.slots,s.k,s.n,exOf(s));if(left)s.n=left;else a[i]=null;return}
+ if(src==='chest'){const left=addItem(p,s.k,s.n,exOf(s));if(left)s.n=left;else a[i]=null;return}
  const range=i<10?[10,invCap(p)]:[0,10];const tmp=a[i];a[i]=null;let n=tmp.n;
- for(let j=range[0];j<range[1]&&n;j++){const t=a[j];if(t&&t.k===tmp.k&&t.n<it.stack){const m=Math.min(n,it.stack-t.n);t.n+=m;n-=m}}
- for(let j=range[0];j<range[1]&&n;j++){if(!a[j]){a[j]={k:tmp.k,n};n=0}}if(n)a[i]={k:tmp.k,n}}
-function putInto(slots,k,n){const st=IT[k].stack;for(const s of slots)if(s&&s.k===k&&s.n<st&&n){const m=Math.min(n,st-s.n);s.n+=m;n-=m}for(let i=0;i<slots.length&&n;i++)if(!slots[i]){slots[i]={k,n:Math.min(n,st)};n-=Math.min(n,st)}return n}
+ for(let j=range[0];j<range[1]&&n;j++){const t=a[j];if(t&&t.k===tmp.k&&t.n<it.stack&&!exOf(t)&&!exOf(tmp)){const m=Math.min(n,it.stack-t.n);t.n+=m;n-=m}}
+ for(let j=range[0];j<range[1]&&n;j++){if(!a[j]){a[j]=Object.assign({},tmp,{n});n=0}}if(n)a[i]=Object.assign({},tmp,{n})}
+function putInto(slots,k,n,ex){const st=IT[k].stack;if(ex){for(let i=0;i<slots.length&&n;i++)if(!slots[i]){slots[i]=Object.assign({k,n:Math.min(n,st)},ex);n-=Math.min(n,st)}return n}for(const s of slots)if(s&&s.k===k&&s.n<st&&n&&!exOf(s)){const m=Math.min(n,st-s.n);s.n+=m;n-=m}for(let i=0;i<slots.length&&n;i++)if(!slots[i]){slots[i]={k,n:Math.min(n,st)};n-=Math.min(n,st)}return n}
 export function itemTip(k,n){if(typeof n!=='object')n=null;const it=IT[k];if(!it)return'';let l=[`<b>${esc(it.n)}</b>`];
  if(it.type==='tool'){if(it.tool==='pick')l.push(`Pickaxe power ${it.p}`,`Mining speed ${it.spd.toFixed(2)}×`);if(it.tool==='axe')l.push(`Chopping speed ${it.spd.toFixed(2)}×`);if(it.tool==='sword')l.push(`${it.dmg} melee damage`);if(it.tool==='bow')l.push(`${it.dmg} ranged damage`,'Uses flint arrows');if(it.tool==='hammer')l.push('Removes background walls');if(it.dmg&&it.tool!=='sword'&&it.tool!=='bow')l.push(`${it.dmg} damage`)}
  if(it.type==='armor')l.push(`${it.def} defense`,['Head','Body','Legs'][it.slot]);
@@ -89,7 +90,7 @@ function craft(i,shift){const r=R[i];const st=nearStations();let times=shift?10:
  if(made){sfx('craft');G.stats.crafted=(G.stats.crafted||0)+made;// chests used for crafting: everyone else sees what was taken
   if(G.netChestTouched)L.slice(1).forEach((c,k)=>{if(JSON.stringify(c)!==before[k])G.netChestTouched(c._i)})}refreshAll()}
 export function toggleInv(force){UI.open=force!==undefined?force:!UI.open;inv.classList.toggle('hidden',!UI.open);
- if(!UI.open){closeIndex();if(UI.cursor){const left=addItem(G.player,UI.cursor.k,UI.cursor.n);if(left)dropItem(G.player.x+6,G.player.y+10,UI.cursor.k,left);UI.cursor=null}G.openChest=null;tip.style.display='none';UI.hoverPanel=false}
+ if(!UI.open){closeIndex();if(UI.cursor){const ex=exOf(UI.cursor),left=addItem(G.player,UI.cursor.k,UI.cursor.n,ex);if(left)dropItem(G.player.x+6,G.player.y+10,UI.cursor.k,left,ex);UI.cursor=null}G.openChest=null;tip.style.display='none';UI.hoverPanel=false}
  else sfx('click');refreshAll()}
 export function refreshAll(){if(UI.open)refreshInv();updateHUD(true);cur.innerHTML=UI.cursor?`<img src="${iconURL(UI.cursor.k)}" alt=""><span>${UI.cursor.n>1?UI.cursor.n:''}</span>`:'';cur.style.display=UI.cursor?'block':'none'}
 export function refreshInv(){const p=G.player;const scroll=$('#craft')?$('#craft').scrollTop:0;
@@ -112,7 +113,7 @@ export function updateHUD(force){if(!hot)return;const p=G.player;if(!p)return;
  // the underground's own places get their own names
  if(W.under&&W.under.length&&ugAt(W,tx,ty))zn='The Undergrowth';else if(W.mines&&W.mines.length&&mineAt(W,tx,ty))zn='Mineshaft';
  const hr=Math.floor((G.time*24+6)%24),mn=Math.floor((G.time*24*60)%60);
- const ih=`<b>${esc(zn)}</b><span>${depth>0?depth+' m deep':Math.max(0,-depth)+' m up'}</span><span>${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}</span>${G.wx&&G.wx.type&&G.wx.p>.15&&(z==='surface'||z==='sky')?`<span style="color:#b8cce8">${WXN[G.wx.type][isCold(W.biome[tx])?1:0]}</span>`:''}${p.fx&&p.fx.nourish>0?`<span style="color:#ffd070">Nourished ${Math.floor(p.fx.nourish/3600)}:${String(Math.floor(p.fx.nourish/60)%60).padStart(2,'0')}</span>`:''}${p.fx&&p.fx.poison>0?`<span style="color:#9ad040">Poisoned ${Math.ceil(p.fx.poison/60)}s</span>`:''}${cst?`<span style="color:${['','#c8e0f8','#9ac4f4','#7aa8ff'][cst]}">❄ ${COLD_NAMES[cst]}</span>`:''}${p.warm&&p.fx&&p.fx.cold>0?'<span style="color:#ffc070">Warming up</span>':''}${p.crawl?'<span class=np>Crawling</span>':''}${p.fx&&p.fx.fireres>0?`<span style="color:#ffa040">Fire resistance ${Math.floor(p.fx.fireres/3600)}:${String(Math.floor(p.fx.fireres/60)%60).padStart(2,'0')}</span>`:''}${p.regenT>0?`<span style="color:#f08ac0">Regeneration ${Math.ceil(p.regenT/60)}s</span>`:''}${p.potionCD>0?`<span class=np>Potion cooldown ${Math.ceil(p.potionCD/60)}s</span>`:''}<span class=np>♪ ${esc(nowPlaying())}</span>`;if(ih!==cache.i){cache.i=ih;info.innerHTML=ih}
+ const ih=`<b>${esc(zn)}</b><span>${depth>0?depth+' m deep':Math.max(0,-depth)+' m up'}</span><span title="X: blocks east of spawn · Y: height above sea level">X ${coords(tx,ty).x} · Y ${coords(tx,ty).y}</span><span>${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}</span>${G.wx&&G.wx.type&&G.wx.p>.15&&(z==='surface'||z==='sky')?`<span style="color:#b8cce8">${WXN[G.wx.type][isCold(W.biome[tx])?1:0]}</span>`:''}${p.fx&&p.fx.nourish>0?`<span style="color:#ffd070">Nourished ${Math.floor(p.fx.nourish/3600)}:${String(Math.floor(p.fx.nourish/60)%60).padStart(2,'0')}</span>`:''}${p.fx&&p.fx.poison>0?`<span style="color:#9ad040">Poisoned ${Math.ceil(p.fx.poison/60)}s</span>`:''}${cst?`<span style="color:${['','#c8e0f8','#9ac4f4','#7aa8ff'][cst]}">❄ ${COLD_NAMES[cst]}</span>`:''}${p.warm&&p.fx&&p.fx.cold>0?'<span style="color:#ffc070">Warming up</span>':''}${p.crawl?'<span class=np>Crawling</span>':''}${p.fx&&p.fx.fireres>0?`<span style="color:#ffa040">Fire resistance ${Math.floor(p.fx.fireres/3600)}:${String(Math.floor(p.fx.fireres/60)%60).padStart(2,'0')}</span>`:''}${p.regenT>0?`<span style="color:#f08ac0">Regeneration ${Math.ceil(p.regenT/60)}s</span>`:''}${p.potionCD>0?`<span class=np>Potion cooldown ${Math.ceil(p.potionCD/60)}s</span>`:''}<span class=np>♪ ${esc(nowPlaying())}</span>`;if(ih!==cache.i){cache.i=ih;info.innerHTML=ih}
  const mh=G.msgs.map(m=>`<div style="color:${m.c};opacity:${Math.min(1,Math.round(m.life/8)/5)}">${esc(m.t)}</div>`).join('');if(mh!==cache.m){cache.m=mh;msgs.innerHTML=mh}}
 const cache={b:'',i:'',m:''};
 const clamp01=v=>v<0?0:v>1?1:v;

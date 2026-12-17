@@ -114,7 +114,9 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // statue eyes in the ruins glow through the darkness once the urns are lit
  for(const R2 of W.ruins){if(R2.state<1)continue;const[hx,hy]=R2.head;if(W.get(hx,hy)!==BID.statue_head_lit)continue;if(hx<tx0-2||hx>tx1+2||hy<ty0-2||hy>ty1+2)continue;const X=hx*TS,Y=hy*TS,f=.6+.4*Math.sin(G.tick*.12);ctx.fillStyle='#ff3020';ctx.fillRect(X+5,Y+7,2,1);ctx.fillRect(X+9,Y+7,2,1);ctx.globalAlpha=.3*f;ctx.fillRect(X+3,Y+5,10,5);ctx.globalAlpha=1}
  // eyes that shine through the dark
- for(const m of G.mobs){if(m.type!=='missing'||m.dead||m.state==='sob'||m.state==='pace')continue;const f=m.face,crawl=m.h<20,ex=m.x+m.w/2+(crawl?f*12:0),ey=m.y+(m.so||0)+(crawl?4:4),sc=m.state==='scream';ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
+ for(const m of G.mobs){if(m.type!=='missing'||m.dead||m.state==='sob'||m.state==='pace')continue;const f=m.face,crawl=m.h<20,sc=m.state==='scream';let ex=m.x+m.w/2+(crawl?f*12:0),ey=m.y+(m.so||0)+4;
+  // getting up: the eyes follow the head as it lifts and rises
+  if(m.state==='rise'){const k=1-Math.max(0,m.cd)/170;if(k<.45){const u=k/.45;if(u<=.55)continue;ex+=f*2.5;ey=m.y+(m.so||0)+26-u*5+3}else{const u=(k-.45)/.55,e=u*u*(3-2*u);ey+=Math.round((1-e)*18)}}ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
  drawPlayerMarkers(ctx,W_,H_,z);
  if(WX.flash>.02){ctx.fillStyle=`rgba(235,240,255,${(WX.flash*.45).toFixed(3)})`;ctx.fillRect(0,0,W_,H_)}}
@@ -317,7 +319,16 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,wc,6,-1,6,7);R(ctx,c('#e8e2d6'),11,2,3,4);R(ctx,dc,10,6,2,male?4:2);R(ctx,'#1a1414',9,1,1,1);R(ctx,dc,5,0,2,2);
   if(male){R(ctx,hc,6,-4,2,3);R(ctx,hc,3,-6,4,2);R(ctx,hc,1,-5,2,3);R(ctx,hc,1,-2,2,1)}else{R(ctx,hc,7,-3,1,2);R(ctx,hc,6,-4,1,1)}
   break}
- case'missing':{if(m.state==='sob'||m.state==='pace'){// curled up on the ground, face in its hands, shaking
+ case'missing':{if(m.state==='rise'){// it stops shaking. The head comes up first, then it unfolds, slowly, to its full height
+   const pale=c('#e8e4dc'),sh=c('#bdb6aa'),k=1-Math.max(0,m.cd)/170;
+   if(k<.45){const u=k/.45,hy=26-u*5;R(ctx,sh,-6,42,12,4);R(ctx,pale,-5,38,10,5);R(ctx,pale,-4,30,8,10);R(ctx,sh,-4,33,8,1);R(ctx,sh,-4,36,8,1);
+    R(ctx,pale,-1,hy,8,8);R(ctx,sh,-1,hy+6,8,1);if(u>.55){R(ctx,'#14080a',3,hy+3,2,2);R(ctx,'#14080a',0,hy+3,2,2)}R(ctx,pale,4,30,2,9);R(ctx,pale,6,38,3,3);break}
+   const u=(k-.45)/.55,e=u*u*(3-2*u),d=Math.round((1-e)*18);// how far it still has to rise
+   R(ctx,sh,-3,30+d*.4,2,16-d*.4);R(ctx,pale,0,30+d*.4,2,16-d*.4);R(ctx,sh,-3,45,3,1);R(ctx,pale,0,45,3,1);
+   R(ctx,pale,-3,14+d,5,17);R(ctx,sh,-3,22+d,5,1);R(ctx,sh,-3,25+d,5,1);
+   ctx.save();ctx.translate(-1,15+d);ctx.rotate(.05);R(ctx,sh,-1,0,2,17);ctx.restore();ctx.save();ctx.translate(1,15+d);ctx.rotate(-.05);R(ctx,pale,-1,0,2,17);ctx.restore();
+   ctx.save();ctx.translate(0,7+d);ctx.rotate((1-e)*.6);R(ctx,pale,-4,-7,8,10);R(ctx,sh,-4,1,8,2);R(ctx,'#14080a',1,-3,2,2);R(ctx,'#14080a',-2,-3,2,2);ctx.restore();break}
+  if(m.state==='sob'||m.state==='pace'){// curled up on the ground, face in its hands, shaking
    const pale=c('#e8e4dc'),sh=c('#bdb6aa'),jit=Math.sin(m.t*.9)>.6?1:0,heave=Math.sin(m.t*.12)*1;
    R(ctx,sh,-6,42,12,4);R(ctx,pale,-5,38,10,5);R(ctx,pale,-4,30+heave,8,10);R(ctx,sh,-4,33+heave,8,1);R(ctx,sh,-4,36+heave,8,1);
    R(ctx,pale,1+jit,26+heave,7,8);R(ctx,sh,1+jit,32+heave,7,1);R(ctx,pale,4+jit,30+heave,2,9);R(ctx,pale,6,38,3,3);break}
@@ -328,6 +339,6 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,sh,-3+lg*.5,30,2,16);R(ctx,pale,0-lg*.5,30,2,16);R(ctx,sh,-3+lg*.5,45,3,1);R(ctx,pale,0-lg*.5,45,3,1);
   R(ctx,pale,-3,14,5,17);R(ctx,sh,-3,22,5,1);R(ctx,sh,-3,25,5,1);R(ctx,sh,-3,19,5,1);
   const aa=ch?-.2:sc?-1.6:.15+Math.sin(m.t*.05)*.1;ctx.save();ctx.translate(-1,15);ctx.rotate(ch?-1.35:aa);R(ctx,sh,-1,0,2,17);ctx.restore();ctx.save();ctx.translate(1,15);ctx.rotate(ch?-1.5:sc?1.6:-.1);R(ctx,pale,-1,0,2,17);R(ctx,pale,-2,16,3,2);ctx.restore();
-  ctx.save();ctx.translate(0,7);if(sc)ctx.rotate(-.5);R(ctx,pale,-4,-7,8,10);R(ctx,sh,-4,1,8,2);R(ctx,'#14080a',1,-3,2,2);R(ctx,'#14080a',-2,-3,2,2);if(sc){R(ctx,'#14080a',-1,0,3,5)}else R(ctx,'#2a1416',-1,1,3,1);ctx.restore();break}
+  ctx.save();ctx.translate(sc&&m.cd>30?(Math.random()-.5)*1.5:0,7);if(sc)ctx.rotate(-.5-(m.cd>30?Math.random()*.15:0));else if(m.lookUp)ctx.rotate(m.lookUp>0?-.45:.35);R(ctx,pale,-4,-7,8,10);R(ctx,sh,-4,1,8,2);R(ctx,'#14080a',1,-3,2,2);R(ctx,'#14080a',-2,-3,2,2);if(sc){R(ctx,'#14080a',-1,0,3,5)}else R(ctx,'#2a1416',-1,1,3,1);ctx.restore();break}
  case'shark':{const g=c('#4e5e6e'),d=c('#3a4856'),b=c('#dfe4e8'),sw=Math.sin(m.t*.12)*1.5;R(ctx,g,-20,3,36,10);R(ctx,g,-24,5,6,6);R(ctx,b,-16,10,30,4);R(ctx,g,14,4,8,8);R(ctx,b,15,10,7,3);R(ctx,g,20,6,5,5);ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(0,-8);ctx.lineTo(5,3);ctx.fill();ctx.beginPath();ctx.moveTo(-24,8);ctx.lineTo(-34,-2+sw);ctx.lineTo(-30,8);ctx.lineTo(-34,16+sw);ctx.fill();ctx.fillStyle=d;ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(-6,19);ctx.lineTo(4,13);ctx.fill();for(let i=0;i<3;i++)R(ctx,d,8+i*2,6,1,4);R(ctx,'#000',18,6,2,2);R(ctx,'#8a1a1a',19,6,1,1);ctx.fillStyle='#f4f4f0';for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(14+i*2,10);ctx.lineTo(15+i*2,12);ctx.lineTo(16+i*2,10);ctx.fill()}R(ctx,'#2a1010',14,10,10,1);break}}
  ctx.restore();if(m.hp<m.maxHp&&!G.noBars){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x,m.y-6,m.w,3);ctx.fillStyle='#e84a3a';ctx.fillRect(x,m.y-6,m.w*Math.max(0,m.hp/m.maxHp),3)}}

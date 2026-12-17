@@ -159,10 +159,18 @@ const DET={
   if(t==='prairie'){const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'],H=[12,15,9,14,11,8,13],L=[1,-1,1,1,-1,-1,1];
    for(let i=0;i<7;i++){const bx=1+i*2,cl=cols[i%4];if(!up){for(let k=0;k<16;k++)px(c,x,y,cl,bx,15-k,1,1);if(i%2)px(c,x,y,cols[(i+1)%4],bx+1,6+i,1,4)}
     else{const h=H[i];for(let k=0;k<h;k++)px(c,x,y,cl,bx+(k>h*.55?L[i]:0),15-k,1,1);px(c,x,y,'#e2d49a',bx+L[i],15-h,1,3);px(c,x,y,'#cdb874',bx+L[i]*2,16-h,1,1)}}return}
+  if(t==='swamp'){// tall sedge: dark olive blades with brown seed spikes
+   const cols=['#4a6a2a','#3a5a24','#5a7a32','#2e4e20'],H=[13,10,15,9,12,14],L=[-1,1,1,-1,1,-1];
+   for(let i=0;i<6;i++){const bx=1+i*2+(i>2?1:0),cl=cols[i%4];if(!up){for(let k=0;k<16;k++)px(c,x,y,cl,bx,15-k,1,1);if(i%2)px(c,x,y,cols[(i+2)%4],bx+1,4+i*2,1,5)}
+    else{const h=H[i];for(let k=0;k<h;k++)px(c,x,y,cl,bx+(k>h*.6?L[i]:0),15-k,1,1);if(i%2===0){px(c,x,y,'#6a4a2a',bx+L[i],16-h,1,3);px(c,x,y,'#8a6238',bx+L[i],16-h,1,1)}}}return}
   if(t==='grass'){const H=[9,13,7,12,10],L=[-1,1,-1,1,1];for(let i=0;i<5;i++){const bx=1+i*3,cl=i%2?'#47942e':'#5bb03c';if(!up){for(let k=0;k<16;k++)px(c,x,y,cl,bx,15-k,1,1);px(c,x,y,'#5bb03c',bx+1,8+i,1,6)}
     else{const h=H[i];for(let k=0;k<h;k++)px(c,x,y,cl,bx+(k>h*.6?L[i]:0),15-k,1,1)}}return}
   const g='#3c9a34',d='#2a7a28';if(!up){px(c,x,y,d,7,0,2,16);for(const[k,dir]of[[3,-1],[7,1],[11,-1],[13,1]]){for(let j=0;j<6;j++)px(c,x,y,j%2?d:g,8+dir*(j+1),15-k-Math.floor(j*.6),1,1)}}
   else{px(c,x,y,d,7,4,2,12);px(c,x,y,g,7,2,2,2);for(const[k,dir,len]of[[2,-1,6],[5,1,6],[8,-1,5],[11,1,4],[13,-1,2]]){for(let j=0;j<len;j++)px(c,x,y,j%2?d:g,8+dir*(j+1),15-k-Math.floor(j*.5),1,1)}}},
+ duckweed:(c,o,x,y,r)=>{for(let i=0;i<9;i++){const X=1+(r()*13|0);px(c,x,y,i%3?'#5aa83a':'#7ac04a',X,3+(r()*2|0),2+(r()*2|0),1)}px(c,x,y,'#3e7e2a',2,5,12,1)},
+ smoss:(c,o,x,y,r)=>{const cols=['#8a9a6a','#7a8a5c','#a0ae80','#6a7a50'];for(let i=0;i<7;i++){const bx=1+i*2+(r()*2|0),h=8+(r()*9|0);for(let k=0;k<h&&k<16;k++)px(c,x,y,cols[(i+k)%4],bx+((k>>2)%2?1:0),k,1,1);if(r()<.5)px(c,x,y,cols[2],bx-1,Math.min(15,h-2),3,1)}},
+ pitcher:(c,o,x,y)=>{for(const[bx,h,cl]of[[3,9,'#8a3a3a'],[8,12,'#a04a3a'],[12,7,'#7a4a2a']]){px(c,x,y,'#4a7a2a',bx+1,15,1,1);px(c,x,y,cl,bx,16-h,3,h-1);px(c,x,y,'#c8784a',bx,16-h,3,1);px(c,x,y,'#5a2020',bx+1,17-h,1,2);px(c,x,y,'#6a9a3a',bx+2,16-h-2,2,2)}px(c,x,y,'#3e6a28',1,14,13,2)},
+ marigold:(c,o,x,y)=>{px(c,x,y,'#3e7a2a',2,11,12,5);px(c,x,y,'#4e8e34',4,10,4,2);px(c,x,y,'#4e8e34',9,9,4,2);for(const[fx,fy]of[[4,6],[10,5],[7,8]]){px(c,x,y,'#3e7a2a',fx+1,fy+2,1,4);px(c,x,y,'#f0c820',fx,fy,3,3);px(c,x,y,'#ffe060',fx+1,fy,1,1);px(c,x,y,'#c89010',fx+1,fy+1,1,1)}},
  grasstop:(c,o,x,y,r)=>{for(let i=0;i<5;i++){const bx=1+i*3+(r()*2|0),h=3+(r()*10|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,i%2?o[1]:o[0],bx+(k>h*.6?lean:0),15-k,1,1)}},
  ferntop:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,12],[6,-1,8],[10,1,8]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.4),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k<h-1){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
  prairietop:(c,o,x,y,r)=>{const cols=['#c8c878','#b0b85e','#d8cc8a','#9aa852'];for(let i=0;i<6;i++){const bx=1+i*2+(r()*2|0),h=4+(r()*10|0),lean=r()<.5?-1:1;for(let k=0;k<h;k++)px(c,x,y,cols[(i+k)%4<2?0:i%4],bx+(k>h*.5?lean:0),15-k,1,1);px(c,x,y,'#e2d49a',bx+lean,Math.max(0,15-h),1,3);px(c,x,y,'#cdb874',bx+lean*2,Math.max(0,16-h),1,1)}},

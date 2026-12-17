@@ -1,6 +1,6 @@
 // Pixlz — procedural world generation
 import {World,LAVA} from './world.js';
-import {BID as K,WID,LOOT,SOLID,WETOK} from './data.js';
+import {B,BID as K,WID,LOOT,SOLID,WETOK} from './data.js';
 import {makeNoise,mulberry32,clamp} from './util.js';
 import {genUndergrowth,ugAt} from './ugen.js';
 import {genMineshafts} from './mgen.js';
@@ -204,7 +204,9 @@ export async function generate(seed,W,H,prog){
  // swamps: wide, shallow, murky pools
  for(let x=ocean;x<W-ocean;){if(bio[x]!==7){x++;continue}let e=x;while(e<W&&bio[e]===7)e++;
   for(let px0=x+ri(6,20);px0<e-14;px0+=ri(28,46)){const pw=ri(10,24),x1=Math.min(e-4,px0+pw);let lv=0;for(let X=px0;X<x1;X++)lv+=surf[X];lv=Math.round(lv/(x1-px0));
-   for(let X=px0;X<x1;X++){const edge=Math.min(X-px0,x1-1-X),d=edge<1?1:edge<3?ri(1,2):2;for(let y=surf[X]-6;y<lv;y++)fg[idx(X,y)]=0;for(let k=0;k<d;k++){const i=idx(X,lv+k);fg[i]=0;lq[i]=8}setF(X,lv+d,K.mud);setF(X,lv+d+1,K.mud);surf[X]=lv+d}
+   for(let X=px0;X<x1;X++){const edge=Math.min(X-px0,x1-1-X),d=edge<1?1:edge<3?ri(1,2):2;for(let y=surf[X]-6;y<lv;y++)fg[idx(X,y)]=0;for(let k=0;k<d;k++){const i=idx(X,lv+k);fg[i]=0;lq[i]=8}setF(X,lv+d,K.mud);setF(X,lv+d+1,K.mud);surf[X]=lv+d;
+    // a green skin of duckweed and the odd lily pad, weed on the bottom
+    const v=r();if(v<.42)fg[idx(X,lv)]=K.duckweed;else if(v<.52)fg[idx(X,lv)]=K.lily_pad;else if(d>=2&&v<.75)fg[idx(X,lv+d-1)]=K.seagrass}
 }
   x=e}
  // jungle ponds: wide pools, deepest off to one side, with seaweed and lily pads, home to their own fish
@@ -266,7 +268,10 @@ export async function generate(seed,W,H,prog){
    if(v<.985)fg[idx(x,s-1)]=K.seagrass}}
  for(let x=ocean-30;x<W-ocean+30;x++){const s=surf[x];if(!inb(x,s))continue;const top=fg[idx(x,s)],b=bio[x];if(!air(x,s-1))continue;
   const gr=top===K.grass||top===K.jungle_grass||top===K.snowy_grass||top===K.prairie_grass||top===K.swamp_grass;
-  if(b===7&&gr){const nearW=(lq[idx(x-1,s)]||lq[idx(x+1,s)]||lq[idx(x-2,s)]||lq[idx(x+2,s)]||lq[idx(x-1,s+1)]||lq[idx(x+1,s+1)]);if(nearW&&r()<.7){if(air(x,s-2)&&r()<.75){fg[idx(x,s-1)]=K.cattail_low;fg[idx(x,s-2)]=K.cattail_top}else fg[idx(x,s-1)]=K.cattail;continue}if(r()<.09){tree(x,s,'mangrove');x+=5;continue}if(r()<.5){fg[idx(x,s-1)]=K.swamp_tallgrass;continue}}
+  if(b===7&&gr){const nearW=(lq[idx(x-1,s)]||lq[idx(x+1,s)]||lq[idx(x-2,s)]||lq[idx(x+2,s)]||lq[idx(x-1,s+1)]||lq[idx(x+1,s+1)]);if(nearW&&r()<.75){if(air(x,s-2)&&r()<.75){fg[idx(x,s-1)]=K.cattail_low;fg[idx(x,s-2)]=K.cattail_top}else fg[idx(x,s-1)]=K.cattail;continue}
+   if(r()<.1){tree(x,s,'mangrove');x+=2;continue}
+   // the swamp floor is thick with growth: tall sedge, grass, ferns, pitcher plants, marigolds and mushrooms
+   const v=r();if(v<.34&&air(x,s-2)){fg[idx(x,s-1)]=K.swamp_reeds_low;fg[idx(x,s-2)]=K.swamp_reeds_top}else if(v<.64)fg[idx(x,s-1)]=K.swamp_tallgrass;else if(v<.76)fg[idx(x,s-1)]=K.fern;else if(v<.82)fg[idx(x,s-1)]=K.pitcher_plant;else if(v<.88)fg[idx(x,s-1)]=K.marsh_marigold;else if(v<.91)fg[idx(x,s-1)]=K.mushroom_plant;else if(v<.97)fg[idx(x,s-1)]=K.swamp_tallgrass;continue}
   if(b===1&&gr&&r()<.86){if(r()<.05){tree(x,s,'oak');x+=3;continue}if(r()<.7&&air(x,s-2)){fg[idx(x,s-1)]=K.prairie_tallgrass_low;fg[idx(x,s-2)]=K.prairie_tallgrass_top}else fg[idx(x,s-1)]=K.prairie_tallgrass;continue}
   if(b===2&&gr&&r()<.2){const v=r();tree(x,s,v<.56?'oak':v<.8?'birch':'apple');x+=2;continue}
   if(b===1&&gr&&r()<.04){tree(x,s,'oak');x+=3;continue}
@@ -280,6 +285,8 @@ export async function generate(seed,W,H,prog){
   if((top===K.sand||top===K.shell_sand)&&beach[x]&&s<w.seaLevel){if(r()<.42)fg[idx(x,s-1)]=K.beach_grass;continue}
   if(gr&&b!==4){const v=r();if(v<.32)fg[idx(x,s-1)]=K.tall_grass;else if(v<.37)fg[idx(x,s-1)]=[K.flower_red,K.flower_yellow,K.flower_blue][ri(0,2)];else if(v<.4&&(b===1||b===2))fg[idx(x,s-1)]=K.berry_bush;else if(v<.415&&b===2)fg[idx(x,s-1)]=K.mushroom_plant;else if(v<.43&&b!==5)fg[idx(x,s-1)]=K.wild_onion;else if(v<.465&&b===5)fg[idx(x,s-1)]=K.wild_hemp;else if(v<.445&&b!==5)fg[idx(x,s-1)]=K.wild_carrot}
   else if(b===3&&r()<.05)fg[idx(x,s-1)]=K.dead_bush}
+ // Spanish moss trailing from the mangroves
+ for(let x=ocean;x<W-ocean;x++){if(bio[x]!==7)continue;const s=surf[x];for(let y=Math.max(1,s-24);y<s;y++){if(!B[fg[idx(x,y)]].leaf||fg[idx(x,y+1)]||lq[idx(x,y+1)])continue;if(r()<.32){const n=ri(1,4);for(let k=1;k<=n&&!fg[idx(x,y+k)]&&!lq[idx(x,y+k)]&&y+k<s-1;k++)fg[idx(x,y+k)]=K.spanish_moss}}}
  // desert ruins: a half-buried temple, dark inside, with a statue and three cold fire urns
  for(const[a,b]of deserts){const n=(b-a)>260?2:1;for(let q=0;q<n;q++){if(r()<.25)continue;const RW=15;
   // pick a dry, fairly flat site: never over an oasis or pond, and clear of the world spawn

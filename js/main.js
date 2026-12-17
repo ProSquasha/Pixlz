@@ -3,7 +3,7 @@ import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS} from './data.js';
 import {buildAtlases} from './textures.js';
 import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
 import {generate,SIZES} from './worldgen.js';
-import {G,placeOff,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
+import {G,exOf,placeOff,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
 import {draw,cam,resetChunks,dayLight} from './render.js';
 import {buildUI,UI,toggleInv,updateHUD,refreshAll,maybeRefresh} from './ui.js';
 import {initAudio,setMusic,sfx,getVol,setVol,pauseAudio} from './music.js';
@@ -16,6 +16,7 @@ import {placeBoat,boatClick,rideStep,updateBoats,mineBoat,boatLights,boatSave,bo
 G.rideStep=rideStep;G.mineBoat=mineBoat;
 import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
 import {ugTick,ugLights} from './undergrowth.js';
+import {mapTick,toggleMap,mapOpen,packSeen,unpackSeen} from './map.js';
 import {NET,MAXP,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround,netTp,myNetName,players,pingOf,kick} from './net.js';
 G.netLq=noteLq;
 const C=document.getElementById('c'),ctx=C.getContext('2d');let VW=0,VH=0,DPR=1;
@@ -68,7 +69,7 @@ menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return
 menu.addEventListener('input',e=>{if(e.target.id==='mv'||e.target.id==='sv'){setVol(+menu.querySelector('#mv').value/100,+menu.querySelector('#sv').value/100)}});
 // ---------- co-op ----------
 const coopKey=s=>'pixlz-coop-'+s;
-function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,vision:p.vision||0,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats}));const u=getChar();if(u)setChar(Object.assign(charOf(p),{name:u.name}))}catch(e){}}
+function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,vision:p.vision||0,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats,seen:packSeen(G.world)}));const u=getChar();if(u)setChar(Object.assign(charOf(p),{name:u.name}))}catch(e){}}
 // ---------- character files: carry one character into any friend's world ----------
 // shirt colours, and the name shown above you in co-op
 const SHIRTS=['#3f86d8','#d84a3f','#4aa84a','#d8b43f','#8a5ad8','#e0803a','#3fb8b0','#e07ab8','#3a3a44','#dcdcdc'];
@@ -92,6 +93,7 @@ function loadCharFile(f){const rd=new FileReader();rd.onload=()=>{let o=null;try
 async function joinWorld(o){endIntro(true);document.body.classList.remove('menubg');state='loading';progress(0,"Building your friend's world");
  const world=await generate(o.seed,o.w,o.h,progress);applyWelcome(world,o);G.world=world;G.size=o.size;G.slot=0;G.boats=[];G.worldName=null;G._unlCount=null;
  let prof=getChar();if(!prof)try{prof=JSON.parse(localStorage.getItem(coopKey(o.seed)))}catch(e){}
+ world.seen=null;try{const cs=JSON.parse(localStorage.getItem(coopKey(o.seed)));if(cs&&cs.seen)unpackSeen(world,cs.seen)}catch(e){}// your own map of this world
  G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.stats={kills:0,known:[],seen:[]};
  if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:[...prof.armor.map(fix),null,null,null,null,null].slice(0,5),hp:prof.hp||100,food:prof.food||100,vision:prof.vision||0,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=Object.assign({kills:0,known:[],seen:[]},prof.stats)}
  G.time=o.time;if(o.weather)loadWeather(o.weather);G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();setBadge();msg("You joined your friend's world. Your items here are kept in this browser",'#9fe0ff')}
@@ -169,21 +171,22 @@ addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
  if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
 addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;
  if(['Space','KeyW','KeyA','KeyS','KeyD','Tab'].includes(k))e.preventDefault();initAudio();
- if(k==='Escape'){if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
+ if(k==='Escape'){if(mapOpen()){toggleMap(false);return}if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
  if(!input.keys[k]){if(k==='KeyW'||k==='Space')input.jump=true;if(k==='Space')input.space=true;if(k==='KeyS')input.dropTap=true}
  input.keys[k]=true;
  if(k==='KeyE'||k==='KeyI'||k==='Tab')toggleInv();
  if(k==='KeyY'&&!e.repeat)plistToggle();
+ if(k==='KeyM'&&!e.repeat)toggleMap();
  if(k==='KeyC'&&!e.repeat&&!G.player.fly)setCrawl(G.player,!G.player.crawl);
  if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
  if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
- if(k==='KeyQ'){const p=G.player,s=p.inv[p.sel];if(s){dropItem(p.x+6+p.face*14,p.y+12,s.k,1);G.drops[G.drops.length-1].vx=p.face*3;G.drops[G.drops.length-1].age=0;s.n--;if(!s.n)p.inv[p.sel]=null;updateHUD(true)}}
+ if(k==='KeyQ'){const p=G.player,s=p.inv[p.sel];if(s){const d=dropItem(p.x+6+p.face*14,p.y+12,s.k,1,exOf(s));if(d){d.vx=p.face*3;d.age=0}s.n--;if(!s.n)p.inv[p.sel]=null;updateHUD(true)}}
  if(k==='Equal'||k==='NumpadAdd')cam.z=Math.min(3,cam.z+.5);if(k==='Minus'||k==='NumpadSubtract')cam.z=Math.max(.5,cam.z-.5)});
 addEventListener('keyup',e=>{input.keys[e.code]=false});
 addEventListener('blur',()=>{input.keys={};input.mouseL=input.mouseR=false});
 C.addEventListener('mousemove',e=>{input.mx=e.clientX;input.my=e.clientY});
 C.addEventListener('mousedown',e=>{initAudio();if(state!=='play'||paused)return;
- if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n);const d=G.drops[G.drops.length-1];d.vx=p.face*3.5;d.age=0;UI.cursor=null;refreshAll();return}
+ if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;const d=dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n,exOf(c));if(d){d.vx=p.face*3.5;d.age=0}UI.cursor=null;refreshAll();return}
  if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}
   else{const s=G.player.inv[G.player.sel],it=s&&IT[s.k];if(it&&it.type==='grapple'&&!UI.hoverPanel&&G.ugGrapple){G.ugGrapple(G.player,it,mouseWorld());input.rUsed=true;return}}if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
 addEventListener('mouseup',e=>{if(e.button===0)input.mouseL=false;if(e.button===2){input.mouseR=false;input.rUsed=false;const p=G.player;if(p&&p.jarHold>0&&p.jarHold<20&&state==='play'){const t=hoverTile();if(t)jarPlace(p,t.x,t.y)}if(p)p.jarHold=0}});
@@ -207,6 +210,11 @@ function lightRegion(){const W=G.world,z=cam.z,vw=VW/z,vh=VH/z;const rx=Math.flo
  // sight from the Missing's essence, and for a while after eating a lumi fruit, four levels more
  const fl=Math.min(1,((p.vision||0)+(p.fx&&p.fx.lumi>0?4:0))/10);if(fl>0){const n=rw*rh;for(let i=0;i<n;i++)if(L[i]<fl)L[i]=fl}
  G._lightRegion={rx,ry,rw,rh}}
+// the jungle is never quiet by day: distant calls from birds you can't see; swamp frogs come out in the evening
+function wildAmbience(){const p=G.player,W=G.world;if(!p||p.dead||G.tick%20)return;const tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS);if(zoneAt(tx,ty)!=='surface'||ty>W.surf[tx]+6)return;
+ const b=W.biome[tx],night=isNight(),wet=WX.type===3&&WX.p>.3;if(wet)return;
+ if(b===5&&!night&&Math.random()<1/22){const v=.25+Math.random()*.45,r=Math.random();sfx(r<.4?'jwhoop':r<.7?'jtrill':r<.85?'croak':'squawk',0,v)}
+ else if(b===7&&Math.random()<(night?1/9:1/40))sfx('frog',0,.25+Math.random()*.5)}
 function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS),z=zoneAt(tx,ty);
  const b=W.biome[tx],storm=WX.type===3&&WX.p>.45&&(z==='surface'||z==='sky');let m;
  // the Missing hunting someone nearby drowns out everything else
@@ -240,7 +248,7 @@ function update(){G.tick++;const p=G.player,W=G.world;
  if(G.tick-lastSave>60*120)saveGame();
  // camera
  const tx=p.x+p.w/2,ty=p.y+p.h/2;cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;const hw=VW/2/cam.z,hh=VH/2/cam.z;cam.x=Math.max(hw,Math.min(W.w*TS-hw,cam.x));cam.y=Math.max(hh,Math.min(W.h*TS-hh,cam.y));
- netTick();if(G.tick%30===0)setBadge();if(plistOpen&&G.tick%20===0)renderPlist();
+ netTick();wildAmbience();mapTick();if(G.tick%30===0)setBadge();if(plistOpen&&G.tick%20===0)renderPlist();
  G.shake=(G.shake||0)*.85;cam.sx=(Math.random()-.5)*G.shake;cam.sy=(Math.random()-.5)*G.shake}
 // ---------- sleeping: fade to black, "sweet dreams...", wake at dawn ----------
 const sleepEl=document.createElement('div');sleepEl.id='sleepFx';sleepEl.innerHTML='<span>sweet dreams...</span>';document.body.appendChild(sleepEl);

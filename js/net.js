@@ -189,8 +189,8 @@ function hostMsg(o,P){const T=o.t;
  else if(T==='cclose'){if(NET.locks.get(o.i)===P.id){NET.locks.delete(o.i);sendLocks()}}
  else if(T==='lqset'){const W=G.world;W.lq[o.i]=o.v;W.wake(o.i%W.w,(o.i/W.w)|0)}
  else if(T==='hit'){const m=G.mobs.find(q=>q.nid===o.id&&!q.ghost);if(m)hurtMob(m,o.dmg,o.kb)}
- else if(T==='drop'){if(IT[o.k]&&o.n>0)G.drops.push({x:o.x,y:o.y,w:8,h:8,vx:o.vx||0,vy:o.vy||0,k:o.k,n:Math.min(o.n|0,9999),age:0})}
- else if(T==='pick'){const i=G.drops.findIndex(d=>d.nid===o.id);if(i>=0){const d=G.drops[i];G.drops.splice(i,1);sendTo(P,{t:'give',k:d.k,n:d.n});if(api.saveSoon)api.saveSoon()}}
+ else if(T==='drop'){if(IT[o.k]&&o.n>0){const d={x:o.x,y:o.y,w:8,h:8,vx:o.vx||0,vy:o.vy||0,k:o.k,n:Math.min(o.n|0,9999),age:0};const ex=cleanEx(o.ex);if(ex)d.ex=ex;G.drops.push(d)}}
+ else if(T==='pick'){const i=G.drops.findIndex(d=>d.nid===o.id);if(i>=0){const d=G.drops[i];G.drops.splice(i,1);sendTo(P,{t:'give',k:d.k,n:d.n,ex:d.ex||null});if(api.saveSoon)api.saveSoon()}}
  // a guest catches a creature (bucket, jar): only the first to ask gets it
  else if(T==='take'){const m=G.mobs.find(q=>q.nid===o.id&&!q.ghost&&!q.dead);if(m)m.dead=1;sendTo(P,{t:'took',id:o.id,ok:m?1:0});if(m&&api.saveSoon)api.saveSoon()}
  else if(T==='tp'){if(o.who===0)tpMe(o);else{const Q=NET.peers.find(q=>q.id===o.who);if(Q)sendTo(Q,{t:'tp',x:o.x,y:o.y,by:o.by})}}
@@ -237,7 +237,7 @@ function clientMsg(o){const T=o.t;if(!NET.joined&&!EARLY.has(T)){(NET.q=NET.q||[
  else if(T==='lq')applyLq(o);
  else if(T==='chest')applyChest(o.i,o.slots);
  else if(T==='hurt'){G._tgt=null;hurtPlayer(o.d,o.f)}
- else if(T==='give'){const p=G.player,left=addItem(p,o.k,o.n);if(left<o.n)sfx('pickup');if(left>0)send({t:'drop',k:o.k,n:left,x:p.x,y:p.y,vx:0,vy:-1});if(api.saveSoon)api.saveSoon()}
+ else if(T==='give'){const p=G.player,ex=cleanEx(o.ex),left=addItem(p,o.k,o.n,ex);if(left<o.n)sfx('pickup');if(left>0)send({t:'drop',k:o.k,n:left,ex,x:p.x,y:p.y,vx:0,vy:-1});if(api.saveSoon)api.saveSoon()}
  else if(T==='drops')syncDrops(o.a);
  else if(T==='env'){G.time=o.time;if(o.w&&api.loadWeather)api.loadWeather(o.w)}
  else if(T==='fx')addFx(o.a);
@@ -256,8 +256,10 @@ function syncMobs(list){const seen=new Set();
   const px=m.x,py=m.y;for(const k in s){if(s[k]===null)delete m[k];else m[k]=s[k]}m.netX=s.x;m.netY=s.y;m.x=px;m.y=py;if(Math.hypot(px-s.x,py-s.y)>64){m.x=s.x;m.y=s.y}seen.add(s.nid)}
  for(const[id,m]of byId)if(!seen.has(id)){byId.delete(id);const i=G.mobs.indexOf(m);if(i>=0)G.mobs.splice(i,1)}}
 const dropById=new Map();
+// extra stack data from another player: a few plain values only
+function cleanEx(e){if(!e||typeof e!=='object')return null;let o=null,c=0;for(const f in e){if(f==='k'||f==='n'||++c>8)continue;const v=e[f];if(typeof v==='number'&&isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<40)(o=o||{})[f]=v}return o}
 function syncDrops(a){const keep=G.drops.filter(d=>!d.net),seen=new Set();
- for(const[id,k,n,x,y,age]of a){if(!IT[k])continue;let d=dropById.get(id);if(!d){d={net:1,nid:id,w:8,h:8,vx:0,vy:0};dropById.set(id,d)}d.k=k;d.n=n;d.x=x;d.y=y;d.age=age;seen.add(id);keep.push(d)}
+ for(const[id,k,n,x,y,age,ex]of a){if(!IT[k])continue;let d=dropById.get(id);if(!d){d={net:1,nid:id,w:8,h:8,vx:0,vy:0};dropById.set(id,d)}d.k=k;d.n=n;d.ex=ex||undefined;d.x=x;d.y=y;d.age=age;seen.add(id);keep.push(d)}
  for(const id of dropById.keys())if(!seen.has(id))dropById.delete(id);G.drops=keep}
 // particles: every effect made on one screen near the other player is copied to theirs
 function packPart(q){const o={};for(const k in q){const v=q[k],t=typeof v;if(t==='number')o[k]=Math.round(v*100)/100;else if(t==='string'||t==='boolean')o[k]=v}o._s=1;return o}
@@ -281,7 +283,7 @@ export function netTick(){if(!NET.on)return;const now=Date.now();
  if(!live())return;
  for(const r of G.remotes||[]){if(r.tx!=null){r.x+=(r.tx-r.x)*.45;r.y+=(r.ty-r.y)*.45}if(r.useT>0)r.useT--}
  flushCells();sendFx();chestSync();
- if(NET.client){for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];if(!d.pend)continue;send({t:'drop',k:d.k,n:d.n,x:Math.round(d.x),y:Math.round(d.y),vx:+d.vx.toFixed(2),vy:+d.vy.toFixed(2)});G.drops.splice(i,1);if(api.saveSoon)api.saveSoon()}
+ if(NET.client){for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];if(!d.pend)continue;send({t:'drop',k:d.k,n:d.n,ex:d.ex||null,x:Math.round(d.x),y:Math.round(d.y),vx:+d.vx.toFixed(2),vy:+d.vy.toFixed(2)});G.drops.splice(i,1);if(api.saveSoon)api.saveSoon()}
   if(G.tick%3===0){const o={t:'st',p:pstate(G.player)},h=(G.remotes||[]).find(q=>q.id===0);
    if(h){const cx=h.x+6,cy=h.y+20,R=70*TS;o.proj=G.proj.filter(q=>!q.net&&Math.abs(q.x-cx)<R&&Math.abs(q.y-cy)<R).map(projPack);
     o.lm=G.mobs.filter(m=>m.netX==null&&!m.dead&&Math.abs(m.x-cx)<R).map(m=>{if(!m.nid)m.nid=NET.mid=(NET.mid||0)+1;return mobPack(m)})}send(o)}return}
@@ -295,7 +297,7 @@ export function netTick(){if(!NET.on)return;const now=Date.now();
    o.mobs=[];for(const m of G.mobs){if(m.dead||m.ghost)continue;if(Math.abs(m.x-cx)>R||Math.abs(m.y-cy)>R){P.ns.delete(m);continue}if(!m.nid)m.nid=NET.mid=(NET.mid||0)+1;o.mobs.push(mobDelta(m,P))}
    sendTo(P,o)}
   if(G.tick%6===0){const q=lqRegion(r.x/TS,r.y/TS),key=q.x0+','+q.y0+':'+q.r.join(',');if(key!==P.lqLast||G.tick%120===0){P.lqLast=key;sendTo(P,Object.assign({t:'lq'},q))}}
-  if(G.tick%5===0){const R2=60*TS,a=[];for(const d of G.drops){if(Math.abs(d.x-cx)>R2||Math.abs(d.y-cy)>R2)continue;if(!d.nid)d.nid=NET.did=(NET.did||0)+1;a.push([d.nid,d.k,d.n,Math.round(d.x),Math.round(d.y),Math.min(d.age,999)])}sendTo(P,{t:'drops',a})}
+  if(G.tick%5===0){const R2=60*TS,a=[];for(const d of G.drops){if(Math.abs(d.x-cx)>R2||Math.abs(d.y-cy)>R2)continue;if(!d.nid)d.nid=NET.did=(NET.did||0)+1;a.push([d.nid,d.k,d.n,Math.round(d.x),Math.round(d.y),Math.min(d.age,999),d.ex||0])}sendTo(P,{t:'drops',a})}
   if(G.tick%10===5&&(G.fires.size||P.fireN)){const a=firesPack(r.x/TS,r.y/TS);if(a.length||P.fireN)sendTo(P,{t:'fires',a});P.fireN=a.length}}
  if(G.tick%120===0)send({t:'env',time:G.time,w:api.weatherState()})}
 // the host also lets creatures turn up around each friend

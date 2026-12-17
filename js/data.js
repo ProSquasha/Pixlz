@@ -187,6 +187,13 @@ for(const[w,N,a,d,l]of WOODS2){D(w+'_door_closed',{n:N+' Door',solid:true,tr:.6,
 D('fern',{n:'Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.5,tx:['fern','#3c9a34','#2a7a28']});
 D('orchid',{n:'Orchid',solid:false,h:.03,deco:'floor',tx:['flower','#d060c8']});
 D('lily_pad',{aqua:1,n:'Lily Pad',solid:false,h:.02,lily:1,tx:['lily']});
+// swamp plants
+D('duckweed',{aqua:1,n:'Duckweed',solid:false,h:.02,lily:1,noItem:1,drop:null,tx:['duckweed']});
+D('swamp_reeds_low',{n:'Tall Swamp Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,2],lower:'swamp_reeds_top',tx:['tall2','swamp',0]});
+D('swamp_reeds_top',{n:'Tall Swamp Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:null,upper:'swamp_tallgrass',tx:['tall2','swamp',1]});
+D('spanish_moss',{n:'Hanging Moss',solid:false,h:.03,deco:'ceil',hang:1,noItem:1,drop:'plant_fiber',dropCh:.4,tx:['smoss']});
+D('pitcher_plant',{n:'Pitcher Plant',solid:false,h:.03,deco:'floor',tx:['pitcher']});
+D('marsh_marigold',{n:'Marsh Marigold',solid:false,h:.03,deco:'floor',tx:['marigold']});
 // lush caves
 D('moss_block',{n:'Moss Block',h:.4,tx:['noise','#4e8a3a','#3e7430','#5e9c46']});
 D('moss_carpet',{n:'Moss',solid:false,h:.02,deco:'floor',noItem:1,drop:'moss_block',dropCh:.3,tx:['mosscarpet']});

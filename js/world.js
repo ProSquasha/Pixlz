@@ -49,7 +49,7 @@ export class World{
     if(top<0||low<0||lowY<=topY)break;
     const src=lq[top]&15,dst=lq[low]&15,mv=Math.min(src,8-dst,4);if(mv<=0)break;
     lq[top]=src-mv;lq[low]=dst+mv;if(!q.includes(low))q.push(low);for(const k of[top,low]){this.qL(k);this.markDirty(k%w,(k/w)|0)}}}}
- canSupport(x,y,id){const b=B[id];if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
+ canSupport(x,y,id){const b=B[id];if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf||(b.hang&&B[u].hang)}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
  // ---------- liquids ----------
  wake(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!this.inb(x+dx,y+dy))continue;const i=(y+dy)*this.w+x+dx;if(this.lq[i])this.qL(i)}}
  qL(i){if(!this.lqIn[i]){this.lqIn[i]=1;this.lqQ.push(i)}}
@@ -110,13 +110,13 @@ export class World{
    for(let x=0;x<rw;x++){for(let y=1;y<rh;y++){const j=y*rw+x,v=L[j-rw]*dec[j];if(v>L[j])L[j]=v}for(let y=rh-2;y>=0;y--){const j=y*rw+x,v=L[j+rw]*dec[j];if(v>L[j])L[j]=v}}}
   return L}
  // ---------- save ----------
- toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[]}}
+ toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[],seen:this.seen||null}}
  static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
   const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
   // saves from before blocks were 16 bits wide hold them in bytes
   if(!(o.fg instanceof Uint16Array))o.fg=Uint16Array.from(o.fg);
   if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint16Array(1024);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
-  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];w.mines=o.mines||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
+  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];if(o.seen&&o.seen.length===Math.ceil(o.w/4)*Math.ceil(o.h/4))w.seen=o.seen instanceof Uint8Array?o.seen:Uint8Array.from(o.seen);w.mines=o.mines||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
   // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
   {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
   w.computeSky();w.refillWater();return w}
