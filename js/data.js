@@ -223,6 +223,14 @@ D('hanging_roots',{n:'Hanging Roots',solid:false,h:.03,deco:'ceil',noItem:1,drop
 D('root_bulb',{n:'Root Bulb',solid:false,h:.03,deco:'ceil',noItem:1,drop:'plant_fiber',light:.45,tint:'#ffb050',tx:['roots',1]});
 D('spore_puff',{n:'Spore Puff',solid:false,h:.03,deco:'floor',light:.32,tint:'#ffb060',tx:['sporepuff']});
 D('glow_coral',{aqua:1,n:'Glow Coral',solid:false,h:.1,deco:'floor',light:.38,tint:'#4ad8c0',tx:['glowcoral']});
+// mineshafts: timber posts, old rails, abandoned minecarts and cobwebs
+D('mine_support',{n:'Timber Support',solid:false,h:.6,tool:'axe',tr:1,tx:['timber']});
+D('old_rail',{n:'Old Rail',solid:false,h:.2,deco:'floor',tr:1,drop:'iron_ingot',dropCh:.25,noItem:1,tx:['rail']});
+D('old_minecart',{n:'Old Minecart',solid:false,h:.8,deco:'floor',tr:1,noItem:1,drop:'iron_ingot',dropN:[1,2],tx:['minecart']});
+D('cobweb',{n:'Cobweb',solid:false,h:.05,tr:1,web:1,noItem:1,drop:'string',dropCh:.6,tx:['cobweb']});
+// raw ore: mining a metal ore gives raw chunks to smelt; nine pack into a block you can place
+export const RAWS=[['copper','Copper','#c8703c','#8a4622','#f0a070'],['tin','Tin','#a8adb6','#6e737c','#dfe3ea'],['lead','Lead','#5e6878','#3a4250','#8e98a8'],['iron','Iron','#c8a084','#8a6648','#ead2bc'],['silver','Silver','#c6cfd8','#8a949e','#f4f8fc'],['gold','Gold','#e8bf3a','#a8821a','#fff07a'],['cobalt','Cobalt','#2f6fd0','#1a4290','#72b4ff'],['mythril','Mythril','#3ccf9e','#1e8a66','#a4ffe2'],['adamant','Adamant','#d02c4e','#8a1830','#ff7896'],['celestium','Celestium','#ffe070','#c8a030','#fffbe0'],['infernite','Infernite','#ff6a1a','#a8380a','#ffd040']];
+for(const[m,N,a,d,l]of RAWS)D('raw_'+m+'_block',{n:'Block of Raw '+N,h:1.4,p:Math.max(1,B[BID[m+'_ore']].p),light:m==='infernite'?.4:0,tx:['rawblock',a,d,l]});
 // items that were removed or renamed: old saves turn them into these
 export const ITEM_ALIAS={gunpowder:'black_powder'};
 export const BLOCK_KEYS=B.map(b=>b.k);
@@ -293,6 +301,7 @@ I('mini_ball',{n:'Mini-Ball',type:'ammo',stack:999,icon:{shape:'miniball',cols:[
 for(const[k,n,c]of[['amethyst','Amethyst','#a060e8'],['quartz','Quartz','#efeae0'],['topaz','Topaz','#f0a030'],['emerald','Emerald','#2cc070'],['ruby','Ruby','#e02c3e'],['sapphire','Sapphire','#2c5ee0'],['diamond','Diamond','#9aeeff']])M(k,n,'gem',c);
 export const METALS=[['copper','Copper','#d27d46'],['tin','Tin','#b8bcc4'],['lead','Lead','#68727f'],['bronze','Bronze','#c8903e'],['iron','Iron','#a8aeb6'],['steel','Steel','#7a8696'],['silver','Silver','#dfe6ee'],['gold','Gold','#f0c840'],['cobalt','Cobalt','#2f6fd0'],['mythril','Mythril','#3ccf9e'],['adamant','Adamant','#d02c4e'],['celestium','Celestium','#ffe070'],['infernite','Infernite','#ff6a1a']];
 for(const[k,n,c]of METALS)M(k+'_ingot',n+' Bar','ingot',c);
+for(const[m,N,a,d,l]of RAWS){M('raw_'+m,'Raw '+N,'rawore',[a,d,l]);B[BID[m+'_ore']].drop='raw_'+m}
 const F=(k,n,shape,c,food,heal,o={})=>I(k,Object.assign({n,type:'food',food,heal,stack:99,icon:{shape,cols:Array.isArray(c)?c:tri(c)}},o));
 F('berries','Berries','berry','#d03050',8,2);F('mango','Mango','mango',['#f0a020','#d06a10','#ffd070'],14,5,{icon:{shape:'mango',cols:['#f0a020','#d06a10','#ffd070'],pal:{g:'#4a9a3a'}}});F('pear','Pear','pear',['#c8d040','#98a428','#e8f070'],12,4,{icon:{shape:'pear',cols:['#c8d040','#98a428','#e8f070'],pal:{g:'#4a9a3a'}}});
 F('apple','Apple','apple','#d83a2a',12,4);
@@ -453,8 +462,13 @@ rc('herders_horn',1,{goat_horn:1,leather:1},'workbench');
 // smelting
 rc('glass',1,{sand:2},'furnace');rc('bricks',1,{clay:2},'furnace');rc('cooked_meat',1,{raw_meat:1},'furnace');rc('cooked_goat',1,{goat_meat:1},'furnace');
 for(const l of['oak_log','birch_log','pine_log','palm_log','jungle_log'])rc('charcoal',1,{[l]:1},'furnace');
+for(const m of['copper','tin','lead','iron','silver','gold'])rc(m+'_ingot',1,{['raw_'+m]:3},'furnace');
+// ore blocks picked up before raw ore existed still smelt
 for(const m of['copper','tin','lead','iron','silver','gold'])rc(m+'_ingot',1,{[m+'_ore']:3},'furnace');
+for(const[m]of RAWS){rc('raw_'+m+'_block',1,{['raw_'+m]:9});rc('raw_'+m,9,{['raw_'+m+'_block']:1})}
 rc('bronze_ingot',3,{copper_ingot:2,tin_ingot:1},'furnace');rc('steel_ingot',1,{iron_ingot:2,coal:2},'furnace');rc('steel_ingot',1,{iron_ingot:2,charcoal:3},'furnace');
+rc('cobalt_ingot',1,{raw_cobalt:4},'forge');rc('mythril_ingot',1,{raw_mythril:4},'forge');rc('adamant_ingot',1,{raw_adamant:5},'forge');
+rc('celestium_ingot',1,{raw_celestium:5,feather:1},'forge');rc('infernite_ingot',1,{raw_infernite:5,ember:2},'forge');
 rc('cobalt_ingot',1,{cobalt_ore:4},'forge');rc('mythril_ingot',1,{mythril_ore:4},'forge');rc('adamant_ingot',1,{adamant_ore:5},'forge');
 rc('celestium_ingot',1,{celestium_ore:5,feather:1},'forge');rc('infernite_ingot',1,{infernite_ore:5,ember:2},'forge');
 rc('lantern',1,{iron_ingot:2,torch:1},'anvil');rc('round_shot',5,{lead_ingot:1},'anvil');rc('mini_ball',3,{lead_ingot:1},'anvil');
@@ -527,9 +541,10 @@ M('trap_jaw_vine','Trap Jaw Vine','trapvine',['#6ab83a','#2e6a1e','#a8e070'],{ic
 M('glow_pod','Glowweed Seed Pod','glowpod',['#ff9a30','#b0541a','#ffe08a']);
 M('bio_oil','Bio-Oil','biooil',['#cfe4ee','#8aa8b8','#ffffff'],{icon:{shape:'biooil',cols:['#cfe4ee','#8aa8b8','#ffffff'],pal:{o:'#ff9a30',f:'#ffd070',w:'#8a5a30'}}});
 I('molotov',{n:'Molotov',type:'throw',molotov:1,stack:20,icon:{shape:'molotov',cols:['#cfe4ee','#8aa8b8','#ffffff'],pal:{o:'#ff9a30',f:'#ffd070',w:'#d8c8a0',r:'#ff5a1a'}}});
-I('grappler',{n:'Grappler',type:'grapple',stack:1,range:13.5,icon:{shape:'grappler',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{w:'#9a6b3f',s:'#a8aeb6',o:'#ff9a30'}}});
+I('grappler',{n:'Grappler',type:'grapple',stack:1,range:13.75,icon:{shape:'grappler',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{w:'#9a6b3f',W:'#6e4a2a',s:'#c8ced6',S:'#8a929c',o:'#ff9a30'}}});
 // ---------------- LOOT ----------------
 export const LOOT={
+ mine:[['raw_copper',3,8],['raw_tin',3,8],['raw_iron',2,5],['coal',4,12],['torch',4,12],['bread',1,3],['jerky',1,3],['rope',8,20],['bandage',1,3,.5],['healing_potion',1,1,.4],['lantern',1,1,.3],['raw_gold',1,3,.18],['bronze_pickaxe',1,1,.16],['iron_pickaxe',1,1,.08]],
  shallow:[['torch',4,10],['rope',10,25],['copper_ingot',3,8],['iron_ingot',2,6],['healing_potion',1,2],['flint_arrow',10,25],['wooden_bow',1,1,.25],['bomb',1,3],['amethyst',1,3],['berries',2,5],['glowshroom',1,3]],
  deep:[['torch',8,15],['silver_ingot',3,8],['gold_ingot',3,6],['healing_potion',2,3],['bomb',2,5],['ruby',1,2],['sapphire',1,2],['cobalt_ingot',2,5,.4],['iron_bow',1,1,.25],['steel_ingot',3,6],['string',3,6]],
  abyss:[['mythril_ingot',3,6],['diamond',1,2],['healing_potion',3,5],['bomb',4,8],['adamant_ingot',2,4,.4],['luminite',3,8],['obsidian',4,10]],

@@ -145,7 +145,7 @@ function sprite(name,pal,key){const k=name+key;let cv=sprCache.get(k);if(cv)retu
  for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++){const ch=m[y][x];if(ch==='.')continue;if(pal[ch]===null)continue;c.fillStyle=pal[ch]||'#f0f';c.fillRect(x*PX2,y*PX2,PX2,PX2)}sprCache.set(k,cv);return cv}
 function tierPal(col){return{a:col,b:shade2(col,.7),c:shade2(col,1.3)}}
 // handle point (in 16px icon space) and the direction from handle to head, per tool shape
-const GRIP={rod:{h:[2,13],a:-0.95},hoe:{h:[2.5,13.5],a:-1.02},pick:{h:[2.5,12.5],a:-0.9},axe:{h:[2.5,9.5],a:-0.57},sword:{h:[3,13],a:-0.79},hammer:{h:[12,11],a:-2.29}};
+const GRIP={grappler:{h:[3,13],a:-0.79},rod:{h:[2,13],a:-0.95},hoe:{h:[2.5,13.5],a:-1.02},pick:{h:[2.5,12.5],a:-0.9},axe:{h:[2.5,9.5],a:-0.57},sword:{h:[3,13],a:-0.79},hammer:{h:[12,11],a:-2.29}};
 function drawCanopy(ctx,cx,cy,a,open,tilt,anchor){const w=4+18*open,h=2+9*open;
  if(anchor){ctx.strokeStyle=`rgba(232,226,210,${.85*a})`;ctx.lineWidth=.6;ctx.beginPath();for(const s of[-1,-.45,.45,1]){ctx.moveTo(cx+s*w*Math.cos(tilt),cy+2+s*w*Math.sin(tilt));ctx.lineTo(anchor.x+s*3,anchor.y)}ctx.stroke()}
  ctx.save();ctx.globalAlpha*=a;ctx.translate(cx,cy);ctx.rotate(tilt);
@@ -191,7 +191,7 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
   if(it&&it.type==='tool'&&it.tool==='bow'){c.save();c.translate(hx,hy+1);c.rotate(-Math.PI/2);c.drawImage(ic,-12,-12,24,24);c.restore()}
   else if(it&&it.type==='gun'){c.save();c.translate(hx,hy);c.rotate(Math.PI/2+(p.recoilT>0?-p.recoilT*.03:0));const sc=1.6;c.drawImage(ic,-it.hold[0]*sc,-it.hold[1]*sc,16*sc,16*sc);
    if(p.gun&&p.gun.mode==='reload'){const pr=1-p.gun.t/p.gun.T,o=Math.sin(pr*Math.PI*6)*4;c.fillStyle='#d8d0bc';c.fillRect(12*sc-it.hold[0]*sc+o,-1.5,10,1.2)}c.restore()}
-  else if(it&&it.type==='tool'&&GRIP[it.icon.shape]){const g=GRIP[it.icon.shape];c.save();c.translate(hx,hy);c.rotate(Math.PI/2-g.a);c.drawImage(ic,-g.h[0]*1.6,-g.h[1]*1.6,16*1.6,16*1.6);c.restore()}
+  else if(it&&(it.type==='tool'||it.type==='grapple')&&GRIP[it.icon.shape]){const g=GRIP[it.icon.shape];c.save();c.translate(hx,hy);c.rotate(Math.PI/2-g.a);c.drawImage(ic,-g.h[0]*1.6,-g.h[1]*1.6,16*1.6,16*1.6);c.restore()}
   else{c.drawImage(ic,hx-5,hy-3,10,10)}}
  c.drawImage(sprite('arm',body,'f'+key),-2,-1);
  c.restore();c.restore()}

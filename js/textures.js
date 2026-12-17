@@ -27,6 +27,7 @@ const ST={
   if(t==='pine'){const off=[r()*8|0,r()*8|0,r()*8|0],kx=1+(r()*5|0),ky=r()<.5?0:3;return g8((x,y)=>{const b=Math.floor(y/3);if(y%3===2)return c[1];if(x===off[b%3])return c[1];if(y===ky&&x===kx)return c[3];if(y===ky&&(x===kx-1||x===kx+1))return c[1];return x%2&&r()<.25?c[2]:c[0]})}
   if(t==='palm'){const off=[r()*8|0,r()*8|0,r()*8|0];return g8((x,y)=>{const b=Math.floor(x/3);if(x%3===2)return c[1];if(y===off[b%3])return c[3];return y%2?c[0]:(r()<.5?c[2]:c[0])})}
   return g8((x,y)=>{const bx=x>>2,by=y>>2,hz=(bx+by)%2===0,lx=x&3,ly=y&3;if((hz&&ly===3)||(!hz&&lx===3))return c[1];return (hz?lx:ly)%2?c[0]:(r()<.4?c[2]:c[0])})},
+ rawblock:(c,r)=>g8((x,y)=>{const n=Math.sin(x*1.9+y*2.7+c[0].length)+Math.sin(x*3.1-y*1.4);return n>1.15?c[2]:n<-.95?c[1]:(r()<.14?c[1]:r()<.08?c[2]:c[0])}),
  metal:(c,r)=>g8((x,y)=>(x===0||y===0)?c[2]:(x===7||y===7)?c[1]:(r()<.1?c[2]:c[0])),
  log:(c,r)=>{const p=[c[1],c[0],c[0],c[2],c[0],c[1],c[0],c[2]];return g8((x,y)=>r()<.08?c[1]:p[x])},
  leaf:(c,r)=>g8(()=>r()<.2?null:pick(r,c)),
@@ -124,6 +125,11 @@ const DET={
  fern:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,13],[5,-1,10],[11,1,10],[3,-1,7],[13,1,7]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.45),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k>2){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
  lily:(c,o,x,y,r)=>{px(c,x,y,'#3a8a3a',2,3,12,2);px(c,x,y,'#4ea24a',3,2,10,1);px(c,x,y,'#2a6a2a',3,5,10,1);px(c,x,y,'#1e4e22',8,3,1,2);if(r()<.45){px(c,x,y,'#f0a0c8',6,0,3,2);px(c,x,y,'#fff0f6',7,0,1,1)}},
  mosscarpet:(c,o,x,y,r)=>{for(let i=0;i<16;i++){const h=1+(r()*3|0);px(c,x,y,i%3?'#4e8a3a':'#3e7430',i,16-h,1,h);if(r()<.18)px(c,x,y,'#7ab85a',i,15-h,1,1)}},
+ timber:(c,o,x,y)=>{px(c,x,y,'#6e4a2a',5,0,6,16);px(c,x,y,'#8a6038',6,0,3,16);px(c,x,y,'#523620',10,0,1,16);for(const k of[3,9,14])px(c,x,y,'#5a3c22',6,k,4,1);px(c,x,y,'#3a3a40',5,2,6,1);px(c,x,y,'#3a3a40',5,12,6,1)},
+ rail:(c,o,x,y)=>{px(c,x,y,'#5a3c22',1,13,3,3);px(c,x,y,'#5a3c22',7,13,3,3);px(c,x,y,'#5a3c22',13,13,3,3);px(c,x,y,'#6a6e76',0,12,16,1);px(c,x,y,'#8a5a3a',0,13,16,1)},
+ minecart:(c,o,x,y)=>{px(c,x,y,'#4a4e56',1,6,14,7);px(c,x,y,'#6a6e76',1,6,14,2);px(c,x,y,'#3a3e46',2,8,12,4);px(c,x,y,'#8a5a3a',2,9,1,3);px(c,x,y,'#8a5a3a',13,9,1,3);
+  px(c,x,y,'#2a2a2e',3,3,10,4);for(const[a,b,cc]of[[4,3,'#d27d46'],[7,2,'#262626'],[10,3,'#b98c6c'],[6,4,'#4a4a4a']])px(c,x,y,cc,a,b,3,2);px(c,x,y,'#1e1e22',3,13,3,3);px(c,x,y,'#1e1e22',10,13,3,3);px(c,x,y,'#6a6e76',4,14,1,1);px(c,x,y,'#6a6e76',11,14,1,1)},
+ cobweb:(c,o,x,y)=>{const w='rgba(235,235,240,.75)';for(let k=0;k<16;k++){px(c,x,y,w,k,k,1,1);px(c,x,y,w,15-k,k,1,1)}px(c,x,y,w,0,7,16,1);px(c,x,y,w,7,0,1,16);for(const r of[3,6])for(let k=-r;k<=r;k++){px(c,x,y,w,7+k,7-r+Math.abs(k)*.5|0,1,1);px(c,x,y,w,7+k,7+r-Math.abs(k)*.5|0,1,1)}},
  gcstem:(c,o,x,y)=>{px(c,x,y,'#b8b0a0',3,0,10,16);px(c,x,y,'#d8d0bc',4,0,3,16);px(c,x,y,'#8e8676',11,0,2,16);for(let k=0;k<16;k+=3)px(c,x,y,'#a49c8a',7+((k*5)%4),k,1,2);px(c,x,y,'#ff9a3a',8,5,1,1);px(c,x,y,'#ff9a3a',5,12,1,1)},
  gcap:(c,o,x,y)=>{px(c,x,y,'#3e2a52',0,0,16,16);px(c,x,y,'#563a6e',0,0,16,9);px(c,x,y,'#6c4a88',0,0,16,3);
   for(const[a,b,s]of[[2,2,3],[9,1,2],[12,5,3],[5,6,2],[1,9,2],[10,10,2]]){px(c,x,y,'#c0601a',a,b,s,s);px(c,x,y,'#ff9a3a',a,b,s-1||1,s-1||1)}
@@ -232,7 +238,7 @@ trapvine:["..........k.",".........kak",".....kk.kak.","....kabkab..","...kab.ak
 glowpod:["............","....kkk.....","...kcaak....","..kcaaabk...","..kaaaabk.k.","...kabbk.kck","....kkk.kabk",".........kk.","...kk.......","..kcak......","..kabk......","...kk......."],
 biooil:["............","...wwwwww...","...kkkkkk...","..kcaaaaak..","..kcooooak..","..kcfooook..","..kcooooak..","..kcfoooak..","..koooooak..","..kbbbbbbk..","...kkkkkk...","............"],
 molotov:["....r.......","...rf.......","....w.......","....w.......","...kkk......","...kck......","..kcaak.....",".kcoooak....",".kcfoook....",".kooooak....",".kbbbbbk....","..kkkkk....."],
-grappler:[".kk.........","kook........","kook........",".kakk.......","..kbak......","...kbak.....","....kssk....",".....kwWk...","......kwWk..",".......kwWk.","........kwk.",".........k.."],
+grappler:["......kkkk..",".....kaccak.",".kk..kakkak.","kack..k.kok.","kaak..kaak..",".kbak.kab...","..kbakab....","...kssak....","..ksSSsk....",".kwWksk.....","kwWk.k......","kkk........."],
 jar:["............","...wwwwww...","...kkkkkk...","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kcaaaaak..","..kaaaaabk..","..kbbbbbbk..","...kkkkkk...","............"],
 drumstick:["............", ".......kkk..", "......kcaak.", ".....kcaaabk", "....kcaaaabk", "....kaaaabk.", "...kkaabbk..", "..kwkkbkk...", ".kwwk.kk....", "kwwk........", ".kk.........", "............"],
 steak:["............", "...kkkkkk...", "..kfcaaaafk.", ".kfaawaaaafk", ".kfaawaaabfk", ".kfwwwwaabfk", ".kfaawaabbfk", "..kfaawbbfk.", "...kffffkk..", "....kkkk....", "............", "............"],
@@ -265,6 +271,7 @@ arrow:["..........kk",".........kck","........kak.",".......kwk..","......kwk...
 helmet:["............","............","...kkkkkk...","..kccaaaak..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkbabk.",".kak....kbk.",".kak....kbk.",".kk......kk.","............","............"],
 chestplate:["............",".kkk....kkk.","kcaakkkkaabk","kaaacaaaaabk","kkaaaaaaabkk",".kcaaaaaabk.",".kaaaaaaabk.",".kaaaaaaabk.",".kbbbbbbbbk.","..kkkkkkkk..","............","............"],
 leggings:["............",".kkkkkkkkk..",".kcaaaaaabk.",".kaaaaaaabk.",".kaabkkaabk.",".kaak..kabk.",".kaak..kabk.",".kaak..kabk.",".kbbk..kbbk.",".kkkk..kkkk.","............","............"],
+rawore:["............","............","....kkk.....","...kccak....","..kcaabakk..","..kaabkcak..",".kcabbkaabk.",".kaaabaabbk.","..kbbbbbbk..","...kkkkkk...","............","............"],
 ingot:["............","............","............","....kkkkkk..","...kcccccak.","..kcaaaaabk.",".kcaaaaabbk.",".kaaaaabbk..",".kbbbbbbk...",".kkkkkkk....","............","............"],
 gem:["............","....kkkk....","...kccaak...","..kcaaaabk..",".kcaaaaaabk.",".kaaaaaaabk.","..kaaaaabk..","...kaaabk...","....kabk....",".....kk.....","............","............"],
 lump:["............","....kkk.....","..kkaaakk...",".kacaaaabk..",".kaaaaaabbk.","kaaacaaaabk.","kaaaaaaabbk.",".kbaaaabbk..","..kkbbbkk...","....kkk.....","............","............"],

@@ -3,6 +3,7 @@ import {World,LAVA} from './world.js';
 import {BID as K,WID,LOOT,SOLID,WETOK} from './data.js';
 import {makeNoise,mulberry32,clamp} from './util.js';
 import {genUndergrowth,ugAt} from './ugen.js';
+import {genMineshafts} from './mgen.js';
 export const BIONAME=['Ocean','Plains','Forest','Desert','Tundra','Jungle','Mountains','Swamp'];
 export const SIZES={small:[7200,900],medium:[12000,1200],large:[18000,1600]};
 const yieldUI=()=>new Promise(r=>setTimeout(r,0));
@@ -146,8 +147,8 @@ export async function generate(seed,W,H,prog){
   setF(cx,gy-11,K.skystone_chest_locked);fillChest(w,cx,gy-11,'sky',r);
   w.castles.push({x:cx,y:gy-2,vault:1,hw,spots:[[cx-4,gy-1],[cx+4,gy-1],[cx-hw-5,gy-1],[cx+hw+5,gy-1]],cd:0})}
  prog(.72,'Building cabins');await yieldUI();
- // ---- underground cabins ----
- for(let k=0;k<W/120;k++){const cw=ri(10,16),ch=6,x0=ri(20,W-40),y0=ri(S+40,LY.hell-20);
+ // ---- underground cabins (below the stone caverns; up there it's mineshafts now) ----
+ for(let k=0;k<W/240;k++){const cw=ri(10,16),ch=6,x0=ri(20,W-40),y0=ri(LY.slate+10,LY.hell-20);
   for(let dx=-1;dx<=cw;dx++)for(let dy=-1;dy<=ch;dy++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const i=idx(X,Y);lq[i]=0;
    if(dy===-1||dy===ch)fg[i]=K.planks;else if(dx===-1||dx===cw)fg[i]=dy>=ch-3?0:K.planks;else{fg[i]=0;bg[i]=WID.wood_wall}}
   const tier=y0>LY.abyss?'abyss':y0>LY.slate?'deep':'shallow';setF(x0+ri(1,cw-2),y0+ch-1,K.chest);
@@ -307,6 +308,8 @@ export async function generate(seed,W,H,prog){
  // the Undergrowth: a vast overgrown hall in the stone caverns of some biomes
  prog(.88,'Growing the Undergrowth');await yieldUI();
  genUndergrowth({w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean,fillChest});
+ // mineshafts: abandoned mining tunnels through the stone caverns
+ genMineshafts({w,W,H,fg,bg,lq,surf,LY,r,ri,fillChest,ugAt});
  // cave decorations: lush jungle caves, ice in the cold, dripstone in patches, mushrooms everywhere
  const freeC=j=>j>0&&j<W*H&&!fg[j]&&!lq[j];
  const hang=(i,L,ids)=>{let n=0;while(n<L&&freeC(i+n*W)&&freeC(i+(n+1)*W))n++;if(!n)return;for(let k=0;k<n;k++)fg[i+k*W]=k===n-1?ids[2]:k===0&&n>1?ids[0]:ids[1]};

@@ -4,6 +4,8 @@ import {iconURL} from './textures.js';
 import {G,addItem,countItem,removeItem,msg,dropItem,defense,hasCleanWater,countIn,removeIn,invCap,packBusy} from './entities.js';
 import {sfx,nowPlaying} from './music.js';
 import {BIONAME} from './worldgen.js';
+import {ugAt} from './ugen.js';
+import {mineAt} from './mgen.js';
 import {zoneAt,coldStage,COLD_NAMES} from './entities.js';
 import {NAMES as WXN,isCold} from './weather.js';
 import {CATS,catOf,recipeUnlocked,markKnown,openIndex,closeIndex,BOOK} from './codex.js';
@@ -102,7 +104,9 @@ export function updateHUD(force){if(!hot)return;const p=G.player;if(!p)return;
  let air='';if(p.air<600){for(let i=0;i<10;i++)air+=`<i class=bub style="opacity:${clamp01(p.air/60-i)}"></i>`}
  const bh=`<div class=hrow title="Health">${h}<span>${Math.ceil(p.hp)}/${p.maxHp}</span></div><div class=hrow title="Food">${fd}<span>${Math.round(p.food)}%</span></div>${air?`<div class=hrow>${air}</div>`:''}`;if(bh!==cache.b){cache.b=bh;bars.innerHTML=bh}
  const W=G.world,tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS),z=zoneAt(tx,ty),depth=ty-W.surf[Math.max(0,Math.min(W.w-1,tx))];
- const zn={sky:'Sky',surface:BIONAME[W.biome[tx]]||'',cave:'Stone Caverns',slate:'Slate Depths',basalt:'Basalt Deep',abyss:'The Abyss',hell:'Underworld'}[z];
+ let zn={sky:'Sky',surface:BIONAME[W.biome[tx]]||'',cave:'Stone Caverns',slate:'Slate Depths',basalt:'Basalt Deep',abyss:'The Abyss',hell:'Underworld'}[z];
+ // the underground's own places get their own names
+ if(W.under&&W.under.length&&ugAt(W,tx,ty))zn='The Undergrowth';else if(W.mines&&W.mines.length&&mineAt(W,tx,ty))zn='Mineshaft';
  const hr=Math.floor((G.time*24+6)%24),mn=Math.floor((G.time*24*60)%60);
  const ih=`<b>${esc(zn)}</b><span>${depth>0?depth+' m deep':Math.max(0,-depth)+' m up'}</span><span>${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')}</span>${G.wx&&G.wx.type&&G.wx.p>.15&&(z==='surface'||z==='sky')?`<span style="color:#b8cce8">${WXN[G.wx.type][isCold(W.biome[tx])?1:0]}</span>`:''}${p.fx&&p.fx.nourish>0?`<span style="color:#ffd070">Nourished ${Math.floor(p.fx.nourish/3600)}:${String(Math.floor(p.fx.nourish/60)%60).padStart(2,'0')}</span>`:''}${p.fx&&p.fx.poison>0?`<span style="color:#9ad040">Poisoned ${Math.ceil(p.fx.poison/60)}s</span>`:''}${cst?`<span style="color:${['','#c8e0f8','#9ac4f4','#7aa8ff'][cst]}">❄ ${COLD_NAMES[cst]}</span>`:''}${p.warm&&p.fx&&p.fx.cold>0?'<span style="color:#ffc070">Warming up</span>':''}${p.crawl?'<span class=np>Crawling</span>':''}${p.fx&&p.fx.fireres>0?`<span style="color:#ffa040">Fire resistance ${Math.floor(p.fx.fireres/3600)}:${String(Math.floor(p.fx.fireres/60)%60).padStart(2,'0')}</span>`:''}${p.regenT>0?`<span style="color:#f08ac0">Regeneration ${Math.ceil(p.regenT/60)}s</span>`:''}${p.potionCD>0?`<span class=np>Potion cooldown ${Math.ceil(p.potionCD/60)}s</span>`:''}<span class=np>♪ ${esc(nowPlaying())}</span>`;if(ih!==cache.i){cache.i=ih;info.innerHTML=ih}
  const mh=G.msgs.map(m=>`<div style="color:${m.c};opacity:${Math.min(1,Math.round(m.life/8)/5)}">${esc(m.t)}</div>`).join('');if(mh!==cache.m){cache.m=mh;msgs.innerHTML=mh}}

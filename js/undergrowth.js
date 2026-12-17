@@ -1,6 +1,6 @@
 // Pixlz — the Undergrowth's life, and fire: lantern flies, ammonites, trap jaws, glowing fish,
 // the Grappler, Molotovs and flames that spread through plants and wood (only on screen)
-import {TS,B,BID,IT,MOB,SOLID} from './data.js';
+import {TS,B,BID,IT,MOB,SOLID,PLAT} from './data.js';
 import {G,spawnMob,hurtMob,hurtPlayer,msg,part,moveEnt,addText} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
@@ -86,17 +86,22 @@ G.ugDie=m=>{if(m.type==='trap_jaw'){if(m.spot)m.spot[2]=G.world.age||1;const h=m
 
 // ---------------- the player: trapped, burning, grappling ----------------
 G.ugMove=p=>{
+ // cobwebs hold you back
+ {const W=G.world;let web=false;for(let ty=T(p.y);ty<=T(p.y+p.h-1)&&!web;ty++)for(let tx=T(p.x);tx<=T(p.x+p.w-1);tx++)if(B[W.get(tx,ty)]&&B[W.get(tx,ty)].web){web=true;break}if(web&&!p.grap){p.vx*=.45;if(p.vy>1.2)p.vy=1.2;if(p.vy<-2.5)p.vy=-2.5;p.fallStart=p.y}}
  if(p.trapped){const m=p.trapped;if(m.dead||!G.mobs.includes(m)){p.trapped=null}else{p.vx=0;if(p.vy<0)p.vy=0;p.x+=((m.x+m.w/2-p.w/2)-p.x)*.5;p.grap=null}}
  const g=p.grap;if(!g)return;
- if(g.st==='out'){g.tx+=g.vx;g.ty+=g.vy;g.d+=Math.hypot(g.vx,g.vy);const id=G.world.get(T(g.tx),T(g.ty));
-  if(SOLID[id]){g.st='pull';g.t=0;sfx('dig',1);for(let i=0;i<4;i++)part(g.tx,g.ty,'#6ab83a',2)}else if(g.d>=g.max){g.st='back'}}
+ if(g.st==='out'){// the tip moves in small steps so it can't slip past a corner
+  for(let s=0;s<3;s++){g.tx+=g.vx/3;g.ty+=g.vy/3;g.d+=Math.hypot(g.vx,g.vy)/3;const id=G.world.get(T(g.tx),T(g.ty));
+   if(hookable(id)){g.st='pull';g.t=0;sfx('dig',1);for(let i=0;i<4;i++)part(g.tx,g.ty,'#6ab83a',2);break}if(g.d>=g.max){g.st='back';break}}}
  else if(g.st==='back'){const hx=p.x+p.w/2,hy=p.y+14,dx=hx-g.tx,dy=hy-g.ty,l=Math.hypot(dx,dy)||1;g.tx+=dx/l*Math.min(l,26);g.ty+=dy/l*Math.min(l,26);if(l<14)p.grap=null}
  else if(g.st==='pull'){g.t++;const cx=p.x+p.w/2,cy=p.y+p.h/2,dx=g.tx-cx,dy=g.ty-cy,l=Math.hypot(dx,dy)||1,sp=Math.min(10,3+g.t*.7);
   p.vx=dx/l*sp;p.vy=dy/l*sp;p.fallStart=p.y;p.climb=false;
   const moved=Math.hypot(p.x-(g.lx||p.x),p.y-(g.ly||p.y));g.lx=p.x;g.ly=p.y;if(g.t>4&&moved<.6)g.stuck=(g.stuck||0)+1;
   if(l<20||g.t>70||g.stuck>4){p.grap=null;p.vx*=.6;p.vy=Math.min(p.vy*.5,-1.5);p.fallStart=p.y}}};
+// it grabs solid blocks, platforms and caps, and tree trunks and stems
+const hookable=id=>{if(!id)return false;if(SOLID[id]||PLAT[id])return true;const b=B[id];return!!(b&&b.tool==='axe'&&!b.deco)};
 // swinging the Grappler throws its vine at what you point at; the first thing in the way is what it grabs
-G.ugGrapple=(p,it,mw)=>{if(p.grap||p.trapped||p.useT>0)return;const hx=p.x+p.w/2,hy=p.y+14,dx=mw.x-hx,dy=mw.y-hy,l=Math.hypot(dx,dy)||1,max=Math.min(it.range*TS,l+10);
+G.ugGrapple=(p,it,mw)=>{if(p.grap||p.trapped||p.useT>0||p.dead)return;const hx=p.x+p.w/2,hy=p.y+14,dx=mw.x-hx,dy=mw.y-hy,l=Math.hypot(dx,dy)||1,max=Math.min(it.range*TS,l+10);
  p.grap={st:'out',tx:hx,ty:hy,vx:dx/l*24,vy:dy/l*24,d:0,max};p.useT=14;p.useDur=14;sfx('cast')};
 
 // ---------------- fire ----------------
@@ -106,8 +111,10 @@ const burnable=id=>{if(!id)return false;const b=B[id];if(!b||b.chest||b.station|
  if(b.leaf||b.tool==='axe')return true;if(!b.solid&&(b.deco==='floor'||b.deco==='ceil')&&!NOBURN.has(b.tx&&b.tx[0]))return true;return id===BID.moss_carpet||id===BID.cactus||!!b.crop};
 function onScreen(x,y){const vw=(G.ugView&&G.ugView.w||60)/2+2,vh=(G.ugView&&G.ugView.h||34)/2+2;for(const q of[G.player,...(G.remotes||[])]){if(!q)continue;if(Math.abs(x-T(q.x+6))<=vw&&Math.abs(y-T(q.y+20))<=vh)return true}return false}
 function lightFire(x,y,ground){const W=G.world;if(x<1||y<1||x>=W.w-1||y>=W.h-1)return;const i=y*W.w+x;if(G.fires.has(i)||isWater(W,x,y))return;const id=W.get(x,y);
- if(burnable(id))G.fires.set(i,{t:150+Math.floor(Math.random()*120),b:1});
- else if(ground&&!SOLID[id]&&(SOLID[W.get(x,y+1)]||burnable(W.get(x,y+1))))G.fires.set(i,{t:300+Math.floor(Math.random()*180),b:0})}
+ if(burnable(id))G.fires.set(i,{t:BURN(),b:1});
+ else if(ground&&!SOLID[id]&&(SOLID[W.get(x,y+1)]||burnable(W.get(x,y+1))))G.fires.set(i,{t:600+Math.floor(Math.random()*300),b:0})}
+// a burning plant or plank takes 7 to 11 seconds to burn away: time enough to douse it
+const BURN=()=>420+Math.floor(Math.random()*240);
 export function ignite(x,y){if(G.net&&G.net.client){G.net.send({t:'ignite',x:Math.round(x),y:Math.round(y)});fizzleFx(x,y);return}igniteHost(x,y)}
 function fizzleFx(x,y){for(let i=0;i<14;i++)G.parts.push({x,y,vx:(Math.random()-.5)*4,vy:-Math.random()*3,c:i%3?'#ff9a3a':'#cfe4ee',life:20+Math.random()*12,g:.15});sfx('boom',.35)}
 export function igniteHost(x,y){const W=G.world,cx=T(x),cy=T(y);fizzleFx(x,y);
@@ -126,7 +133,7 @@ function hostFire(){const W=G.world,F=G.fires;if(!F.size)return;const dead=[];
   if(isWater(W,x,y)||(f.b&&!burnable(W.fg[i]))||(!f.b&&SOLID[W.fg[i]])){dead.push(i);continue}
   if(f.t<=0){dead.push(i);if(f.b){G.noDrops=1;try{W.set(x,y,0)}finally{G.noDrops=0}if(Math.random()<.5)G.parts.push({x:x*TS+8,y:y*TS+6,vx:(Math.random()-.5)*.4,vy:-.5,c:'#5a5450',life:60,max:60,smoke:1,s:4,g:-.004})}continue}
   // flames reach to touching plants and wood, but only where someone can see
-  if((G.tick+i)%20===0){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(F.has(j)||!burnable(W.fg[j]))continue;if(Math.random()<(dy<0?.5:.3)&&onScreen(X,Y))F.set(j,{t:150+Math.floor(Math.random()*120),b:1})}}}
+  if((G.tick+i)%40===0){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(F.has(j)||!burnable(W.fg[j]))continue;if(Math.random()<(dy<0?.3:.15)&&onScreen(X,Y))F.set(j,{t:BURN(),b:1})}}}
  for(const i of dead)F.delete(i);
  if(G.tick%8===0){for(const m of G.mobs)if(!m.dead&&!m.burn&&touchesFire(m.x,m.y,m.w,m.h))setBurn(m);const r=G.remotes&&G.remotes[0];if(r&&!r.dead&&!r._burnSent&&touchesFire(r.x,r.y,12,40)){r._burnSent=60;burnPlayer(r)}if(r&&r._burnSent>0)r._burnSent-=8}}
 function burnTick(){const W=G.world;
@@ -170,8 +177,10 @@ G.ugMob=(ctx,m,c,w,h,X)=>{const t=m.t;
    for(let k=0;k<3;k++){R(ctx,wt,-7+k*2,2,1,1);R(ctx,wt,3+k*2,2,1,1)}}
   else{// snapped shut: two jaws upright, teeth meshed
    R(ctx,c(lg),-6,-4,5,9);R(ctx,c(lg),1,-4,5,9);R(ctx,c(dg),-6,-4,1,9);R(ctx,c(dg),5,-4,1,9);R(ctx,org,-1,-2,2,6);for(let k=0;k<4;k++){R(ctx,wt,-1,-3+k*2,1,1);R(ctx,wt,0,-2+k*2,1,1)}
-   if(m.slash>0){// vines lash out from both sides
-    const s=m.slashSide||1,k=1-m.slash/14;ctx.strokeStyle=c(dg);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s*7,5);ctx.quadraticCurveTo(s*(10+k*10),-10-k*8,s*(4+k*6),-18-k*6);ctx.stroke();ctx.strokeStyle=c(lg);ctx.lineWidth=1;ctx.stroke()}}
+   // its vines stay up on both sides, swaying, and one lashes in when it strikes
+   for(const s of[-1,1]){const lash=m.slash>0&&(m.slashSide||1)===s?Math.sin((1-m.slash/14)*Math.PI):0,sw=Math.sin(t*.09+s)*2,tx=s*(13+sw)-s*lash*9,ty=-22-lash*6+Math.cos(t*.07+s)*2;
+    ctx.strokeStyle=c(dg);ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(s*7,6);ctx.quadraticCurveTo(s*(17+sw),-6,tx,ty);ctx.stroke();ctx.strokeStyle=c(lg);ctx.lineWidth=1;ctx.stroke();
+    R(ctx,c(lg),s*(15+sw)-1,-4,2,2);R(ctx,c(dg),tx-1.5,ty-1.5,3,3);R(ctx,org,tx-.5,ty-.5,1,1)}}
   return true}
  return false};
 // fires, the Grappler's vine and glowing creature halos
