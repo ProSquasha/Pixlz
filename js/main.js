@@ -282,3 +282,6 @@ function startIntro(){menu.className='';menu.innerHTML='';state='cine';initAudio
 state='splash';menu.className='on';menu.innerHTML=`<div class="card splash">${LOGO}<p class=begin>Click or press any key to begin</p></div>`;
 addEventListener('keydown',e=>{if(state==='splash'){e.preventDefault();startIntro()}});
 window.PX={WX,setWeather,wb:BID.workbench,keys:BLOCK_KEYS,v1:LEGACY_ORDERS.v1,get PERF(){return PERF},spawnMob,oreIds:Object.fromEntries(B.filter(b=>b.tx&&(b.tx[0]==='ore'||b.tx[0]==='gemore')).map(b=>[b.id,b.k])),G,newWorld,saveGame,cam,input,setMusic,logIds:B.filter(b=>b.log).map(b=>b.id)};
+// title screen credit, bottom left
+{const c=document.createElement('div');c.id='credit';c.textContent='Debugging assisted by Claude Code.';document.body.appendChild(c);
+ const st=document.createElement('style');st.textContent="#credit{position:fixed;left:14px;bottom:10px;font:14px 'Pixelify Sans',monospace;color:rgba(255,236,210,.75);text-shadow:0 1px 2px rgba(0,0,0,.6);z-index:30;pointer-events:none;display:none}body.menubg #credit{display:block}";document.head.appendChild(st)}

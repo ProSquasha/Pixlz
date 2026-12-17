@@ -261,6 +261,10 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
   R(ctx,c(sk),-4,1,9,9);R(ctx,'#200',2,4,2,2);if(m.type==='skeleton')R(ctx,'#200',-1,4,2,2);R(ctx,c(sk),1,12,9,3);break}
  case'deer':{const mv=Math.abs(m.vx)>.3,lg=mv?Math.sin(m.t*(m.st==='flee'||m.st==='charge'?.5:.25))*2.5:0,hd=m.eat?5:0,b=c('#9a6a3e'),dk=c('#6a4626'),lt=c('#d8b888');
   R(ctx,dk,X+3+lg,h-9,2,9);R(ctx,dk,X+7-lg,h-9,2,9);R(ctx,dk,X+15+lg,h-9,2,9);R(ctx,dk,X+18-lg,h-9,2,9);R(ctx,b,X+1,h-17,21,9);R(ctx,lt,X+4,h-10,15,2);R(ctx,c('#ffffff'),X-1,h-17,3,4);
+  if(m.eat){// grazing: the neck reaches forward and down, muzzle in the grass
+   R(ctx,b,X+19,h-17,5,4);R(ctx,b,X+21,h-14,5,4);R(ctx,b,X+23,h-11,4,3);R(ctx,b,X+25,h-9,5,6);R(ctx,b,X+26,h-4,4,4);R(ctx,c('#3a2a1a'),X+27,h-2,2,2);R(ctx,'#100808',X+28,h-7,1,1);R(ctx,dk,X+23,h-11,2,2);
+   if(m.male){const a=c('#d8c8a0');R(ctx,a,X+25,h-14,1,5);R(ctx,a,X+23,h-16,1,3);R(ctx,a,X+23,h-14,3,1);R(ctx,a,X+27,h-15,1,3);R(ctx,a,X+26,h-13,2,1)}
+   else{for(const[a2,b2]of[[5,h-15],[10,h-14],[14,h-15]])R(ctx,c('#e8d8b8'),X+a2,b2,1,1)}break}
   R(ctx,b,X+18,h-22+hd,4,8);R(ctx,b,X+19,h-25+hd,7,5);R(ctx,c('#3a2a1a'),X+25,h-23+hd,2,2);R(ctx,'#100808',X+22,h-24+hd,1,1);R(ctx,dk,X+18,h-27+hd,2,3);
   if(m.male){const a=c('#d8c8a0');R(ctx,a,X+19,h-31+hd,1,5);R(ctx,a,X+17,h-34+hd,1,4);R(ctx,a,X+20,h-34+hd,1,3);R(ctx,a,X+18,h-31+hd,3,1);R(ctx,a,X+22,h-32+hd,1,3);R(ctx,a,X+21,h-35+hd,1,3);R(ctx,a,X+23,h-35+hd,1,3)}
   else{for(const[a2,b2]of[[5,h-15],[10,h-14],[14,h-15]])R(ctx,c('#e8d8b8'),X+a2,b2,1,1)}break}
