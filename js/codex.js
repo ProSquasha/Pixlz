@@ -1,5 +1,5 @@
 // Pixlz — recipe categories, recipe unlocks, and the Index (creature log + tech tree)
-import {IT,R,MOB,B,ANYNAME,TS} from './data.js';
+import {IT,R,MOB,B,ANYNAME,TS,TIERS} from './data.js';
 import {iconURL,blockIconURL,treeIconURL} from './textures.js';
 import {BID} from './data.js';
 import {G} from './entities.js';
@@ -46,11 +46,14 @@ export function codexTick(cursor){const p=G.player,W=G.world;if(!p||!W)return;
  if(G.tick%60===0)floraScan();
  for(const m of G.mobs){if(m.dead||seen.includes(m.type)||!MOB[m.type])continue;if(Math.hypot(m.x+m.w/2-(p.x+p.w/2),m.y+m.h/2-(p.y+p.h/2))>12*TS)continue;seen.push(m.type);toast('book',`New Index entry: ${MOB[m.type].n}`,'mob')}}
 
+import {setJournalToast} from './journal.js';
+setJournalToast(t=>toast('journal',t,'mob'));
 // ---------------- side notices ----------------
 let tbox=null;
 export function toast(icon,text,kind){if(!tbox){tbox=document.createElement('div');tbox.id='toasts';document.body.appendChild(tbox)}
- const el=document.createElement('div');el.className='toast '+kind;el.innerHTML=`<span class=ti>${icon==='book'?BOOK:'!'}</span><span>${esc(text)}</span>`;tbox.appendChild(el);
+ const el=document.createElement('div');el.className='toast '+kind;el.innerHTML=`<span class=ti>${icon==='book'?BOOK:icon==='journal'?JBOOK:'!'}</span><span>${esc(text)}</span>`;tbox.appendChild(el);
  setTimeout(()=>el.classList.add('out'),3600);setTimeout(()=>el.remove(),4200);while(tbox.children.length>4)tbox.firstChild.remove()}
+export const JBOOK=`<svg class=bookico viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="8" height="10" fill="#7a4a2a"/><rect x="2" y="1" width="2" height="10" fill="#4a2a14"/><rect x="9" y="2" width="1" height="8" fill="#efe0b6"/><rect x="5" y="3" width="3" height="1" fill="#c8955a"/><rect x="5" y="5" width="3" height="1" fill="#c8955a"/><rect x="7" y="8" width="1" height="4" fill="#a82a2a"/><rect x="2" y="10" width="8" height="1" fill="#2e1a0a"/></svg>`;
 export const BOOK=`<svg class=bookico viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="8" height="10" fill="#2e7a3a"/><rect x="2" y="1" width="2" height="10" fill="#1e5a28"/><rect x="4" y="2" width="5" height="1" fill="#6ac87a"/><rect x="9" y="2" width="1" height="8" fill="#e8e0c8"/><rect x="5" y="5" width="3" height="2" fill="#ffd23a"/><rect x="2" y="10" width="8" height="1" fill="#143e1c"/></svg>`;
 
 // ---------------- creature lore ----------------
@@ -191,10 +194,36 @@ function nodeHTML(k,lvl){const kids=(TREE.kids.get(k)||[]).slice().sort((a,b)=>(
  return`<li>${row}${kids.length?`<ul>${kids.map(c=>nodeHTML(c,lvl+1)).join('')}</ul>`:''}</li>`}
 function stationName(s){return{workbench:'a Workbench',furnace:'a Furnace',anvil:'an Anvil',forge:'a Forge',star_altar:'a Star Altar',prep_table:'a Prep Table'}[s]||s}
 
+// ---------------- crafting stations and the pickaxe ladder ----------------
+const STATIONS=[
+ ['workbench','The heart of any camp. Turns wood into planks, tools, weapons, furniture, walls, chests and doors, and builds the other stations.'],
+ ['prep_table','A kitchen counter. Cooks real meals from meat, fish, vegetables and fruit, and prepares fish straight from a bucket.'],
+ ['furnace','Melts raw ore into ingots, bakes clay into bricks, sand into glass, and cooks meat over the fire.'],
+ ['anvil','Hammers copper, bronze, iron and gold ingots into stronger pickaxes, axes, swords and armor.'],
+ ['forge','A hotter, heavier furnace. Gets more ingots out of raw ore, makes steel, and works the deep metals: steel, cobalt, mythril and adamant.'],
+ ['star_altar','An altar for the rarest materials. Shapes celestium and infernite, the strongest metals there are.']];
+const MINE_SKIP=/statue|warp_pillar|chest|^raw_|bricks|carved|^obsidian_bricks|spikes|stalact|stalag|icicle|ice_spike|block$|_altar|anvil|forge|furnace/;
+function stationsHTML(){
+ const cards=STATIONS.map(([k,d])=>{const u=has(k),r=R.find(q=>q.out===k),n=R.filter(q=>q.st===k).length;
+  const made=r?Object.entries(r.inp).map(([i,c])=>`${c} ${has(i)||u?esc(ANYNAME[i]||IT[i]?.n||i):'???'}`).join(', ')+(r.st!=='none'?' at '+esc(stationName(r.st)):''):'';
+  const ex=u?R.filter(q=>q.st===k&&recipeUnlocked(q)).slice(0,6).map(q=>`<img src="${iconURL(q.out)}" alt="" title="${esc(IT[q.out]?.n||q.out)}">`).join(''):'';
+  return`<div class="cx-st${u?'':' lk'}"><span class="tn-ic${u?'':' lk'}" style="width:48px;height:48px;flex:none"><img src="${iconURL(k)}" alt="" style="width:48px;height:48px">${u?'':'<b>?</b>'}</span><div><h3>${u?esc(IT[k].n):'???'}</h3>
+   <p>${u?esc(d):'Not built yet. Its recipe shows here once you have the materials.'}</p><p class=mut>Built from ${made}</p>${u?`<p class=mut>${n} recipes${ex?' · '+ex:''}</p>`:''}</div></div>`}).join('');
+ // which pickaxe breaks what: each tier, and the rock and ore it opens up
+ const rows=TIERS.map((t,i)=>{const pk=t.k+'_pickaxe',u=has(pk),prev=i?TIERS[i-1].p:0,same=i&&t.p===prev;
+  const seenN=new Set(),blocks=same?[]:B.filter(b=>b&&b.k&&b.p===t.p&&b.p>0&&!MINE_SKIP.test(b.k)&&b.n&&!seenN.has(b.n)&&seenN.add(b.n));
+  const names=blocks.map(b=>`<span class=mn><img src="${blockIconURL(BID[b.k])}" alt="">${esc(b.n)}</span>`).join('');
+  return`<tr class="${u?'':'lk'}"><td><span class=tn><span class=tn-ic><img src="${iconURL(pk)}" alt=""></span>${esc(t.n)}${u?'':' <small class=mut>(not made yet)</small>'}</span></td><td>${esc(stationName(t.st).replace(/^an? /,''))}</td>
+   <td>${same?`<span class=mut>Same as ${esc(TIERS[i-1].n)}: breaks it faster</span>`:names||(i?'<span class=mut>Nothing new: the strongest pickaxes, and the fastest digging</span>':'<span class=mut>Dirt, sand, wood and other soft blocks</span>')}</td></tr>`}).join('');
+ return`<p class=mut>Every station unlocks its own recipes. Stand near one while crafting to use it.</p><div class=cx-sts>${cards}</div>
+  <h2 class=cx-h>Pickaxe ladder</h2><p class=mut>A pickaxe breaks anything on its own row and every row above it. Rock that's too hard still breaks, slowly, but drops nothing.</p>
+  <table class=cx-tier><tr><th>Pickaxe</th><th>Made at</th><th>Can now mine</th></tr>${rows}</table>`}
+
 // ---------------- the Index window ----------------
 let box=null,tab='mobs',sel=null,fsel=null;
 export const indexOpen=()=>!!box&&!box.classList.contains('hidden');
-export function openIndex(){if(!box){box=document.createElement('div');box.id='codex';box.className='hidden';document.body.appendChild(box);
+const CX_CSS='.cx-sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;margin:10px 0 18px}.cx-st{display:flex;gap:12px;padding:12px;background:#211a36;border:2px solid #3a3058}.cx-st.lk{background:#17122a;color:#6a6282}.cx-st h3{margin:0 0 4px;font-size:17px}.cx-st p{margin:0 0 5px;font-size:14px;line-height:1.4}.cx-st .mut img{width:20px;height:20px;image-rendering:pixelated;vertical-align:middle;margin-right:2px}.cx-h{font-size:19px;margin:6px 0 4px}.cx-tier{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.cx-tier th{text-align:left;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:2px solid #3a3058}.cx-tier td{padding:7px 8px;border-bottom:1px solid #2e2648;vertical-align:top}.cx-tier td:first-child{white-space:nowrap}.cx-tier tr.lk td:first-child{color:#8a82a2}.cx-tier .mn{display:inline-flex;align-items:center;gap:4px;margin:0 10px 4px 0;white-space:nowrap}.cx-tier .mn img{width:18px;height:18px;image-rendering:pixelated}';
+export function openIndex(){if(!box){const st=document.createElement('style');st.textContent=CX_CSS;document.head.appendChild(st);box=document.createElement('div');box.id='codex';box.className='hidden';document.body.appendChild(box);
   box.addEventListener('mousedown',e=>{e.stopPropagation();const t=e.target.closest('[data-ct]');if(t){tab=t.dataset.ct;render();return}const m=e.target.closest('[data-mob]');if(m){sel=m.dataset.mob;render();return}const fl=e.target.closest('[data-fl]');if(fl){fsel=fl.dataset.fl;render();return}if(e.target.closest('[data-cx]'))closeIndex()});
   box.addEventListener('wheel',e=>e.stopPropagation(),{passive:true})}
  box.classList.remove('hidden');sfx('click');render()}
@@ -215,7 +244,8 @@ function render(){const seen=new Set(G.stats.seen||[]),types=Object.keys(MOB),fo
   let det='<p class=mut>Walk near a tree or plant to add it to the Index.</p>';const f=FLORA.find(x=>x[0]===fsel);
   if(f)det=`<div class=cx-head><img src="${floraIcon(f)}" alt="" class="${f[2]}"><div><h2>${esc(f[1])}</h2><span class="cx-tag passive">${f[2]==='tree'?'Tree':'Plant'}</span></div></div><dl><dt>Found in</dt><dd>${esc(f[4])}</dd></dl><p class=lore>${esc(f[5])}</p>`;
   body=`<div class=cx-mobs><div class=cx-grid>${grid}</div><div class=cx-det>${det}</div></div>`}
+ else if(tab==='stations')body=stationsHTML();
  else body=`<p class=mut>Raw materials run down the left; follow each line right to see what they turn into. Gray entries marked ? are still locked: pick up their ingredients to reveal them. Hover an entry to see its recipe.</p><div class=htwrap><ul class=htree>${TREE.roots.map(k=>nodeHTML(k,0)).join('')}</ul></div>`;
  const sc=box.querySelector('.cx-body')?.scrollTop||0;
- box.innerHTML=`<div class=cx-top><h1>${BOOK} Index</h1><div class=tabs><button data-ct=mobs class="${tab==='mobs'?'on':''}">Creatures <small>${found}/${types.length}</small></button><button data-ct=flora class="${tab==='flora'?'on':''}">Flora <small>${(G.stats.flora||[]).length}/${FLORA.length}</small></button><button data-ct=tree class="${tab==='tree'?'on':''}">Tech Tree <small>${unl}/${R.length}</small></button></div><button class=cx-x data-cx aria-label="Close">✕</button></div><div class=cx-body>${body}</div>`;
+ box.innerHTML=`<div class=cx-top><h1>${BOOK} Index</h1><div class=tabs><button data-ct=mobs class="${tab==='mobs'?'on':''}">Creatures <small>${found}/${types.length}</small></button><button data-ct=flora class="${tab==='flora'?'on':''}">Flora <small>${(G.stats.flora||[]).length}/${FLORA.length}</small></button><button data-ct=stations class="${tab==='stations'?'on':''}">Stations <small>${STATIONS.filter(s=>has(s[0])).length}/${STATIONS.length}</small></button><button data-ct=tree class="${tab==='tree'?'on':''}">Tech Tree <small>${unl}/${R.length}</small></button></div><button class=cx-x data-cx aria-label="Close">✕</button></div><div class=cx-body>${body}</div>`;
  box.querySelector('.cx-body').scrollTop=sc}

@@ -37,7 +37,8 @@ const SKY=[[0,['#f2a46e','#7aa6e0']],[.05,['#6aaaf0','#c4e4ff']],[.45,['#5a9ae8'
 function mix(a,b,t){const pa=parseInt(a.slice(1),16),pb=parseInt(b.slice(1),16);const r=lerp(pa>>16,pb>>16,t)|0,g=lerp(pa>>8&255,pb>>8&255,t)|0,bl=lerp(pa&255,pb&255,t)|0;return`rgb(${r},${g},${bl})`}
 function skyCols(t){for(let i=0;i<SKY.length-1;i++){const[a,ca]=SKY[i],[b,cb]=SKY[i+1];if(t>=a&&t<=b){const f=(t-a)/(b-a);return[mix(ca[0],cb[0],f),mix(ca[1],cb[1],f)]}}return SKY[0][1]}
 export function dayLight(){const t=G.time;const s=Math.sin(t*Math.PI*2);return clamp(clamp(.22+s*1.4,.22,1)*(1-WX.d*.7)+WX.flash*.6,.15,1)}
-export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z=cam.z,t=G.time,day=dayLight();
+export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong mustn't leave the canvas blending to white forever
+ ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.filter='none';const W=G.world,p=G.player,z=cam.z,t=G.time,day=dayLight();
  const vw=W_/z,vh=H_/z,left=cam.x-vw/2,top=cam.y-vh/2;
  // sky + biome backdrop (pixel art, see backdrop.js)
  ctx.setTransform(dpr,0,0,dpr,0,0);const[sc0,sc1]=skyCols(t);
@@ -94,7 +95,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
    if(lightVer!==G._lightVer){lightVer=G._lightVer;const d=lightImg.data,Lb=W.light;for(let i=0;i<lw*lh;i++){const v=Lb[i];const a=v>=1?0:v<=0?255:LUT[(v*255)|0];const o=i*4;d[o]=4;d[o+1]=3;d[o+2]=8;d[o+3]=a}lightCx.putImageData(lightImg,0,0)}
    ctx.imageSmoothingEnabled=true;ctx.drawImage(lightCv,LR.rx*TS,LR.ry*TS,lw*TS,lh*TS);ctx.imageSmoothingEnabled=false}}
  // coloured glow from fairy jars, and the fairies themselves, laid over the lighting
- ctx.globalCompositeOperation='lighter';
+ ctx.globalCompositeOperation='lighter';try{
  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const b=B[W.fg[ty*W.w+tx]];if(!b||!b.jarCol)continue;const X=tx*TS+8,Y=ty*TS+10,f=.85+.15*Math.sin(G.tick*.07+tx);const g=ctx.createRadialGradient(X,Y,1,X,Y,TS*4.5);g.addColorStop(0,b.jarCol+'99');g.addColorStop(.35,b.jarCol+'3a');g.addColorStop(1,b.jarCol+'00');ctx.globalAlpha=f;ctx.fillStyle=g;ctx.fillRect(X-TS*4.5,Y-TS*4.5,TS*9,TS*9);ctx.globalAlpha=1;ctx.fillStyle=b.jarCol;ctx.fillRect(X-1,Y-1,2,2)}
  // tinted torches: a soft wash of their colour around the flame
  const tglow=(X,Y,col,R,a)=>{const g=ctx.createRadialGradient(X,Y,1,X,Y,R);g.addColorStop(0,col+'66');g.addColorStop(.4,col+'26');g.addColorStop(1,col+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-R,Y-R,R*2,R*2);ctx.globalAlpha=1};
@@ -109,7 +110,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+p.face*8,p.y+(h===p.inv[p.sel]?14:18),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
  ugGlow(ctx);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
- ctx.globalCompositeOperation='source-over';
+ }catch(e){console.error(e)}finally{ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
  drawBolt(ctx);drawCaveDrips(ctx);
  // statue eyes in the ruins glow through the darkness once the urns are lit
  for(const R2 of W.ruins){if(R2.state<1)continue;const[hx,hy]=R2.head;if(W.get(hx,hy)!==BID.statue_head_lit)continue;if(hx<tx0-2||hx>tx1+2||hy<ty0-2||hy>ty1+2)continue;const X=hx*TS,Y=hy*TS,f=.6+.4*Math.sin(G.tick*.12);ctx.fillStyle='#ff3020';ctx.fillRect(X+5,Y+7,2,1);ctx.fillRect(X+9,Y+7,2,1);ctx.globalAlpha=.3*f;ctx.fillRect(X+3,Y+5,10,5);ctx.globalAlpha=1}

@@ -204,7 +204,7 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
   ctx.strokeStyle='#2e6a1e';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(hx,hy);for(let k=1;k<=n;k++){const t=k/n,wv=Math.sin(t*9+G.tick*.4)*(g.st==='pull'?.6:2)*(1-t);ctx.lineTo(hx+dx*t-dy/l*wv,hy+dy*t+dx/l*wv)}ctx.stroke();ctx.strokeStyle='#8ad04a';ctx.lineWidth=1;ctx.stroke();
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}
 // coloured halos for glowing creatures, laid over the lighting
-export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark)continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
+export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
   const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,m.d.glow+'88');g.addColorStop(.4,m.d.glow+'30');g.addColorStop(1,m.d.glow+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
  const W=G.world;if(!W)return;for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0,X=x*TS+8,Y=y*TS+8,Rr=34+Math.sin(G.tick*.2+i)*3;if(Math.abs(X-G.player.x)>900||Math.abs(Y-G.player.y)>600)continue;const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,'#ff8a2a40');g.addColorStop(1,'#ff8a2a00');ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2)}}
 export {ugAt};

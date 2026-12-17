@@ -9,7 +9,8 @@ import {mineAt} from './mgen.js';
 import {coords} from './map.js';
 import {zoneAt,coldStage,COLD_NAMES} from './entities.js';
 import {NAMES as WXN,isCold} from './weather.js';
-import {CATS,catOf,recipeUnlocked,markKnown,openIndex,closeIndex,BOOK} from './codex.js';
+import {CATS,catOf,recipeUnlocked,markKnown,openIndex,closeIndex,BOOK,JBOOK} from './codex.js';
+import {toggleJournal,journalNew} from './journal.js';
 export const UI={open:false,cursor:null,trash:null,filter:'can',cat:'all',search:'',hoverPanel:false};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,7 +22,7 @@ export function buildUI(){
  cur=document.createElement('div');cur.id='cur';document.body.appendChild(cur);
  tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
  hot.addEventListener('mousedown',e=>{const el=e.target.closest('.slot');if(!el)return;e.stopPropagation();e.preventDefault();if(UI.open){slotDown(e,el);return}G.player.sel=+el.dataset.i;updateHUD(true)});
- inv.addEventListener('mousedown',e=>{e.stopPropagation();const el=e.target.closest('.slot');if(el){e.preventDefault();slotDown(e,el);return}const r=e.target.closest('[data-r]');if(r){e.preventDefault();craft(+r.dataset.r,e.shiftKey);return}const f=e.target.closest('[data-f]');if(f){UI.filter=f.dataset.f;refreshInv();return}const cb=e.target.closest('[data-c]');if(cb){UI.cat=cb.dataset.c;refreshInv();return}if(e.target.closest('[data-a=index]')){e.preventDefault();openIndex()}});
+ inv.addEventListener('mousedown',e=>{e.stopPropagation();const el=e.target.closest('.slot');if(el){e.preventDefault();slotDown(e,el);return}const r=e.target.closest('[data-r]');if(r){e.preventDefault();craft(+r.dataset.r,e.shiftKey);return}const f=e.target.closest('[data-f]');if(f){UI.filter=f.dataset.f;refreshInv();return}const cb=e.target.closest('[data-c]');if(cb){UI.cat=cb.dataset.c;refreshInv();return}if(e.target.closest('[data-a=index]')){e.preventDefault();openIndex()}if(e.target.closest('[data-a=journal]')){e.preventDefault();toggleJournal(true)}});
  inv.addEventListener('contextmenu',e=>e.preventDefault());hot.addEventListener('contextmenu',e=>e.preventDefault());
  inv.addEventListener('input',e=>{if(e.target.id==='srch'){UI.search=e.target.value.toLowerCase();refreshCraft()}});
  for(const el of[hot,inv]){el.addEventListener('mouseenter',()=>UI.hoverPanel=true);el.addEventListener('mouseleave',()=>{UI.hoverPanel=false;tip.style.display='none'})}
@@ -94,7 +95,7 @@ export function toggleInv(force){UI.open=force!==undefined?force:!UI.open;inv.cl
  else sfx('click');refreshAll()}
 export function refreshAll(){if(UI.open)refreshInv();updateHUD(true);cur.innerHTML=UI.cursor?`<img src="${iconURL(UI.cursor.k)}" alt=""><span>${UI.cursor.n>1?UI.cursor.n:''}</span>`:'';cur.style.display=UI.cursor?'block':'none'}
 export function refreshInv(){const p=G.player;const scroll=$('#craft')?$('#craft').scrollTop:0;
- inv.innerHTML=`<div class=col><h3>Inventory${invCap(p)>40?' <small>backpack +20</small>':''}<button class=bookbtn data-a=index title="Index: creatures and tech tree" aria-label="Open the Index">${BOOK}</button></h3><div class=grid10>${p.inv.slice(0,invCap(p)).map((s,i)=>slot(s,'inv',i,i<10?'hb'+(i===p.sel?' sel':''):i>=40?'pk':'')).join('')}</div>
+ inv.innerHTML=`<div class=col><h3>Inventory${invCap(p)>40?' <small>backpack +20</small>':''}<button class=bookbtn data-a=index title="Index: creatures, flora, stations and tech tree" aria-label="Open the Index">${BOOK}</button><button class="bookbtn jbtn" data-a=journal title="Journal (J)" aria-label="Open the Journal" style="background:#4a2e18;border-color:#8a5a30;position:relative">${JBOOK}${journalNew()?'<i style="position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:#e8483a;border:1px solid #2e1a0a"></i>':''}</button></h3><div class=grid10>${p.inv.slice(0,invCap(p)).map((s,i)=>slot(s,'inv',i,i<10?'hb'+(i===p.sel?' sel':''):i>=40?'pk':'')).join('')}</div>
  <div class=row2><div><h3>Armor <small>${defense(p)} defense</small></h3><div class=armor>${p.armor.slice(0,3).map((s,i)=>slot(s,'armor',i,'ar'+i)).join('')}</div></div><div><h3>Equipment</h3>${slot(p.armor[3],'armor',3,'ar3')}</div><div><h3>Off-hand</h3>${slot(p.armor[4],'armor',4,'ar4')}</div><div><h3>Trash</h3>${slot(UI.trash,'trash',0,'trash')}</div></div>
  ${G.openChest?`<h3>Chest</h3><div class=grid10>${G.openChest.slots.map((s,i)=>slot(s,'chest',i)).join('')}</div>`:''}
  <p class=hint>Click to pick up, right click to split, Shift+click to move fast. Click outside to drop.</p></div>

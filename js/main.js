@@ -17,6 +17,7 @@ G.rideStep=rideStep;G.mineBoat=mineBoat;
 import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
 import {ugTick,ugLights} from './undergrowth.js';
 import {mapTick,toggleMap,mapOpen,packSeen,unpackSeen} from './map.js';
+import {journalTick,toggleJournal,journalOpen} from './journal.js';
 import {NET,MAXP,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround,netTp,myNetName,players,pingOf,kick} from './net.js';
 G.netLq=noteLq;
 const C=document.getElementById('c'),ctx=C.getContext('2d');let VW=0,VH=0,DPR=1;
@@ -31,7 +32,7 @@ buildAtlases();
 const SLOTS=[1,2,3],KEY=(n,k)=>n===1?k:k+n;
 async function slotMeta(n){try{return await dbGet(KEY(n,'meta'))||null}catch(e){return null}}
 function ago(t){if(!t)return'';const s=(Date.now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return Math.floor(s/86400)+' d ago'}
-const CONTROLS=`<details><summary>Controls</summary><div class=keys><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>W</kbd>/<kbd>Space</kbd> jump, swim, climb rope</span><span><kbd>S</kbd> drop through platforms</span><span>Left click: mine, place, attack, use</span><span>Right click: open chests, doors, beds</span><span><kbd>1</kbd>–<kbd>0</kbd> / wheel: hotbar</span><span><kbd>E</kbd> inventory &amp; crafting</span><span><kbd>Q</kbd> drop item</span><span><kbd>R</kbd> reload gun</span><span><kbd>C</kbd> crawl / stand</span><span><kbd>+</kbd><kbd>−</kbd> zoom</span><span><kbd>Esc</kbd> pause</span></div></details>`;
+const CONTROLS=`<details><summary>Controls</summary><div class=keys><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>W</kbd>/<kbd>Space</kbd> jump, swim, climb rope</span><span><kbd>S</kbd> drop through platforms</span><span>Left click: mine, place, attack, use</span><span>Right click: open chests, doors, beds</span><span><kbd>1</kbd>–<kbd>0</kbd> / wheel: hotbar</span><span><kbd>E</kbd> inventory &amp; crafting</span><span><kbd>Q</kbd> drop item</span><span><kbd>R</kbd> reload gun</span><span><kbd>C</kbd> crawl / stand</span><span><kbd>M</kbd> map</span><span><kbd>J</kbd> journal</span><span><kbd>Y</kbd> player list (co-op)</span><span><kbd>+</kbd><kbd>−</kbd> zoom</span><span><kbd>Esc</kbd> pause</span></div></details>`;
 const LOGO=`<h1 class=logo>${'PIXLZ'.split('').map((c,i)=>`<span style="--d:${i}">${c}</span>`).join('')}</h1><p class=tag>Dig Deep. Build High.</p>`;
 const escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // rename a saved world: the name turns into a text box; Enter or clicking away saves it, Escape cancels
@@ -171,12 +172,13 @@ addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
  if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
 addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;
  if(['Space','KeyW','KeyA','KeyS','KeyD','Tab'].includes(k))e.preventDefault();initAudio();
- if(k==='Escape'){if(mapOpen()){toggleMap(false);return}if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
+ if(k==='Escape'){if(journalOpen()){toggleJournal(false);return}if(mapOpen()){toggleMap(false);return}if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
  if(!input.keys[k]){if(k==='KeyW'||k==='Space')input.jump=true;if(k==='Space')input.space=true;if(k==='KeyS')input.dropTap=true}
  input.keys[k]=true;
  if(k==='KeyE'||k==='KeyI'||k==='Tab')toggleInv();
  if(k==='KeyY'&&!e.repeat)plistToggle();
  if(k==='KeyM'&&!e.repeat)toggleMap();
+ if(k==='KeyJ'&&!e.repeat)toggleJournal();
  if(k==='KeyC'&&!e.repeat&&!G.player.fly)setCrawl(G.player,!G.player.crawl);
  if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
  if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
@@ -233,7 +235,7 @@ function update(){G.tick++;const p=G.player,W=G.world;
  input.jump=false;input.space=false;input.dropTap=false;
  {const p=G.player;if(p.jarHold>0){if(!input.mouseR||!isJar(p))p.jarHold=0;else if(++p.jarHold>=180){p.jarHold=0;jarRelease(p,mouseWorld())}}}
  const host=!G.net||G.net.host;
- if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();ugTick(host,{w:VW/cam.z/TS,h:VH/cam.z/TS});if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);checkChestClose(VW/cam.z/TS);
+ if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();ugTick(host,{w:VW/cam.z/TS,h:VH/cam.z/TS});if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);journalTick();checkChestClose(VW/cam.z/TS);
  if(host&&G.tick%2===0)W.stepLiquids(2500,G.tick%8===0);
  // now and then, nudge resting shallow water near the player so films left on slopes keep sliding down
  if(host&&G.tick%12===6){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);W.levelWater(cx-75,cy-50,cx+75,cy+50);if(G.tick%48===6)W.dryPlants(cx-75,cy-50,cx+75,cy+50)}

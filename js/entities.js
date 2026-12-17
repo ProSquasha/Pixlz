@@ -507,7 +507,7 @@ function slimeWeather(m,W,mx,my){const t=m.type;m.docile=false;if(t!=='slime'&&t
  if(m.t%(m.d.desert?6:9)===0){if(m.d.desert)steam(mx,m.y,1);else G.parts.push({x:mx+(Math.random()<.5?-4:4),y:m.y+4,vx:(Math.random()-.5)*.3,vy:.4,c:m.d.col,life:30,g:.12})}
  return true}
 export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math.abs(p.vx)<.08&&p.ground&&!p.dead)?(G.pStill||0)+1:0;if(!G.net||G.net.host){if(G.tick%90===0)trySpawnBird();if(G.tick%100===50)trySpawnFish()}
- for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead){G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;G._tgt=p===P0?null:p;m.t++;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
+ for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead||!isFinite(m.x)||!isFinite(m.y)){G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;G._tgt=p===P0?null:p;m.t++;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
   const px=p.x+p.w/2,py=p.y+p.h/2,mx=m.x+m.w/2,my=m.y+m.h/2,dx=px-mx,dy=py-my,dist=Math.hypot(dx,dy);
   if(dist>120*TS&&!m.tame&&!(m.type==='missing'&&m.state==='chase')){G.mobs.splice(i,1);continue}
   const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&m.aggro&&dist<34*TS&&!calm&&aware(m,dist,mx,my,px,py);const ai=m.d.ai,dir=Math.sign(dx)||1;
