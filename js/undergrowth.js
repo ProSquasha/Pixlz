@@ -54,7 +54,7 @@ function trapAI(m,p,W){m.vy=Math.min(m.vy+.4,8);m.vx=0;moveEnt(m,false);if(m.sla
  if(m.reopen>0){m.reopen--;m.snap=m.reopen>0?1:0;return true}
  for(const q of[G.player,...(G.remotes||[])]){if(!q||q.dead)continue;const feet=q.y+q.h;if(q.x+q.w>m.x+3&&q.x<m.x+m.w-3&&feet>=m.y-1&&feet<=m.y+m.h+3&&q.vy>=0){
   m.held=q;m.snap=1;m.aggro=true;sfx('hit');for(let i=0;i<8;i++)part(m.x+m.w/2,m.y+2,'#6ab83a',3);
-  if(q===G.player){q.trapped=m;msg('A Trap Jaw snaps shut on your feet! Cut your way out','#ffb050')}else if(G.net&&G.net.send){if(!m.nid)m.nid=G.net.mid=(G.net.mid||0)+1;G.net.send({t:'trap',id:m.nid})}
+  if(q===G.player){q.trapped=m;msg('A Trap Jaw snaps shut on your feet! Cut your way out','#ffb050')}else if(G.net&&G.net.send){if(!m.nid)m.nid=G.net.mid=(G.net.mid||0)+1;G.net.send({t:'trap',id:m.nid},q)}
   break}}
  return true}
 // the striker hides dark among the weed, then shoots up at whatever swims past
@@ -132,7 +132,7 @@ export function igniteHost(x,y){const W=G.world,cx=T(x),cy=T(y);fizzleFx(x,y);
  for(const q of[G.player,...(G.remotes||[])])if(q&&!q.dead&&Math.hypot(q.x+6-x,q.y+20-y)<2.4*TS)burnPlayer(q)}
 G.ugIgnite=ignite;
 function setBurn(m){if(m.ghost||m.d.fish)return;const W=G.world;if(isWater(W,T(m.x+m.w/2),T(m.y+m.h/2)))return;if(!m.burn)m.burn=0;m.burn=Math.max(m.burn,200)}
-function burnPlayer(q){if(q===G.player){if(q.fx&&q.fx.fireres>0)return;if(!q.burn)msg('You\'re on fire! Jump in water, or pour some on yourself','#ff9a3a');q.burn=Math.max(q.burn||0,160)}else if(G.net&&G.net.send)G.net.send({t:'burn'})}
+function burnPlayer(q){if(q===G.player){if(q.fx&&q.fx.fireres>0)return;if(!q.burn)msg('You\'re on fire! Jump in water, or pour some on yourself','#ff9a3a');q.burn=Math.max(q.burn||0,160)}else if(G.net&&G.net.send&&G.net.host)G.net.send({t:'burn'},q)}
 G.ugBurnMe=()=>burnPlayer(G.player);
 // fire in a tile touching a creature or player sets it alight
 function touchesFire(x,y,w,h){const W=G.world;for(let ty=T(y);ty<=T(y+h-1);ty++)for(let tx=T(x);tx<=T(x+w-1);tx++)if(G.fires.has(ty*W.w+tx))return true;return false}
@@ -143,7 +143,7 @@ function hostFire(){const W=G.world,F=G.fires;if(!F.size)return;const dead=[];
   // flames reach to touching plants and wood, but only where someone can see
   if((G.tick+i)%40===0){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(F.has(j)||!burnable(W.fg[j]))continue;if(Math.random()<(dy<0?.3:.15)&&onScreen(X,Y))F.set(j,{t:BURN(),b:1})}}}
  for(const i of dead)F.delete(i);
- if(G.tick%8===0){for(const m of G.mobs)if(!m.dead&&!m.burn&&touchesFire(m.x,m.y,m.w,m.h))setBurn(m);const r=G.remotes&&G.remotes[0];if(r&&!r.dead&&!r._burnSent&&touchesFire(r.x,r.y,12,40)){r._burnSent=60;burnPlayer(r)}if(r&&r._burnSent>0)r._burnSent-=8}}
+ if(G.tick%8===0){for(const m of G.mobs)if(!m.dead&&!m.burn&&touchesFire(m.x,m.y,m.w,m.h))setBurn(m);for(const r of G.remotes||[]){if(!r.dead&&!r._burnSent&&touchesFire(r.x,r.y,12,40)){r._burnSent=60;burnPlayer(r)}if(r._burnSent>0)r._burnSent-=8}}}
 function burnTick(){const W=G.world;
  for(const m of G.mobs){if(!m.burn||m.dead)continue;if(m.netX!=null){if(G.tick%5===0)flame(m.x,m.y,m.w,m.h);continue}m.burn--;
   if(isWater(W,T(m.x+m.w/2),T(m.y+m.h*.6))){m.burn=0;for(let i=0;i<5;i++)G.parts.push({x:m.x+m.w/2,y:m.y,vx:(Math.random()-.5),vy:-.6,c:'rgba(220,230,240,.7)',life:26,g:-.02});continue}
@@ -161,7 +161,7 @@ export function firesApply(a){G.fires=new Map();for(let k=0;k<a.length;k+=2)G.fi
 
 // ---------------- the tick ----------------
 export function ugTick(host,view){const W=G.world;if(!W)return;G.ugView=view;
- if(host){if(G.tick%50===25&&W.under&&W.under.length){spawnAt(G.player);const r=G.remotes&&G.remotes[0];if(r&&!r.dead)spawnAt(r)}hostFire()}
+ if(host){if(G.tick%50===25&&W.under&&W.under.length){spawnAt(G.player);for(const r of G.remotes||[])if(!r.dead)spawnAt(r)}hostFire()}
  if(G.player)grapTick(G.player);
  burnTick();for(const r of G.remotes||[])if(r.burn&&!r.dead&&G.tick%3===0)flame(r.x,r.y,12,40);const p=G.player;if(p&&p.fx&&p.fx.lumi>0){p.fx.lumi--;if(p.fx.lumi===0)msg('The glow fades from your eyes','#c8a070');if(p.fx.lumi%40===0)G.parts.push({x:p.x+3+Math.random()*6,y:p.y+6,vx:0,vy:-.3,c:'#ffb050',life:18,g:0})}}
 

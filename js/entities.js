@@ -261,7 +261,7 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
 export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;
  // cutting the top off a grown plant leaves the short plant behind
  if(B[id].upper){const lo=W.get(tx,ty+1);if(B[lo].lower)W.set(tx,ty+1,BID[B[id].upper])}const b=B[id];
- if(b.chest){const c=W.chests.get(ty*W.w+tx);if(c&&c.some(Boolean)){msg('Empty the chest first','#ffb070');return}W.chests.delete(ty*W.w+tx)}
+ if(b.chest){const c=W.chests.get(ty*W.w+tx);if(G.chestLocked&&G.chestLocked(ty*W.w+tx)){msg('Someone is using this chest','#ffb070');return}if(c&&c.some(Boolean)){msg('Empty the chest first','#ffb070');return}W.chests.delete(ty*W.w+tx)}
  if(b.warp){const by=b.warp===2?ty+1:ty;if(G.forgetWarp)G.forgetWarp(tx,by);W.set(tx,by,0);W.set(tx,by-1,0);dropItem(tx*TS+8,ty*TS+8,'warp_pillar',1);sfx('break',1);return}
  if(b.door){for(let dy=-2;dy<=2;dy++){const y=ty+dy;if(B[W.get(tx,y)].door&&Math.abs(dy)<=2){W.set(tx,y,0)}}dropItem(tx*TS+8,ty*TS+8,b.drop||'door',1);sfx('dig',0);return}
  if(b.log){fellTree(tx,ty);return}
@@ -323,9 +323,13 @@ function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.b
    for(let i=0;i<10;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0});msg(`Your ${d.n.toLowerCase()} had young!`,'#ff9ab0')}}
  if(!f)return false;const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,Math.floor(my/TS)))m.vx*=-.5;if(!isWater(W,Math.floor(mx/TS),ny))m.vy*=-.5;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return true}
 // scoop a landed fish (or one of your own from the water) into a bucket
-function scoopFish(p,s,it,m){const st={k:'bucketed_'+m.type,n:1,mat:it.mat,v:m.v||0,size:+(m.size||1).toFixed(2)};
- if(G.net&&G.net.client&&m.netX!=null)G.net.send({t:'scoop',id:m.nid});m.dead=1;
- if(s.n>1){s.n--;const cap=invCap(p);let i=-1;for(let k=0;k<cap;k++)if(!p.inv[k]){i=k;break}if(i>=0)p.inv[i]=st;else dropItem(p.x+6,p.y+10,st.k,1)}else p.inv[p.sel]=st;
+// a guest asks the host first, so two players can't catch the same creature
+function netTake(m,fn){if(!(G.net&&G.net.client&&m.netX!=null)){m.dead=1;fn();return}if(m._take&&G.tick-m._take<60)return;m._take=G.tick;G.pendTake=G.pendTake||{};G.pendTake[m.nid]=fn;G.net.send({t:'take',id:m.nid})}
+function scoopFish(p,s,it,m){netTake(m,()=>giveFish(p,it.mat,m))}
+function giveFish(p,mat,m){const st={k:'bucketed_'+m.type,n:1,mat,v:m.v||0,size:+(m.size||1).toFixed(2)};let idx=p.sel,s=p.inv[idx];
+ if(!s||s.k!==mat+'_bucket'){const j=p.inv.findIndex(q=>q&&q.k===mat+'_bucket');if(j<0){if(G.net&&G.net.client)G.net.send({t:'fishput',type:m.type,x:m.x,y:m.y,v:m.v||0,size:m.size||1,owner:G.net.myName||'friend'});return}idx=j;s=p.inv[j]}
+ const it={mat};m.dead=1;
+ if(s.n>1){s.n--;const cap=invCap(p);let i=-1;for(let k=0;k<cap;k++)if(!p.inv[k]){i=k;break}if(i>=0)p.inv[i]=st;else dropItem(p.x+6,p.y+10,st.k,1)}else p.inv[idx]=st;
  sfx('splash');msg(`You scoop up the ${m.d.n.toLowerCase()}`+(it.mat==='lead'?'. The lead bucket won\'t be good for it...':''),it.mat==='lead'?'#c8b080':'#9fe0ff')}
 // empty a fish bucket: a block of water and the fish (into existing water, just the fish)
 function useFishBucket(p,s,it,tx,ty){const W=G.world;if(SOLID[W.get(tx,ty)])return false;const lq=W.liq(tx,ty);if(lq&LAVA)return false;
@@ -362,7 +366,7 @@ function gullThief(m,p,W,dist,mx,my,flyTo){
  if(m.st==='flee'){flyTo(m.wp[0],m.wp[1],m.d.spd*1.4,.1);moveEnt(m,false);if(--m.stT<=0){m.st='fly';m.wp=null}return true}
  const s=!p.dead&&p.inv&&p.inv[p.sel];if(!s||!SNACK(s.k)||m.cd>0||dist>14*TS){if(m.st==='rob')m.st='fly';return false}
  m.st='rob';const hx=p.x+p.w/2+p.face*8,hy=p.y+16;flyTo(hx,hy,m.d.spd*1.5,.14);moveEnt(m,false);
- if(Math.hypot(hx-mx,hy-my)<12){const k=s.k;if(G._tgt){if(G.net&&G.net.send)G.net.send({t:'snatch',k})}else{s.n--;if(!s.n)p.inv[p.sel]=null;msg(`A seagull snatched your ${IT[k].n.toLowerCase()}!`,'#ffd070')}
+ if(Math.hypot(hx-mx,hy-my)<12){const k=s.k;if(G._tgt){if(G.net&&G.net.send)G.net.send({t:'snatch',k},G._tgt)}else{s.n--;if(!s.n)p.inv[p.sel]=null;msg(`A seagull snatched your ${IT[k].n.toLowerCase()}!`,'#ffd070')}
   m.loot=k;m.st='flee';m.stT=240;m.cd=900;m.wp=[mx+(mx>p.x?1:-1)*220,m.y-160];callAt('chirp',mx,my)}
  return true}
 function seedPeck(m,W,mx,my,flyTo){if(m.cd>0&&!m.seed)return false;
@@ -422,8 +426,8 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
 export function jarCatch(p,mw){const s=p.inv[p.sel];if(!s||s.k!=='jar')return false;
  for(const m of G.mobs){if(m.dead||!(m.type==='small_fry'||m.type==='fairy'))continue;if(mw.x<m.x-12||mw.x>m.x+m.w+12||mw.y<m.y-12||mw.y>m.y+m.h+12)continue;
   if(Math.hypot(m.x+m.w/2-(p.x+p.w/2),m.y+m.h/2-(p.y+p.h/2))>5*TS){msg('Get closer to catch it','#ccc');return true}
-  const out=m.type==='fairy'?'fairy_jar_'+['blue','green','yellow','pink'][m.var||0]:'fish_jar';m.dead=1;use1(p,s);const left=addItem(p,out,1);if(left)dropItem(p.x+6,p.y+10,out,left);
-  sfx('pickup');msg(`Caught it! You got a ${IT[out].n}`,'#9fe0ff');for(let i=0;i<6;i++)G.parts.push({x:m.x+m.w/2,y:m.y+m.h/2,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#e8f6ff',life:20,g:0});return true}
+  const out=m.type==='fairy'?'fairy_jar_'+['blue','green','yellow','pink'][m.var||0]:'fish_jar';
+  netTake(m,()=>{if(!countItem(p,'jar'))return;removeItem(p,'jar',1);const left=addItem(p,out,1);if(left)dropItem(p.x+6,p.y+10,out,left);sfx('pickup');msg(`Caught it! You got a ${IT[out].n}`,'#9fe0ff')});for(let i=0;i<6;i++)G.parts.push({x:m.x+m.w/2,y:m.y+m.h/2,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#e8f6ff',life:20,g:0});return true}
  return false}
 export function jarPlace(p,tx,ty){const s=p.inv[p.sel];if(!s||!IT[s.k]||!B[IT[s.k].place]||!B[IT[s.k].place].jar)return false;if(!inReach(p,tx,ty))return false;return place(p,s,IT[s.k],tx,ty)}
 export function jarRelease(p,mw){const s=p.inv[p.sel];const b=s&&IT[s.k]&&B[IT[s.k].place];if(!b||!b.jar)return false;const W=G.world;
@@ -440,7 +444,7 @@ export function interact(p,tx,ty){const W=G.world,id=W.get(tx,ty),b=B[id];if(!in
  if(b.warp&&G.warpClick)return G.warpClick(p,tx,ty);
  if(b.lock){const s=p.inv[p.sel];if(!s||s.k!=='skystone_key'){msg('Locked. The keyhole is shaped for a Skystone Key','#ffb070');sfx('click');return true}
   s.n--;if(!s.n)p.inv[p.sel]=null;W.set(tx,ty,BID.skystone_chest);sfx('ignite');for(let i=0;i<14;i++)part(tx*TS+8,ty*TS+8,i%2?'#ffe070':'#fff6c0',2.5,26);msg('The Skystone Chest unlocks','#ffe070');return true}
- if(b.chest){G.openChest={x:tx,y:ty,slots:W.chests.get(ty*W.w+tx)||(()=>{const a=new Array(20).fill(null);W.chests.set(ty*W.w+tx,a);return a})()};sfx('chest');return 'chest'}
+ if(b.chest){if(G.chestGate&&!G.chestGate(tx,ty))return true;G.openChest={x:tx,y:ty,slots:W.chests.get(ty*W.w+tx)||(()=>{const a=new Array(20).fill(null);W.chests.set(ty*W.w+tx,a);return a})()};sfx('chest');return 'chest'}
  if(b.door){let y0=ty;while(B[W.get(tx,y0-1)].door)y0--;const to=b.pair||(b.door===1?BID.door_open:BID.door_closed);if(B[to].door===1&&overlapsEnt({x:tx*TS,y:y0*TS,w:TS,h:3*TS}))return true;for(let y=y0;B[W.get(tx,y)].door;y++)W.set(tx,y,to);sfx('door');return true}
  if(b.urn){if(b.urn===2)return true;const FL=['torch','blue_torch','flame_torch','lantern'],s=[p.inv[p.sel],p.armor&&p.armor[4]].find(q=>q&&FL.includes(q.k));if(!s){msg('The urn holds cold coals. Light it with a torch or lantern','#e8c890');return true}
   W.set(tx,ty,BID.fire_urn_lit);sfx('ignite');for(let i=0;i<8;i++)part(tx*TS+8,ty*TS+4,i%2?'#ffb040':'#ff6a1a',2,18);

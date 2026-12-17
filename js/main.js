@@ -16,7 +16,7 @@ import {placeBoat,boatClick,rideStep,updateBoats,mineBoat,boatLights,boatSave,bo
 G.rideStep=rideStep;G.mineBoat=mineBoat;
 import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
 import {ugTick,ugLights} from './undergrowth.js';
-import {NET,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround,netTp,myNetName} from './net.js';
+import {NET,MAXP,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround,netTp,myNetName,players,pingOf,kick} from './net.js';
 G.netLq=noteLq;
 const C=document.getElementById('c'),ctx=C.getContext('2d');let VW=0,VH=0,DPR=1;
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=innerWidth;VH=innerHeight;C.width=VW*DPR;C.height=VH*DPR;cam.z=Math.max(1,Math.round(VW/1000*2)/2)}
@@ -100,7 +100,12 @@ function setBadge(){badge.textContent=NET.on&&state==='play'?NET.status:'';badge
 netInit({generate,weatherState,loadWeather,joinWorld,refreshUI:()=>{if(UI.open)refreshAll()},
  onStatus:s=>{const e=document.getElementById('netst');if(e)e.textContent=s;setBadge()},
  onProgress:f=>{const e=document.getElementById('netst');if(e&&state!=='loading')e.textContent=`Downloading the world… ${Math.round(f*100)}%`},
- onHostLost:()=>{saveClient();msg('The host closed the world. Returning to the title…','#ffb070');setTimeout(()=>location.reload(),2500)}});
+ onHostLost:t=>{saveClient();msg(t||'Lost the connection to the host. Returning to the title…','#ffb070');setTimeout(()=>location.reload(),2500)},
+  // something just changed hands between players: save soon, so closing the tab can't undo half of it
+  saveSoon:()=>{clearTimeout(saveSoonT);saveSoonT=setTimeout(()=>{if(state==='play')saveGame()},NET.client?300:2500)},
+  // the host said this chest is ours to open
+  openChest:(x,y)=>{const W=G.world;if(!G.player||!B[W.get(x,y)].chest)return;const i=y*W.w+x;G.openChest={x,y,slots:W.chests.get(i)||(()=>{const a=new Array(20).fill(null);W.chests.set(i,a);return a})()};sfx('chest');if(!UI.open)toggleInv(true);else refreshAll()}});
+let saveSoonT=0;
 function showJoin(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catch(e){}
  menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><h2>Join a friend</h2><p class=mut>Your friend opens their world, pauses, and picks Host co-op. Type the code they see.</p>
  <label class=seed>Your name <input id=jname maxlength=20 value="${nm.replace(/[&<>"']/g,'')}" placeholder="Friend"></label><label class=seed>Code <input id=jcode maxlength=8 autocapitalize=characters placeholder="ABC123" style="text-transform:uppercase"></label>${shirtPicker()}
@@ -147,10 +152,10 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
  if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
  if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
  // co-op: /tp <who> <to whom>, by name (or "me")
- if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const r=G.remotes&&G.remotes[0],me=myNetName();
-  const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me'||me.toLowerCase().startsWith(q))return'me';if(r&&(r.name||'').toLowerCase().startsWith(q))return'them';return null};
-  if(parts.length<2){msg('Usage: /tp <player> <destination player>','#f88');return}const a=who(parts[0]),b=who(parts[1]);if(!a||!b){msg(`Players here: ${me}${r?', '+r.name:''}`,'#f88');return}if(!r){msg('Nobody else is here','#f88');return}if(a===b){msg('They are already there','#ccc');return}
-  if(a==='me'){p.x=r.x;p.y=r.y-2;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;sfx('essence');msg(`Teleported to ${r.name}`,'#cfe8ff')}else{netTp(p.x,p.y-2,me);msg(`Teleported ${r.name} to you`,'#cfe8ff')}return}
+  if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const all=players();
+  const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me')return all[0];return all.find(o=>(o.name||'').toLowerCase()===q)||all.find(o=>(o.name||'').toLowerCase().startsWith(q))||null};
+  if(parts.length<2){msg('Usage: /tp <player> <destination player>','#f88');return}const a=who(parts[0]),b=who(parts[1]);if(!a||!b){msg(`Players here: ${all.map(o=>o.name).join(', ')}`,'#f88');return}if(all.length<2){msg('Nobody else is here','#f88');return}if(a.id===b.id){msg('They are already there','#ccc');return}
+  if(a.me){p.x=b.x;p.y=b.y-2;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;sfx('essence');msg(`Teleported to ${b.name}`,'#cfe8ff')}else{netTp(b.x,b.y-2,myNetName(),a.id);msg(`Teleported ${a.name} to ${b.me?'you':b.name}`,'#cfe8ff')}return}
  if(!G.cheats){msg(`Unknown command: /${c}`,'#f88');return}
  if(c==='give'){let n=1;if(parts.length>1&&/^\d+$/.test(parts[parts.length-1]))n=Math.min(9999,+parts.pop());const k=findItem(parts.join(' '));
   if(!k){msg(`No item called "${parts.join(' ')}"`,'#f88');return}const left=addItem(p,k,n);if(left)dropItem(p.x+6,p.y+10,k,left);msg(`Gave ${n} ${IT[k].n}`,'#9fe0ff');sfx('pickup');updateHUD(true);if(UI.open)refreshAll()}
@@ -164,10 +169,11 @@ addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
  if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
 addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;
  if(['Space','KeyW','KeyA','KeyS','KeyD','Tab'].includes(k))e.preventDefault();initAudio();
- if(k==='Escape'){if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
+ if(k==='Escape'){if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
  if(!input.keys[k]){if(k==='KeyW'||k==='Space')input.jump=true;if(k==='Space')input.space=true;if(k==='KeyS')input.dropTap=true}
  input.keys[k]=true;
  if(k==='KeyE'||k==='KeyI'||k==='Tab')toggleInv();
+ if(k==='KeyY'&&!e.repeat)plistToggle();
  if(k==='KeyC'&&!e.repeat&&!G.player.fly)setCrawl(G.player,!G.player.crawl);
  if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
  if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
@@ -234,7 +240,7 @@ function update(){G.tick++;const p=G.player,W=G.world;
  if(G.tick-lastSave>60*120)saveGame();
  // camera
  const tx=p.x+p.w/2,ty=p.y+p.h/2;cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;const hw=VW/2/cam.z,hh=VH/2/cam.z;cam.x=Math.max(hw,Math.min(W.w*TS-hw,cam.x));cam.y=Math.max(hh,Math.min(W.h*TS-hh,cam.y));
- netTick();if(G.tick%30===0)setBadge();
+ netTick();if(G.tick%30===0)setBadge();if(plistOpen&&G.tick%20===0)renderPlist();
  G.shake=(G.shake||0)*.85;cam.sx=(Math.random()-.5)*G.shake;cam.sy=(Math.random()-.5)*G.shake}
 // ---------- sleeping: fade to black, "sweet dreams...", wake at dawn ----------
 const sleepEl=document.createElement('div');sleepEl.id='sleepFx';sleepEl.innerHTML='<span>sweet dreams...</span>';document.body.appendChild(sleepEl);
@@ -253,7 +259,19 @@ function frame(t){lastFrameAt=performance.now();if(bgDrove){bgDrove=false;acc=0;
 requestAnimationFrame(frame);
 // while a friend is connected, the host's world keeps running: through the pause menu, and when the tab is hidden
 // (a hidden tab gets no animation frames, so a worker's timer drives the game instead)
-function hostLive(){return NET.on&&NET.host&&!!NET.conn}
+// ---------- player list (Y) ----------
+let plistOpen=false,plistEl=null;
+function plistToggle(v){plistOpen=v!==undefined?v:!plistOpen;
+ if(!plistEl){plistEl=document.createElement('div');plistEl.id='plist';document.body.appendChild(plistEl);const st=document.createElement('style');
+  st.textContent='#plist{position:fixed;top:12%;left:50%;transform:translateX(-50%);min-width:300px;max-width:92vw;background:rgba(14,16,22,.92);border:2px solid #4a4e5a;border-radius:8px;padding:12px 14px;color:#e8eaf0;font:13px sans-serif;z-index:40;box-shadow:0 6px 24px rgba(0,0,0,.5)}#plist h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;gap:16px}#plist h3 span{color:#9aa0ae;font-weight:normal;font-size:12px}#plist .pr{display:flex;align-items:center;gap:8px;padding:5px 2px;border-top:1px solid #2a2e38}#plist .sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid #000}#plist .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#plist .mut{color:#9aa0ae;font-size:11px}#plist .hp{width:46px;height:6px;background:#3a1e22;border-radius:3px;overflow:hidden;flex:none}#plist .hp i{display:block;height:100%;background:#d84a3f}#plist button{font:11px sans-serif;padding:2px 7px;background:#5a2a2a;color:#fff;border:1px solid #8a3a3a;border-radius:4px;cursor:pointer}#plist .ft{margin-top:8px;color:#9aa0ae;font-size:11px}';document.head.appendChild(st);
+  plistEl.addEventListener('mousedown',e=>{e.stopPropagation();const b=e.target.closest('[data-kick]');if(b&&NET.host){const id=+b.dataset.kick,pl=players().find(o=>o.id===id);if(pl&&confirm(`Remove ${pl.name} from the world?`))kick(id)}})}
+ plistEl.style.display=plistOpen?'':'none';if(plistOpen)renderPlist()}
+function renderPlist(){if(!plistEl||!G.player)return;const p=G.player;
+ if(!NET.on){plistEl.innerHTML=`<h3>Players <span>1/1</span></h3><div class=pr><span class=sw style="background:${escH(p.shirt||'#3f86d8')}"></span><span class=nm>${escH(myNetName())} <span class=mut>(you)</span></span></div><div class=ft>Pause and choose Host co-op to play with up to ${MAXP-1} friends. Press Y to close.</div>`;return}
+ const all=players(),hostId=0;
+ plistEl.innerHTML=`<h3>Players <span>${all.length}/${MAXP}${NET.host?' · code '+escH(NET.code):''}</span></h3>`+all.map(o=>{const d=o.me?'':Math.round(Math.hypot(o.x-p.x,o.y-p.y)/TS)+' blocks away';const ping=o.me?(NET.client?pingOf(NET.myId):0):(NET.host?pingOf(o.id):o.id===hostId?0:pingOf(o.id));
+  return`<div class=pr><span class=sw style="background:${escH(o.shirt||'#3f86d8')}"></span><span class=nm>${escH(o.name||'?')}${o.me?' <span class=mut>(you)</span>':''}${o.id===hostId?' <span class=mut>· host</span>':''}${o.dead?' <span class=mut>· knocked out</span>':''}<br><span class=mut>${d}${d&&ping?' · ':''}${ping?ping+' ms':''}</span></span><span class=hp title="Health"><i style="width:${Math.max(0,Math.min(100,(o.hp||0)/(o.me?p.maxHp:(o.mh||100))*100))}%"></i></span>${NET.host&&!o.me?`<button data-kick=${o.id}>Kick</button>`:''}</div>`}).join('')+`<div class=ft>Press Y to close</div>`}
+function hostLive(){return NET.on&&NET.host&&NET.peers.some(P=>P.hello)}
 let bgLast=0,bgAcc=0;
 try{const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));
  wk.onmessage=()=>{const now=performance.now();if(!(document.hidden||now-lastFrameAt>120)||state!=='play'||!hostLive()){bgLast=now;bgAcc=0;return}

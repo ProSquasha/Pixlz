@@ -64,7 +64,8 @@ export function nearStations(){const p=G.player,W=G.world,set=new Set(['none']);
  for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const b=B[W.get(cx+dx,cy+dy)];if(b.station)set.add(b.k)}return set}
 // chests within crafting reach share their contents with the crafting menu
 export function nearChests(){const p=G.player,W=G.world,out=[];const cx=Math.floor((p.x+6)/TS),cy=Math.floor((p.y+20)/TS);
- for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const x=cx+dx,y=cy+dy;if(!B[W.get(x,y)].chest)continue;const i=y*W.w+x;let c=W.chests.get(i);if(!c){c=new Array(20).fill(null);W.chests.set(i,c)}out.push(c)}return out}
+ for(let dy=-4;dy<=4;dy++)for(let dx=-6;dx<=6;dx++){const x=cx+dx,y=cy+dy;if(!B[W.get(x,y)].chest)continue;const i=y*W.w+x;if(G.chestLocked&&G.chestLocked(i))continue;// another player has it open
+  let c=W.chests.get(i);if(!c){c=new Array(20).fill(null);W.chests.set(i,c)}c._i=i;out.push(c)}return out}
 function craftLists(){return[G.player.inv,...nearChests()]}
 const stName=k=>k==='none'?'Hands':B[BID[k]].n;
 function canCraft(r,st,L){if(!st.has(r.st))return false;L=L||craftLists();for(const k in r.inp)if(countIn(L,k)<r.inp[k])return false;return true}
@@ -77,7 +78,7 @@ function refreshCraft(){const box=$('#craft');if(!box)return;const st=nearStatio
  $('#stations').textContent='Near: '+[...st].filter(s=>s!=='none').map(stName).join(', ')||'Near: nothing';if(st.size===1)$('#stations').textContent='No crafting station nearby';{const nc=LISTS.length-1;if(nc)$('#stations').textContent+=` · using ${nc} chest${nc>1?'s':''}`}
  box.innerHTML=craftList.map(({r,i,ok})=>`<div class="rc ${ok?'':'no'}" data-r="${i}" data-tip="${itemTip(r.out).replace(/"/g,'&quot;')}"><img src="${iconURL(r.out)}" alt=""><div><b>${esc(IT[r.out].n)}${r.n>1?' ×'+r.n:''}</b><small>${Object.entries(r.inp).map(([k,n])=>{const have=countIn(LISTS,k);return`<i class="${have>=n?'':'miss'}"><img src="${iconURL(k==='oak_planks'?'planks':k)}" alt="">${n} ${esc(ANYNAME[k]||IT[k].n)}</i>`}).join('')}${r.st!=='none'?`<i class="${st.has(r.st)?'':'miss'}">at ${esc(stName(r.st))}</i>`:''}</small></div></div>`).join('')||`<p class=mut>${UI.filter==='can'?'Nothing craftable here yet. Gather wood, then make a Workbench. Try "All recipes" to browse.':'No recipes match.'}</p>`;
  box.innerHTML+=locked?`<p class=locknote>${BOOK} ${locked} recipe${locked>1?'s':''} still locked. Pick up new materials to discover them, or open the Index to see the tech tree.</p>`:''}
-function craft(i,shift){const r=R[i];const st=nearStations();let times=shift?10:1,made=0;const p=G.player,L=craftLists();
+function craft(i,shift){const r=R[i];const st=nearStations();let times=shift?10:1,made=0;const p=G.player,L=craftLists();const before=L.slice(1).map(c=>JSON.stringify(c));
  while(times-->0&&canCraft(r,st,L)){if(!shift){const c=UI.cursor;if(c&&(c.k!==r.out||c.n+r.n>IT[r.out].stack))break}
   const tainted=r.inp.WATER&&!hasCleanWater(p,L)&&IT[r.out+'_tainted'];const out=tainted?r.out+'_tainted':r.out;
   if(!shift&&UI.cursor&&UI.cursor.k!==out)break;
@@ -85,7 +86,8 @@ function craft(i,shift){const r=R[i];const st=nearStations();let times=shift?10:
   let bk=null;for(const k in r.inp)if(k.startsWith('bucketed_')){for(const a of L){const s=a.find(q=>q&&q.k===k);if(s){bk=(s.mat||'wooden')+'_bucket';break}}if(!bk)bk='wooden_bucket'}
   for(const k in r.inp)removeIn(L,k,r.inp[k]);made++;if(bk&&IT[bk]){const left=addItem(p,bk,1);if(left)dropItem(p.x+6,p.y+10,bk,left)}
   if(!shift){if(UI.cursor)UI.cursor.n+=r.n;else UI.cursor={k:out,n:r.n}}else{const left=addItem(p,out,r.n);if(left)dropItem(p.x+6,p.y+10,out,left)}}
- if(made){sfx('craft');G.stats.crafted=(G.stats.crafted||0)+made}refreshAll()}
+ if(made){sfx('craft');G.stats.crafted=(G.stats.crafted||0)+made;// chests used for crafting: everyone else sees what was taken
+  if(G.netChestTouched)L.slice(1).forEach((c,k)=>{if(JSON.stringify(c)!==before[k])G.netChestTouched(c._i)})}refreshAll()}
 export function toggleInv(force){UI.open=force!==undefined?force:!UI.open;inv.classList.toggle('hidden',!UI.open);
  if(!UI.open){closeIndex();if(UI.cursor){const left=addItem(G.player,UI.cursor.k,UI.cursor.n);if(left)dropItem(G.player.x+6,G.player.y+10,UI.cursor.k,left);UI.cursor=null}G.openChest=null;tip.style.display='none';UI.hoverPanel=false}
  else sfx('click');refreshAll()}
