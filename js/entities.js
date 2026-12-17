@@ -94,8 +94,9 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  if(p.fly){// playtest flight: no gravity, no fall damage, still bumps into blocks
   const fs=k.ShiftLeft||k.ShiftRight?7:4,dx=(right?1:0)-(left?1:0),dy=(down?1:0)-(up?1:0);p.vx+=(dx*fs-p.vx)*.25;p.vy+=(dy*fs-p.vy)*.25;if(dx)p.face=dx;
   p.fallStart=p.y;p.climb=false;if(p.noclip){p.x=clamp(p.x+p.vx,0,W.w*TS-p.w);p.y=clamp(p.y+p.vy,0,W.h*TS-p.h)}else moveEnt(p,false);p.ground=false;if(G.mouseW&&p.useT>0)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;return}
- const spd=(p.crawl?1.05:p.inWater?1.5:2.7)*(p.coldSpd||1)*(p.blocking?.65:1),acc=p.ground?.45:.3;const dir=(right?1:0)-(left?1:0);
- if(dir){p.vx+=dir*acc;p.vx=clamp(p.vx,-spd,spd);p.face=dir}else p.vx*=p.ground?.7:.92;const hs=p.inv[p.sel];if(hs&&IT[hs.k]&&(IT[hs.k].tool==='bow'||IT[hs.k].type==='gun')&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;else if(p.useT>0&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;
+ // on a rope you only shuffle sideways, so it takes a deliberate push to step off
+ const spd=(p.climb?.75:p.crawl?1.05:p.inWater?1.5:2.7)*(p.coldSpd||1)*(p.blocking?.65:1),acc=p.climb?.12:p.ground?.45:.3;const dir=(right?1:0)-(left?1:0);
+ if(dir){p.vx+=dir*acc;p.vx=clamp(p.vx,-spd,spd);p.face=dir}else p.vx*=p.climb?.5:p.ground?.7:.92;const hs=p.inv[p.sel];if(hs&&IT[hs.k]&&(IT[hs.k].tool==='bow'||IT[hs.k].type==='gun')&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;else if(p.useT>0&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;
  if(Math.abs(p.vx)<.05)p.vx=0;
  if(p.climb){p.vy=up?-2.2:down?2.2:0;p.fallStart=p.y}
  else if(p.inWater){p.vy+=.14;if(up)p.vy=Math.max(p.vy-.45,-2.6);p.vy=Math.min(p.vy,2.2);p.fallStart=p.y}
@@ -268,7 +269,9 @@ function place(p,s,it,tx,ty){const W=G.world;
  if(cur)breakBlock(tx,ty,false);
  W.set(tx,ty,id);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
  use1(p,s);sfx('place');return true}
-function use1(p,s){s.n--;if(!s.n)p.inv[p.sel]=null}
+function use1(p,s){s.n--;if(!s.n){if(p.armor&&p.armor[4]===s)p.armor[4]=null;else p.inv[p.sel]=null}}
+// right click places a block (a torch, a lantern...) straight from the off-hand
+export function placeOff(p,tx,ty){const s=p.armor&&p.armor[4],it=s&&IT[s.k];if(!it||p.dead||!(it.type==='block'||it.type==='wall'||it.type==='door'))return false;if(!inReach(p,tx,ty))return false;if(!place(p,s,it,tx,ty))return false;p.useT=8;p.useDur=8;return true}
 function overlapsEnt(r){const p=G.player;const ov=(a)=>a.x<r.x+r.w&&a.x+a.w>r.x&&a.y<r.y+r.h&&a.y+a.h>r.y;if(ov(p))return true;return G.mobs.some(m=>!m.dead&&ov(m))}
 // ---------- birds ----------
 const FRUIT=new Set(['berries','apple','prickly_pear','dates','mango','pear']),RAWMEAT=new Set(['raw_meat','goat_meat','raw_rabbit','buffalo_meat','alligator_meat','raw_wolf','venison','raw_shark']),RAWFISH=new Set(Object.keys(MOB).filter(k=>MOB[k].fish&&!MOB[k].fry).flatMap(k=>['raw_'+k,k+'_fillet']));
@@ -293,13 +296,16 @@ function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.
   if(Math.abs(top-W.surf[tx])>40)continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
   const yy=top+1+Math.floor(Math.random()*Math.max(1,y-top));const big=type==='tuna'||type==='swordfish';const m=spawnMob(type,tx*TS+2,yy*TS+4);m.size=(big?.8:.7)+Math.random()*(big?.7:.7);m.hp=Math.round(m.hp*m.size);return}}
 function fishAI(m,p,W,inW,dist,mx,my){const d=m.d,tx=Math.floor(mx/TS),ty=Math.floor(my/TS);if(m.hooked){m.flap=1;return}
+ if(!inW&&m.flee){m.fade-=.04;m.vx*=.8;m.vy*=.8;if(m.fade<=0)m.dead=1;return}// a spooked fish that slipped out of the water just fades
  if(!inW){// landed: flop about until killed (or back into the water)
   m.landed=1;m.vy=Math.min(m.vy+.4,10);m.vx*=.92;if(m.ground&&m.t%26===0){m.vy=-2.5-Math.random()*1.5;m.vx=(Math.random()-.5)*2.4;m.face=Math.sign(m.vx)||1}moveEnt(m,false);if(m.t>60*90&&dist>20*TS)m.dead=1;return}
  if(m.landed){m.landed=0;m.frantic=80+Math.floor(Math.random()*50);m.lure=null;m.cd=Math.max(m.cd||0,300);m.wp=null;for(let i=0;i<6;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*2,c:'rgba(190,220,255,.85)',life:16,g:.12})}
  if(m.frantic>0){// back in the water: dart about in a panic for a moment, then swim like any other fish
   m.frantic--;if(m.frantic%14===0){const a=Math.random()*Math.PI*2;m.vx=Math.cos(a)*d.spd*2.6;m.vy=Math.sin(a)*d.spd*1.2}if(m.frantic%6===0)G.parts.push({x:mx,y:my,vx:0,vy:-.6,c:'rgba(210,235,255,.7)',life:20,g:-.02});
   const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,ty))m.vx*=-1;if(!isWater(W,tx,ny))m.vy*=-1;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return}
- if(m.flee||(!d.dmg&&p.inWater&&dist<6*TS)){if(!m.flee){m.flee=1;m.fade=1;m.lure=null;depleteFish(mx,.25)}const fd=Math.sign(mx-(p.x+p.w/2))||1;m.vx+=(fd*3.2-m.vx)*.2;m.vy+=((Math.random()-.5)*1.5-m.vy)*.1;m.face=fd;m.x+=m.vx;m.y+=m.vy;m.fade-=.02;if(m.fade<=0||dist>40*TS)m.dead=1;return}
+ if(m.flee||(!d.dmg&&p.inWater&&dist<6*TS)){if(!m.flee){m.flee=1;m.fade=1;m.lure=null;depleteFish(mx,.25)}const fd=Math.sign(mx-(p.x+p.w/2))||1;m.vx+=(fd*3.2-m.vx)*.2;m.vy+=((Math.random()-.5)*1.5-m.vy)*.1;m.face=fd;
+  // it darts away and fades out, but never swims into rock or out of the water
+  if(!isWater(W,Math.floor((mx+m.vx+Math.sign(m.vx)*m.w/2)/TS),Math.floor(my/TS)))m.vx=0;if(!isWater(W,Math.floor(mx/TS),Math.floor((my+m.vy+Math.sign(m.vy)*m.h/2)/TS)))m.vy=0;m.x+=m.vx;m.y+=m.vy;m.fade-=.02;if(m.fade<=0||dist>40*TS)m.dead=1;return}
  const lure=m.lure;
  if(lure){const a=m.t*.05,R=18+Math.sin(m.t*.02)*4,gx=lure.x+Math.cos(a)*R,gy=lure.y+10+Math.abs(Math.sin(a))*8;m.vx+=((gx-mx)*.04-m.vx)*.15;m.vy+=((gy-my)*.04-m.vy)*.15}
  else if(d.dmg&&p.inWater&&dist<7*TS){const dx=p.x+p.w/2-mx,dy=p.y+p.h/2-my,l=Math.hypot(dx,dy)||1;m.vx+=(dx/l*2-m.vx)*.08;m.vy+=(dy/l*2-m.vy)*.08;if(m.cd<=0&&l<16){hurtPlayer(d.dmg,m);m.cd=40}}
@@ -326,7 +332,7 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
  if(K==='prey'){
   if(m.st==='feed'){if(!heldRaw(p,d)||G.pStill===0||p.dead){m.st='fly';m.cd=200;m.spooked=1}else{const hx=p.x+p.w/2+p.face*10,hy=p.y+18;flyTo(hx,hy,d.spd*1.3,.12);
     if(Math.hypot(hx-mx,hy-my)<12){const s=heldRaw(p,d);s.n--;if(!s.n)p.inv[p.sel]=null;m.trust=(m.trust||0)+1;sfx('screech');m.st='fly';m.cd=240;m.vy=-4;
-     if(m.trust>=(m.need||3)){m.tame=true;msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0');for(let i=0;i<8;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0})}
+     if(m.trust>=(m.need||3)){m.tame=true;m.owner=G._tgt?(G._tgt.name||'friend'):'host';msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0');for(let i=0;i<8;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0})}
      else msg(`The ${d.n.toLowerCase()} snatches the ${d.fisher?'fish':'meat'} and flies off (trust ${m.trust}/${m.need||3})`,'#e8c890')}}
    moveEnt(m,false);return}
   if(m.st==='dive'){const o=m.prey;if(!o||o.dead||!G.mobs.includes(o)||o.hooked||o.landed||(d.fisher&&o.y>topAt(W,Math.floor((o.x+o.w/2)/TS))*TS+40)){m.st='fly';m.prey=null;m.cd=120}else{flyTo(o.x+o.w/2,o.y,d.spd*2,.14);if(Math.abs(o.x+o.w/2-mx)<10&&Math.abs(o.y-my)<12){o.carried=m;m.st='carry';sfx('screech')}}moveEnt(m,false);return}
@@ -340,7 +346,7 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
    if(--m.stT<=0||(W.liq(Math.floor(mx/TS),Math.floor(my/TS))&15)){m.st='fly';m.vy=-2.5}if(Math.random()<.002)sfx('chirp');moveEnt(m,true);return}
   if(m.t%120===0&&Math.random()<.45){const tx=Math.floor(mx/TS);for(let k=0;k<40;k++){const x=tx+Math.round((Math.random()-.5)*80),y=W.skyH2[clamp(x,0,W.w-1)];const id=W.get(x,y);if((id===BID.sand||id===BID.shell_sand)&&!(W.liq(x,y-1)&15)&&!W.get(x,y-1)){m.spot=[x*TS+8,y*TS];m.st='land';break}}}}
  if(K==='jungle'){if(m.st==='eat'){const f=m.food;if(!f||!G.drops.includes(f)){m.st='fly';m.food=null}else{flyTo(f.x+4,f.y,d.spd,.1);if(Math.abs(f.x+4-mx)<10&&Math.abs(f.y-my)<14){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.fed=(m.fed||0)+1;if(!m.need)m.need=4+(Math.random()<.5?1:0);m.st='fly';m.food=null;sfx('chirp');
-   if(m.fed>=m.need){m.tame=true;msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0')}else{m.cd=90;G.parts.push({x:mx,y:my-6,vx:0,vy:-.6,c:'#ff9ab0',life:30,g:0});if(Math.hypot(px-mx,py-my)<20*TS)msg(`The ${d.n.toLowerCase()} enjoyed that (${m.fed}/${m.need})`,'#e8c890')}}}moveEnt(m,false);return}
+   if(m.fed>=m.need){m.tame=true;m.owner=G._tgt?(G._tgt.name||'friend'):'host';msg(`The ${d.n.toLowerCase()} trusts you!`,'#ff9ab0')}else{m.cd=90;G.parts.push({x:mx,y:my-6,vx:0,vy:-.6,c:'#ff9ab0',life:30,g:0});if(Math.hypot(px-mx,py-my)<20*TS)msg(`The ${d.n.toLowerCase()} enjoyed that (${m.fed}/${m.need})`,'#e8c890')}}}moveEnt(m,false);return}
   if(m.t%20===0){let best=14*TS;for(const f of G.drops)if(FRUIT.has(f.k)){const dd=Math.hypot(f.x-mx,f.y-my);if(dd<best){best=dd;m.food=f;m.st='eat'}}}}
  // small birds flee and land; scavengers and raptors circle overhead
  if(K==='small'&&dist<5*TS){flyTo(mx-dir*80,m.y-60,d.spd*1.6,.15);m.st='fly'}
@@ -373,10 +379,9 @@ export function interact(p,tx,ty){const W=G.world,id=W.get(tx,ty),b=B[id];if(!in
   s.n--;if(!s.n)p.inv[p.sel]=null;W.set(tx,ty,BID.skystone_chest);sfx('ignite');for(let i=0;i<14;i++)part(tx*TS+8,ty*TS+8,i%2?'#ffe070':'#fff6c0',2.5,26);msg('The Skystone Chest unlocks','#ffe070');return true}
  if(b.chest){G.openChest={x:tx,y:ty,slots:W.chests.get(ty*W.w+tx)||(()=>{const a=new Array(20).fill(null);W.chests.set(ty*W.w+tx,a);return a})()};sfx('chest');return 'chest'}
  if(b.door){let y0=ty;while(B[W.get(tx,y0-1)].door)y0--;const to=b.pair||(b.door===1?BID.door_open:BID.door_closed);if(B[to].door===1&&overlapsEnt({x:tx*TS,y:y0*TS,w:TS,h:3*TS}))return true;for(let y=y0;B[W.get(tx,y)].door;y++)W.set(tx,y,to);sfx('door');return true}
- if(b.urn){if(b.urn===2)return true;const s=p.inv[p.sel];if(!s||!['torch','blue_torch','flame_torch','lantern'].includes(s.k)){msg('The urn holds cold coals. Light it with a torch or lantern','#e8c890');return true}
+ if(b.urn){if(b.urn===2)return true;const FL=['torch','blue_torch','flame_torch','lantern'],s=[p.inv[p.sel],p.armor&&p.armor[4]].find(q=>q&&FL.includes(q.k));if(!s){msg('The urn holds cold coals. Light it with a torch or lantern','#e8c890');return true}
   W.set(tx,ty,BID.fire_urn_lit);sfx('ignite');for(let i=0;i<8;i++)part(tx*TS+8,ty*TS+4,i%2?'#ffb040':'#ff6a1a',2,18);
-  const ru=W.ruins.find(R=>R.urns.some(([ux,uy])=>ux===tx&&uy===ty));if(ru&&ru.state===0&&ru.urns.every(([ux,uy])=>W.get(ux,uy)===BID.fire_urn_lit)){ru.state=1;ru.t=100;if(W.get(ru.head[0],ru.head[1])===BID.statue_head)W.set(ru.head[0],ru.head[1],BID.statue_head_lit);sfx('rumble');G.shake=4;msg('The statue\'s eyes begin to glow...','#ff6a5a')}
-  return true}
+  urnLit(tx,ty);return true}
  if(b.bed){p.spawn={x:tx*TS+2,y:ty*TS-24};p.spawnBed={x:tx,y:ty};
   if(!isNight()){msg('Spawn point set. You can only sleep at night','#8fe0ff');return true}
   if(G.mobs.some(m=>!m.dead&&!m.d.passive&&!m.d.animal&&Math.hypot(m.x-p.x,m.y-p.y)<10*TS)){msg('You can\'t sleep now, monsters are nearby','#ffb070');return true}
@@ -485,7 +490,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
      m.prey=null;if(!m.food&&m.cd<=0){let bp=16*TS;for(const o of G.mobs)if(o.d.prey&&!o.dead){const dd=Math.hypot(o.x-mx,o.y-my);if(dd<bp){bp=dd;m.prey=o}}}}
     const moving=Math.abs(p.vx)>.35||!p.ground;
     if(m.food&&!G.drops.includes(m.food))m.food=null;
-    if(m.food&&m.spook<=0){if(moving&&dist<9*TS){m.spook=300;m.food=null;sfx('bleat')}else{const fx3=m.food.x+4;go(fx3,.55);if(Math.abs(fx3-mx)<10&&Math.abs(m.food.y-my)<24){m.food.n--;if(m.food.n<=0)G.drops.splice(G.drops.indexOf(m.food),1);m.tame=true;m.food=null;msg(`The ${m.d.n.toLowerCase()} trusts you!`,'#ff9ab0');for(let i=0;i<8;i++)G.parts.push({x:mx,y:m.y,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0})}}}
+    if(m.food&&m.spook<=0){if(moving&&dist<9*TS){m.spook=300;m.food=null;sfx('bleat')}else{const fx3=m.food.x+4;go(fx3,.55);if(Math.abs(fx3-mx)<10&&Math.abs(m.food.y-my)<24){m.food.n--;if(m.food.n<=0)G.drops.splice(G.drops.indexOf(m.food),1);m.tame=true;m.owner=G._tgt?(G._tgt.name||'friend'):'host';m.food=null;msg(`The ${m.d.n.toLowerCase()} trusts you!`,'#ff9ab0');for(let i=0;i<8;i++)G.parts.push({x:mx,y:m.y,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0})}}}
     else if(m.spook>0||dist<(moving?7:4)*TS){const fd=-dir;m.vx+=(fd*m.d.spd*1.2-m.vx)*.2;m.face=fd;if(m.hitWall&&m.ground)m.vy=-6}
     else if(m.prey&&!m.prey.dead){const o=m.prey;go(o.x+o.w/2,m.d.spd*1.15);o.fear=40;o.fearX=mx;if(Math.abs(o.x+o.w/2-mx)<12&&Math.abs(o.y-m.y)<14){o.dead=1;for(let i=0;i<6;i++)part(o.x+5,o.y+5,'#b02828',2);m.prey=null;m.cd=900}}
     else{if(m.t%160===0||m.wd===undefined)m.wd=[-1,0,0,1][Math.floor(Math.random()*4)];m.vx+=((m.wd||0)*.6-m.vx)*.1;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);if(m.hitWall&&m.ground)m.vy=-6}}
@@ -603,6 +608,8 @@ export function sandSwirl(x,y,n){for(let i=0;i<(n||50);i++){const life=30+Math.r
 function spawnAround(type,tx,ty){const W=G.world;for(let k=0;k<30;k++){const x=tx+Math.round((Math.random()-.5)*6),y=ty+Math.round((Math.random()-.5)*8);if(W.get(x,y)||W.get(x,y-1)||W.get(x,y-2))continue;let yy=y;while(yy<y+20&&!SOLID[W.get(x,yy+1)])yy++;const d=MOB[type];return spawnMob(type,x*TS,(yy+1)*TS-d.h)}return null}
 // celestium armor worn or a celestium tool in hand keeps the sentinels peaceful
 export function celestialGear(p){const ok=s=>s&&(s.k.startsWith('celestium_')&&s.k!=='celestium_ingot'&&s.k!=='celestium_ore'||s.k==='celestial_bow');return p.armor.slice(0,3).some(ok)||ok(p.inv[p.sel])}
+// once every urn of a desert ruin burns, the statue wakes (the host also calls this when a friend lights the last one)
+export function urnLit(tx,ty){const W=G.world,ru=W.ruins.find(R=>R.urns.some(([ux,uy])=>ux===tx&&uy===ty));if(ru&&ru.state===0&&ru.urns.every(([ux,uy])=>W.get(ux,uy)===BID.fire_urn_lit)){ru.state=1;ru.t=100;if(W.get(ru.head[0],ru.head[1])===BID.statue_head)W.set(ru.head[0],ru.head[1],BID.statue_head_lit);sfx('rumble');G.shake=4;msg('The statue\'s eyes begin to glow...','#ff6a5a')}}
 export function updateRuins(){const W=G.world;
  // sky castles: one or two skystone golems keep watch while a player is near
  if(W.castles&&G.tick%30===15){const p=G.player;for(const C of W.castles){if(C.cd>0){C.cd-=30;continue}if(p.dead||Math.abs(p.x/TS-C.x)>40||Math.abs(p.y/TS-C.y)>30)continue;

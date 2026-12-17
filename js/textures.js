@@ -124,6 +124,15 @@ const DET={
  fern:(c,o,x,y,r)=>{for(const[bx,dir,h]of[[8,0,13],[5,-1,10],[11,1,10],[3,-1,7],[13,1,7]]){for(let k=0;k<h;k++){const X=bx+Math.round(dir*k*.45),Y=15-k;px(c,x,y,o[0],X,Y,1,1);if(k%2&&k>2){px(c,x,y,o[1],X+(dir||1),Y,1,1);px(c,x,y,o[1],X-(dir||1),Y+1,1,1)}}}},
  lily:(c,o,x,y,r)=>{px(c,x,y,'#3a8a3a',2,3,12,2);px(c,x,y,'#4ea24a',3,2,10,1);px(c,x,y,'#2a6a2a',3,5,10,1);px(c,x,y,'#1e4e22',8,3,1,2);if(r()<.45){px(c,x,y,'#f0a0c8',6,0,3,2);px(c,x,y,'#fff0f6',7,0,1,1)}},
  mosscarpet:(c,o,x,y,r)=>{for(let i=0;i<16;i++){const h=1+(r()*3|0);px(c,x,y,i%3?'#4e8a3a':'#3e7430',i,16-h,1,h);if(r()<.18)px(c,x,y,'#7ab85a',i,15-h,1,1)}},
+ gcstem:(c,o,x,y)=>{px(c,x,y,'#b8b0a0',3,0,10,16);px(c,x,y,'#d8d0bc',4,0,3,16);px(c,x,y,'#8e8676',11,0,2,16);for(let k=0;k<16;k+=3)px(c,x,y,'#a49c8a',7+((k*5)%4),k,1,2);px(c,x,y,'#ff9a3a',8,5,1,1);px(c,x,y,'#ff9a3a',5,12,1,1)},
+ gcap:(c,o,x,y)=>{px(c,x,y,'#3e2a52',0,0,16,16);px(c,x,y,'#563a6e',0,0,16,9);px(c,x,y,'#6c4a88',0,0,16,3);
+  for(const[a,b,s]of[[2,2,3],[9,1,2],[12,5,3],[5,6,2],[1,9,2],[10,10,2]]){px(c,x,y,'#c0601a',a,b,s,s);px(c,x,y,'#ff9a3a',a,b,s-1||1,s-1||1)}
+  for(let k=0;k<16;k+=2)px(c,x,y,'#ffb050',k,13+(k%4?0:1),1,3-(k%4?0:1));px(c,x,y,'#2a1c3a',0,12,16,1)},
+ roots:(c,o,x,y)=>{const bulb=o[0]===1;for(const[rx,ph]of[[3,0],[8,2],[12,1]]){for(let k=0;k<(bulb?11:16);k++)px(c,x,y,k%5===ph?'#6e4a3a':'#8a6048',rx+((k+ph)%7<3?0:1),k,1,1)}px(c,x,y,'#5a3a2e',6,3,3,1);px(c,x,y,'#5a3a2e',10,8,2,1);
+  if(bulb){px(c,x,y,'#c0601a',4,10,8,6);px(c,x,y,'#ff9a3a',5,10,6,5);px(c,x,y,'#ffd070',6,11,3,2);px(c,x,y,'#fff2c0',7,11,1,1)}},
+ sporepuff:(c,o,x,y)=>{px(c,x,y,'#4a6a3a',7,11,2,5);px(c,x,y,'#4a6a3a',3,13,2,3);px(c,x,y,'#4a6a3a',11,12,2,4);
+  for(const[a,b,s]of[[5,4,6],[1,8,4],[10,7,5]]){px(c,x,y,'#c06a2a',a,b,s,s);px(c,x,y,'#ffb060',a,b,s-1,s-1);px(c,x,y,'#ffe0a0',a+1,b+1,2,2)}},
+ glowcoral:(c,o,x,y)=>{px(c,x,y,'#1e6a5e',6,10,4,6);for(const[a,b,h]of[[2,4,10],[6,1,10],[10,3,11],[13,6,8]]){px(c,x,y,'#2a8a7a',a,b,2,h);px(c,x,y,'#4ad8c0',a,b,2,2);px(c,x,y,'#c0fff0',a,b,1,1)}px(c,x,y,'#2a8a7a',3,9,9,2)},
  lumivine:(c,o,x,y)=>{for(const vx of[5,10]){for(let vy=0;vy<9;vy++)px(c,x,y,vy%4===0?'#227e26':'#2f9a30',vx+(vy%6<3?0:1),vy,1,1)}px(c,x,y,'#3e7a2a',6,8,4,2);
   px(c,x,y,'#c0601a',5,9,6,6);px(c,x,y,'#ff9a30',5,10,6,4);px(c,x,y,'#ff9a30',6,9,4,6);px(c,x,y,'#ffd070',6,10,3,3);px(c,x,y,'#fff2c0',7,10,1,1)},
  glowkelp:(c,o,x,y)=>{const pods=o[0]===1,st='#3e6a2a',lf='#4e8a34',dk='#2e4e1e';

@@ -20,12 +20,12 @@ function spawnAt(q){const W=G.world,U=ugAt(W,T(q.x+6),T(q.y+20),12);if(!U)return
   if(W.get(t[0],t[1])||!SOLID[W.get(t[0],t[1]+1)])return;t[2]=0;const m=spawnMob('trap_jaw',t[0]*TS,(t[1]+1)*TS-MOB.trap_jaw.h);m.spot=t;m.aggro=false});
  const here=G.mobs.filter(m=>!m.dead&&inU(m));
  // lantern flies drift through the air
- if(here.filter(m=>m.type==='lantern_fly').length<7){for(let a=0;a<8;a++){const x=Math.floor(rnd(U.x0+6,U.x1-6)),y=Math.floor(rnd(U.y0+4,U.cy+4));if(W.get(x,y)||W.liq(x,y)||W.get(x,y+1))continue;if(Math.abs(x*TS-q.x)<10*TS&&Math.abs(y*TS-q.y)<8*TS)continue;spawnMob('lantern_fly',x*TS,y*TS).st='fly';break}}
+ if(here.filter(m=>m.type==='lantern_fly').length<12){for(let a=0;a<8;a++){const x=Math.floor(rnd(U.x0+6,U.x1-6)),y=Math.floor(rnd(U.y0+4,U.cy+4));if(W.get(x,y)||W.liq(x,y)||W.get(x,y+1))continue;if(Math.abs(x*TS-q.x)<10*TS&&Math.abs(y*TS-q.y)<8*TS)continue;spawnMob('lantern_fly',x*TS,y*TS).st='fly';break}}
  // the pools: three kinds of glowing fish, and ammonites
- const fish=here.filter(m=>m.d.fish&&!m.hooked);if(fish.length<10&&U.pools.length){const P=U.pools[Math.floor(Math.random()*U.pools.length)],x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;
+ const fish=here.filter(m=>m.d.fish&&!m.hooked),pick=()=>{let t=0;for(const P of U.pools)t+=P[1]-P[0];let v=Math.random()*t;for(const P of U.pools){v-=P[1]-P[0];if(v<=0)return P}return U.pools[0]};if(fish.length<Math.min(22,6+U.pools.length*2)&&U.pools.length){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;
   if(y>P[2]&&!(q.inWater&&Math.abs(x*TS-q.x)<10*TS)){const yy=Math.floor(rnd(P[2]+1,y+1)),rr=Math.random()*6.2,type=rr<3.6?'nibbler':rr<5.3?'longeye':'striker';
-   if(type!=='striker'||fish.filter(m=>m.type==='striker').length<2){const m=spawnMob(type,x*TS+2,yy*TS+4);m.size=.75+Math.random()*.65;m.hp=m.maxHp=Math.round(m.hp*m.size);if(type==='striker')m.st='hide'}}}
- if(here.filter(m=>m.type==='ammonite').length<3&&U.pools.length&&Math.random()<.4){const P=U.pools[Math.floor(Math.random()*U.pools.length)],x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;if(y>P[2]+1)spawnMob('ammonite',x*TS+2,(y-1)*TS+3)}}
+   if(type!=='striker'||fish.filter(m=>m.type==='striker').length<3){const m=spawnMob(type,x*TS+2,yy*TS+4);m.size=.75+Math.random()*.65;m.hp=m.maxHp=Math.round(m.hp*m.size);if(type==='striker')m.st='hide'}}}
+ if(here.filter(m=>m.type==='ammonite').length<5&&U.pools.length&&Math.random()<.4){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;if(y>P[2]+1)spawnMob('ammonite',x*TS+2,(y-1)*TS+3)}}
 
 // ---------------- creatures ----------------
 function lflyAI(m,p,W,dist,mx,my){

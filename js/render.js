@@ -4,13 +4,13 @@ import {drawBoats,drawOar} from './boats.js';
 import {atlas,wallAtlas,atlasXY,wallXY,VAR,itemIcon} from './textures.js';
 import {G} from './entities.js';
 import {LAVA} from './world.js';
-import {ugDraw,ugGlow} from './undergrowth.js';
+import {ugDraw,ugGlow,ugAt} from './undergrowth.js';
 import {hash2,clamp,lerp,makeNoise} from './util.js';
 import {drawBackdrop} from './backdrop.js';
 import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
 import {drawFishing} from './fishing.js';
 // plants and leaves are drawn every frame so they can sway in the wind
-const DYN=new Uint8Array(256);for(const b of B)if(b.deco==='floor'||b.leaf)DYN[b.id]=1;
+const DYN=new Uint8Array(1024);for(const b of B)if(b.deco==='floor'||b.leaf)DYN[b.id]=1;
 const chunks=new Map();let lightCv=null,lightCx=null,lightImg=null,lightVer=-1;const LUT=new Uint8Array(256);for(let i=0;i<256;i++)LUT[i]=Math.round(255*(1-Math.pow(i/255,.75)));
 const PN=makeNoise(777);
 export const cam={x:0,y:0,z:1.5,sx:0,sy:0};
@@ -68,10 +68,6 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // mobs
  for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
  drawChuteFade(ctx);if(!p.dead){if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
- // whatever is held in the off-hand, in the back hand
- for(const q of [p,...(G.remotes||[])]){const o=q.armor&&q.armor[4];if(!o||q.dead||q.riding||q.crawl)continue;const sw=Math.sin((q.walk||0))*2,hx=q.x+6-q.face*5,hy=q.y+21+sw;
-  const mr=q.inv&&q.inv[q.sel]&&IT[q.inv[q.sel].k]&&IT[q.inv[q.sel].k].tool==='rod';if(IT[o.k]&&IT[o.k].tool==='rod'&&!mr){ctx.strokeStyle='#7a5230';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(q.x+6-q.face*13,q.y-4);ctx.stroke();continue}
-  ctx.drawImage(itemIcon(o.k),Math.round(hx-5),Math.round(hy-4),10,10)}
  for(const r of G.remotes||[]){if(r.dead)continue;drawPlayer(ctx,r,null);ctx.font='bold 9px sans-serif';ctx.textAlign='center';const nm=r.name||'Friend',tw=ctx.measureText(nm).width+6;ctx.fillStyle='rgba(10,8,20,.65)';ctx.fillRect(Math.round(r.x+6-tw/2),Math.round(r.y-15),tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(nm,Math.round(r.x+6),Math.round(r.y-6));ctx.textAlign='left'}
  // projectiles
  for(const q of G.proj){if(q.t==='arrow'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(Math.atan2(q.vy,q.vx));ctx.fillStyle='#7a5a3a';ctx.fillRect(-8,-.5,12,1.5);ctx.fillStyle='#ccc';ctx.fillRect(4,-1,3,2.5);ctx.fillStyle='#fff';ctx.fillRect(-9,-1.5,3,3);ctx.restore()}
@@ -105,11 +101,12 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  for(let ty=ty0-6;ty<=ty1+6;ty++)for(let tx=tx0-6;tx<=tx1+6;tx++){if(tx<0||ty<0||tx>=W.w||ty>=W.h)continue;const b=B[W.fg[ty*W.w+tx]];if(!b||!b.tint)continue;tglow(tx*TS+8,ty*TS+5,b.tint,TS*5.5*b.light,.9+.1*Math.sin(G.tick*.11+tx*3))}
  // fireflies: drifting lights in jungle caves, and over jungles and swamps after dark
  {const p=G.player,ptx=Math.max(0,Math.min(W.w-1,Math.floor((p.x+6)/TS))),pb=W.biome[ptx],pty=(p.y+20)/TS,under=pty>W.surf[ptx]+6&&pty<(W.layers&&W.layers.slate||1e9),dark=(G.playerLight==null?1:G.playerLight)<.55;
-  const F=G.flies||(G.flies=[]),want=pb===5&&under||((pb===5||pb===7)&&!under&&dark);
-  if(want&&F.length<36&&G.tick%3===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7})}
+  // in the Undergrowth the air is full of drifting orange spores instead
+  const ug=W.under&&W.under.length&&ugAt(W,ptx,Math.floor(pty),4),F=G.flies||(G.flies=[]),want=ug||pb===5&&under||((pb===5||pb===7)&&!under&&dark);
+  if(want&&F.length<(ug?70:36)&&G.tick%(ug?1:3)===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7,sp:ug?1:0})}
   for(let i=F.length-1;i>=0;i--){const f=F[i];f.t++;f.x+=Math.sin(f.t*.03+f.ph)*.35;f.y+=Math.cos(f.t*.023+f.ph*1.3)*.25;if(f.t>f.life||(!want&&Math.random()<.02)){F.splice(i,1);continue}
-   const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,6);g.addColorStop(0,`rgba(220,255,120,${.55*a})`);g.addColorStop(1,'rgba(220,255,120,0)');ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,1.5,1.5)}}
- for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+(h===p.inv[p.sel]?p.face*8:-p.face*5),p.y+(h===p.inv[p.sel]?14:20),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
+   const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const col=f.sp?'255,160,70':'220,255,120';if(f.sp){f.y-=.06}const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.sp?4:6);g.addColorStop(0,`rgba(${col},${.55*a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=f.sp?`rgba(255,220,170,${a})`:`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,f.sp?1:1.5,f.sp?1:1.5)}}
+ for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+p.face*8,p.y+(h===p.inv[p.sel]?14:18),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
  ugGlow(ctx);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  ctx.globalCompositeOperation='source-over';
@@ -119,7 +116,19 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){const W=G.world,p=G.player,z
  // eyes that shine through the dark
  for(const m of G.mobs){if(m.type!=='missing'||m.dead)continue;const f=m.face,ex=m.x+m.w/2,ey=m.y+(m.so||0)+4,sc=m.state==='scream';ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
+ drawPlayerMarkers(ctx,W_,H_,z);
  if(WX.flash>.02){ctx.fillStyle=`rgba(235,240,255,${(WX.flash*.45).toFixed(3)})`;ctx.fillRect(0,0,W_,H_)}}
+// co-op: a friend off screen shows as a little head on the edge, pointing their way, with how many blocks away they are
+function drawPlayerMarkers(ctx,W_,H_,z){const p=G.player;if(!p)return;
+ for(const r of G.remotes||[]){if(r.dead&&!r.name)continue;const wx=r.x+6,wy=r.y+14,sx=W_/2+(wx-cam.x)*z+cam.sx,sy=H_/2+(wy-cam.y)*z+cam.sy;if(sx>-10&&sx<W_+10&&sy>-30&&sy<H_+10)continue;
+  const cx=W_/2,cy=H_/2,dx=sx-cx,dy=sy-cy,m=26,k=Math.min((cx-m)/Math.abs(dx||1e-6),(cy-m-10)/Math.abs(dy||1e-6)),X=cx+dx*k,Y=cy+dy*k,a=Math.atan2(dy,dx);
+  ctx.save();ctx.translate(Math.round(X),Math.round(Y));
+  ctx.save();ctx.rotate(a);ctx.fillStyle='rgba(207,232,255,.9)';ctx.beginPath();ctx.moveTo(21,0);ctx.lineTo(13,-6);ctx.lineTo(13,6);ctx.closePath();ctx.fill();ctx.restore();
+  ctx.fillStyle='rgba(10,8,20,.7)';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();ctx.strokeStyle=r.shirt||'#cfe8ff';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite('head',BASEPAL,'h'),-8,-9,16,16);
+  const d=Math.round(Math.hypot(wx-(p.x+6),wy-(p.y+14))/TS),t=`${d} blocks`;ctx.font='bold 9px sans-serif';ctx.textAlign='center';const tw=ctx.measureText(t).width+6;
+  const ty=Y>H_-40?-24:24;ctx.fillStyle='rgba(10,8,20,.7)';ctx.fillRect(-tw/2,ty-8,tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(t,0,ty+1);if(r.name){ctx.fillStyle='rgba(207,232,255,.8)';ctx.fillText(r.name,0,ty+(ty>0?12:-11))}
+  ctx.textAlign='left';ctx.restore()}}
 // ---------- characters ----------
 function R(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
 const PX2=2; // one sprite pixel = 2 world units, same chunk as block textures
@@ -145,7 +154,8 @@ function drawCanopy(ctx,cx,cy,a,open,tilt,anchor){const w=4+18*open,h=2+9*open;
 export function drawChuteFade(ctx){for(const f of G.chuteFade||[]){const o=Math.min(1,f.t/10);drawCanopy(ctx,f.x,f.y,f.a,o*(1-.15*(1-f.a)),f.tilt,null)}}
 export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>armor[s]?IT[armor[s].k].col:null;
  const body=Object.assign({},BASEPAL);if(ac(1)){const t=tierPal(ac(1));body.t=t.a;body.T=t.b}if(ac(2)){const t=tierPal(ac(2));body.l=t.a;body.L=t.b}
- const key=(ac(1)||'')+(ac(2)||'');const back=Object.assign({},body,{t:body.T,T:shade2(body.T,.8),s:body.S});
+ if(!ac(1)&&p.shirt){body.t=p.shirt;body.T=shade2(p.shirt,.72)}// the shirt colour picked for co-op
+ const key=(ac(1)||'')+(ac(2)||'')+(ac(1)?'':p.shirt||'');const back=Object.assign({},body,{t:body.T,T:shade2(body.T,.8),s:body.S});
  c.save();c.translate(Math.round(p.x+p.w/2),Math.round(p.y+(p.so||0)));c.scale(face,1);c.translate(-8,0);
  const moving=Math.abs(p.vx)>.3&&p.ground!==false,fr=moving?Math.floor(walk/2.2)%4:0,air=p.ground===false&&!p.climb;
  const st=[0,1,0,-1][fr],lift=fr===1||fr===3?1:0;
@@ -154,7 +164,9 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
  const shoulder=[9,13];
  // prone (crawling): both arms reach out ahead, paddling as you move
  const pr=p.prone,paddle=pr&&Math.abs(p.vx)>.2?Math.sin(walk*.45)*.35:0;
- c.save();c.translate(shoulder[0],shoulder[1]);c.rotate(pr?-3.2+paddle:p.climb?swing+.6:(air?-.4:(moving?-st*.35:.15)));c.drawImage(sprite('arm',back,'b'+key),-2,-1);c.restore();
+ // something in the off-hand is held out in front with the back arm
+ const offK=!pr&&!p.climb&&!p.riding&&armor[4]&&armor[4].k,offA=offK?-.8+(moving?-st*.08:0)+(air?-.15:0):0;
+ c.save();c.translate(shoulder[0],shoulder[1]);c.rotate(pr?-3.2+paddle:p.climb?swing+.6:offK?offA:(air?-.4:(moving?-st*.35:.15)));c.drawImage(sprite('arm',back,'b'+key),-2,-1);c.restore();
  // worn gear on the back
  const eqk=armor[3]&&armor[3].k;
  if(eqk==='backpack'){c.fillStyle='#4a2e16';c.fillRect(0,12,6,13);c.fillStyle='#7a5230';c.fillRect(1,13,5,11);c.fillStyle='#93663c';c.fillRect(1,13,5,2);c.fillStyle='#5a3a1e';c.fillRect(1,17,5,1);c.fillStyle='#e8c050';c.fillRect(3,19,2,1);c.fillStyle='#5a3a1e';c.fillRect(1,22,5,1)}
@@ -170,6 +182,9 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
  c.drawImage(sprite('head',body,'h'),0,0);
  if(ac(0))c.drawImage(sprite('helm',Object.assign({k:BASEPAL.k},tierPal(ac(0))),'m'+ac(0)),0,-2);
  if(pr)c.restore();
+ if(offK){const it=IT[offK],hx=shoulder[0]-9*Math.sin(offA),hy=shoulder[1]+9*Math.cos(offA);
+  if(it&&it.tool==='rod'&&!(heldK&&IT[heldK]&&IT[heldK].tool==='rod')){c.strokeStyle='#7a5230';c.lineWidth=1.5;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+6,-6);c.stroke()}
+  else if(it&&it.tool!=='rod')c.drawImage(itemIcon(offK),Math.round(hx-4),Math.round(hy-5),10,10)}
  // front arm + held item
  c.save();c.translate(shoulder[0],shoulder[1]);c.rotate(pr?-3.08-paddle+(swing+.15)*.35:swing);
  if(heldK){const it=IT[heldK],ic=itemIcon(heldK),hx=0,hy=9;
@@ -191,7 +206,7 @@ function drawPlayer(ctx,p,hover){const s=p.inv[p.sel];const it=s?IT[s.k]:null;le
  if(p.climb)swing=-2.7+Math.sin(p.y*.2)*.35;
  if(p.inv0>0&&(p.inv0>>2)%2)ctx.globalAlpha=.5;
  if(p.crawl){// lying prone: the standing sprite turned on its side, head toward where you face
-  ctx.save();ctx.translate(Math.round(p.x+p.w/2),Math.round(p.y+p.h/2-2));ctx.rotate(p.face>0?Math.PI/2:-Math.PI/2);drawPlayerSprite(ctx,{x:-6,y:-20,w:12,so:0,prone:1,vx:p.vx,ground:true},p.armor,s?s.k:null,swing,p.walk,p.face);ctx.restore()}
+  ctx.save();ctx.translate(Math.round(p.x+p.w/2),Math.round(p.y+p.h/2-2));ctx.rotate(p.face>0?Math.PI/2:-Math.PI/2);drawPlayerSprite(ctx,{x:-6,y:-20,w:12,so:0,prone:1,vx:p.vx,ground:true,shirt:p.shirt},p.armor,s?s.k:null,swing,p.walk,p.face);ctx.restore()}
  else{if(p.chute){const o=Math.min(1,p.chute.t/10);drawCanopy(ctx,p.x+p.w/2,p.y-12-o*16,1,o,Math.sin(G.tick*.05)*.05+p.vx*.03,{x:p.x+p.w/2,y:p.y+15})}drawPlayerSprite(ctx,p,p.armor,s?s.k:null,swing,p.walk,p.face)}ctx.globalAlpha=1;
  if(p.blocking&&p.armor[3]){const sc=IT[p.armor[3].k].col,a=p.blockA,cx=p.x+p.w/2+Math.cos(a)*11,cy=p.y+16+Math.sin(a)*11;ctx.save();ctx.translate(cx,cy);ctx.rotate(a);
   ctx.fillStyle='#2a2028';ctx.fillRect(-3,-10,6,20);ctx.fillStyle=sc;ctx.fillRect(-2,-9,4,18);ctx.fillStyle=shade2(sc,.7);ctx.fillRect(1,-9,1,18);ctx.fillStyle='#fff4c0';ctx.fillRect(-1,-2,2,4);ctx.restore()}

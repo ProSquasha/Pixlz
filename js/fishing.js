@@ -7,7 +7,7 @@ const isWater=(W,x,y)=>{const l=W.liq(x,y);return(l&15)&&!(l&LAVA)};
 // a rod works from the main hand or the off-hand
 export const mainRod=p=>{const s=p.inv&&p.inv[p.sel];return !!(s&&IT[s.k]&&IT[s.k].tool==='rod')};
 const offRod=p=>{const o=p.armor&&p.armor[4];return !!(o&&IT[o.k]&&IT[o.k].tool==='rod')};
-export const rodTip=p=>mainRod(p)||!offRod(p)?{x:p.x+p.w/2+p.face*15,y:p.y+(p.crawl?2:-9)}:{x:p.x+p.w/2-p.face*13,y:p.y+(p.crawl?6:-4)};
+export const rodTip=p=>mainRod(p)||!offRod(p)?{x:p.x+p.w/2+p.face*15,y:p.y+(p.crawl?2:-9)}:{x:p.x+p.w/2+p.face*14,y:p.y+(p.crawl?6:-6)};
 export const holdingRod=p=>mainRod(p)||offRod(p);
 function stop(p,why){const F=p.fishing;if(!F)return;if(F.fish){F.fish.hooked=false;F.fish.lure=null;F.fish.cd=300}if(F.lured){F.lured.lure=null;F.lured.cd=300}p.fishing=null;if(why)msg(why,'#cfd8e8')}
 export function fishClick(p,mw){const F=p.fishing;

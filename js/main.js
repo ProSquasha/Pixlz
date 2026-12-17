@@ -3,7 +3,7 @@ import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS} from './data.js';
 import {buildAtlases} from './textures.js';
 import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
 import {generate,SIZES} from './worldgen.js';
-import {G,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
+import {G,placeOff,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
 import {draw,cam,resetChunks,dayLight} from './render.js';
 import {buildUI,UI,toggleInv,updateHUD,refreshAll,maybeRefresh} from './ui.js';
 import {initAudio,setMusic,sfx,getVol,setVol,pauseAudio} from './music.js';
@@ -16,7 +16,7 @@ import {placeBoat,boatClick,rideStep,updateBoats,mineBoat,boatLights,boatSave,bo
 G.rideStep=rideStep;G.mineBoat=mineBoat;
 import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
 import {ugTick,ugLights} from './undergrowth.js';
-import {NET,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround} from './net.js';
+import {NET,netInit,startHost,startJoin,stopNet,netTick,noteCell,noteLq,applyWelcome,clientMobStep,hostSpawnAround,netTp,myNetName} from './net.js';
 G.netLq=noteLq;
 const C=document.getElementById('c'),ctx=C.getContext('2d');let VW=0,VH=0,DPR=1;
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=innerWidth;VH=innerHeight;C.width=VW*DPR;C.height=VH*DPR;cam.z=Math.max(1,Math.round(VW/1000*2)/2)}
@@ -51,8 +51,14 @@ menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return
  else if(a==='intro'||a==='begin'){startIntro();return}
  else if(a==='back'){if(NET.client&&state!=='play')stopNet();showTitle()}
  else if(a==='join'){showJoin();return}
+ else if(a==='loadchar'){menu.querySelector('#charfile').click();return}
+ else if(a==='clearchar'){setChar(null);showJoin();return}
+ else if(a==='exportchar'){exportChar();return}
  else if(a==='dojoin'){const nm=(menu.querySelector('#jname').value||'').trim()||'Friend';try{localStorage.setItem('pixlz-name',nm)}catch(e){}await startJoin(menu.querySelector('#jcode').value,nm);return}
- else if(a==='host'){await startHost();setPause(true);return}
+ else if(a==='host'){showHostSetup();return}
+ else if(a==='hostback'){setPause(true);return}
+ else if(a==='shirt'){setShirt(b.dataset.c);for(const s of menu.querySelectorAll('.sw')){const on=s.dataset.c===b.dataset.c;s.classList.toggle('on',on);s.setAttribute('aria-checked',on)}return}
+ else if(a==='dohost'){const nm=(menu.querySelector('#hname').value||'').trim()||'Host';try{localStorage.setItem('pixlz-name',nm)}catch(e){}NET.myName=nm;G.player.shirt=getShirt();await startHost();setPause(true);return}
  else if(a==='stophost'){stopNet();setPause(true);return}
  else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Click again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete'}},3000);return}try{await dbDel(KEY(n,'world'));await dbDel(KEY(n,'meta'))}catch(err){}showTitle()}
  else if(a==='play'||a==='cont')await loadGame(n);
@@ -62,12 +68,32 @@ menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return
 menu.addEventListener('input',e=>{if(e.target.id==='mv'||e.target.id==='sv'){setVol(+menu.querySelector('#mv').value/100,+menu.querySelector('#sv').value/100)}});
 // ---------- co-op ----------
 const coopKey=s=>'pixlz-coop-'+s;
-function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats}))}catch(e){}}
+function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,vision:p.vision||0,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats}));const u=getChar();if(u)setChar(Object.assign(charOf(p),{name:u.name}))}catch(e){}}
+// ---------- character files: carry one character into any friend's world ----------
+// shirt colours, and the name shown above you in co-op
+const SHIRTS=['#3f86d8','#d84a3f','#4aa84a','#d8b43f','#8a5ad8','#e0803a','#3fb8b0','#e07ab8','#3a3a44','#dcdcdc'];
+function getShirt(){try{const c=localStorage.getItem('pixlz-shirt');return SHIRTS.includes(c)?c:SHIRTS[0]}catch(e){return SHIRTS[0]}}
+function setShirt(c){if(!SHIRTS.includes(c))return;try{localStorage.setItem('pixlz-shirt',c)}catch(e){}if(G.player)G.player.shirt=c}
+const shirtPicker=()=>`<div class=shirts role=radiogroup aria-label="Shirt colour"><span class=mut>Shirt</span>${SHIRTS.map(c=>`<button class="sw${c===getShirt()?' on':''}" data-a=shirt data-c="${c}" role=radio aria-checked=${c===getShirt()} aria-label="Shirt colour ${c}" style="background:${c}"></button>`).join('')}</div>`;
+function showHostSetup(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catch(e){}
+ menu.innerHTML=`<div class=card><h2>Host co-op</h2><p class=mut>Pick the name and shirt your friend will see.</p><label class=seed>Your name <input id=hname maxlength=20 value="${escH(nm)}" placeholder="Host"></label>${shirtPicker()}<button class=big data-a=dohost>Start hosting</button><button data-a=hostback>Back</button></div>`;
+ const h=menu.querySelector('#hname');h.focus();h.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')menu.querySelector('[data-a=dohost]').click()})}
+const CHARKEY='pixlz-char';
+function getChar(){try{const o=JSON.parse(localStorage.getItem(CHARKEY));return o&&Array.isArray(o.inv)?o:null}catch(e){return null}}
+function setChar(o){try{if(o)localStorage.setItem(CHARKEY,JSON.stringify(o));else localStorage.removeItem(CHARKEY)}catch(e){}}
+function charOf(p){return{pixlzChar:1,inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,vision:p.vision||0,stats:G.stats,t:Date.now()}}
+function exportChar(){const p=G.player;if(!p)return;let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catch(e){}nm=(NET.client?NET.myName:nm)||'Character';
+ const o=Object.assign(charOf(p),{name:nm}),url=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download=`Pixlz character - ${nm.replace(/[^A-Za-z0-9 _.-]/g,'').trim()||'Character'}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);msg('Character saved to a file','#9fe0ff')}
+function loadCharFile(f){const rd=new FileReader();rd.onload=()=>{let o=null;try{o=JSON.parse(rd.result)}catch(e){}
+  if(!o||!o.pixlzChar||!Array.isArray(o.inv)){const e=document.getElementById('netst');if(e)e.textContent='That file is not a Pixlz character';return}
+  const fix=s=>s&&typeof s.k==='string'&&IT[s.k]&&s.n>0?{k:s.k,n:Math.min(9999,s.n|0)}:null;
+  setChar({pixlzChar:1,name:String(o.name||'Character').slice(0,20),inv:o.inv.slice(0,60).map(fix),armor:(o.armor||[]).slice(0,5).map(fix),hp:Math.max(1,Math.min(100,+o.hp||100)),food:Math.max(0,Math.min(100,+o.food||100)),vision:Math.max(0,Math.min(10,o.vision|0)),stats:o.stats&&typeof o.stats==='object'?o.stats:null});showJoin()};rd.readAsText(f)}
 async function joinWorld(o){endIntro(true);document.body.classList.remove('menubg');state='loading';progress(0,"Building your friend's world");
  const world=await generate(o.seed,o.w,o.h,progress);applyWelcome(world,o);G.world=world;G.size=o.size;G.slot=0;G.boats=[];G.worldName=null;G._unlCount=null;
- let prof=null;try{prof=JSON.parse(localStorage.getItem(coopKey(o.seed)))}catch(e){}
- G.player=makePlayer(o.host.x+18,o.host.y);G.player.spawn={...world.spawn};G.stats={kills:0,known:[],seen:[]};
- if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:[...prof.armor.map(fix),null,null,null,null,null].slice(0,5),hp:prof.hp||100,food:prof.food||100,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=prof.stats}
+ let prof=getChar();if(!prof)try{prof=JSON.parse(localStorage.getItem(coopKey(o.seed)))}catch(e){}
+ G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.stats={kills:0,known:[],seen:[]};
+ if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:[...prof.armor.map(fix),null,null,null,null,null].slice(0,5),hp:prof.hp||100,food:prof.food||100,vision:prof.vision||0,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=Object.assign({kills:0,known:[],seen:[]},prof.stats)}
  G.time=o.time;if(o.weather)loadWeather(o.weather);G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();setBadge();msg("You joined your friend's world. Your items here are kept in this browser",'#9fe0ff')}
 const badge=document.createElement('div');badge.id='netbadge';badge.style.display='none';document.body.appendChild(badge);
 function setBadge(){badge.textContent=NET.on&&state==='play'?NET.status:'';badge.style.display=badge.textContent?'':'none'}
@@ -77,17 +103,20 @@ netInit({generate,weatherState,loadWeather,joinWorld,refreshUI:()=>{if(UI.open)r
  onHostLost:()=>{saveClient();msg('The host closed the world. Returning to the title…','#ffb070');setTimeout(()=>location.reload(),2500)}});
 function showJoin(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catch(e){}
  menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><h2>Join a friend</h2><p class=mut>Your friend opens their world, pauses, and picks Host co-op. Type the code they see.</p>
- <label class=seed>Your name <input id=jname maxlength=20 value="${nm.replace(/[&<>"']/g,'')}" placeholder="Friend"></label><label class=seed>Code <input id=jcode maxlength=8 autocapitalize=characters placeholder="ABC123" style="text-transform:uppercase"></label>
+ <label class=seed>Your name <input id=jname maxlength=20 value="${nm.replace(/[&<>"']/g,'')}" placeholder="Friend"></label><label class=seed>Code <input id=jcode maxlength=8 autocapitalize=characters placeholder="ABC123" style="text-transform:uppercase"></label>${shirtPicker()}
+ <div class=charbox>${(()=>{const u=getChar();return u?`<p class=mut>Character: <b>${escH(u.name||'Character')}</b>, loaded from a file. It comes with you into any world you join, and keeps what you gain.</p><button data-a=clearchar>Stop using this character</button>`:`<p class=mut>Your items are kept per world in this browser. Load a character file to bring the same character into any world.</p>`})()}<button data-a=loadchar>Load character file</button><input id=charfile type=file accept=".json,application/json" hidden></div>
  <button class=big data-a=dojoin>Join</button><button data-a=back>Back</button><p id=netst class=mut>${NET.status||''}</p></div>`;
+ const cf=menu.querySelector('#charfile');cf.addEventListener('change',()=>{if(cf.files[0])loadCharFile(cf.files[0])});
  const c=menu.querySelector('#jcode');c.focus();c.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')menu.querySelector('[data-a=dojoin]').click()})}
 function progress(f,t){menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><p class=tag>${t}…</p><div class=bar><i style="width:${Math.round(f*100)}%"></i></div><p class=mut>${Math.round(f*100)}%</p></div>`}
 async function newWorld(sz,seed,slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;const[w,h]=SIZES[sz];state='loading';progress(0,'Preparing');const world=await generate(seed,w,h,progress);G.world=world;G.size=sz;G.stats={kills:0,known:[],seen:[]};G._unlCount=null;G.boats=[];G.worldName=null;
- G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.time=.06;loadWeather({type:0,timer:60*60*6,dir:1});G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome to Pixlz. Punch a tree with your axe, then press E to craft.','#ffe08a');await saveGame()}
-async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{const o=await dbGet(KEY(G.slot,'world'));if(!o)throw 0;let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);for(const q of o.pets||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
+ G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.time=.06;loadWeather({type:0,timer:60*60*6,dir:1});G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome to Pixlz. Punch a tree with your axe, then press E to craft.','#ffe08a');await saveGame()}
+async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{const o=await dbGet(KEY(G.slot,'world'));if(!o)throw 0;let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);p.shirt=getShirt();Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);for(const q of o.pets||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.owner=q.owner||'host';m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
 let saving=false;
-async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1;const ok=await saveAsync([[KEY(sl,'world'),o],[KEY(sl,'meta'),{size:G.size,seed:G.world.seed,t:Date.now(),name:G.worldName||undefined}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
+async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null,owner:m.owner||null}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1;const ok=await saveAsync([[KEY(sl,'world'),o],[KEY(sl,'meta'),{size:G.size,seed:G.world.seed,t:Date.now(),name:G.worldName||undefined}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
 function startGame(){resetChunks();menu.className='';menu.innerHTML='';state='play';paused=false;if(!document.getElementById('hud'))buildUI();document.getElementById('hud').style.display='';cam.x=G.player.x;cam.y=G.player.y;G.world.onBreak=(x,y,id)=>{if(G.noDrops)return;for(const[k,n]of dropsFor(id))dropItem(x*TS+8,y*TS+8,k,n)};G.world.onSet=noteCell;lightRegion(true);updateHUD(true)}
 function setPause(v){paused=v;if(v){if(UI.open)toggleInv(false);const vol=getVol();menu.className='on dim';menu.innerHTML=`<div class=card><h2>Paused</h2><button class=big data-a=resume>Resume</button><button data-a=save>Save world</button>
+ <button data-a=exportchar>Export character</button>
  <label class=vol>Music <input id=mv type=range min=0 max=100 value=${Math.round(vol.music*100)}></label><label class=vol>Sound effects <input id=sv type=range min=0 max=100 value=${Math.round(vol.sfx*100)}></label>
  ${NET.client?'<p class=mut>You are a guest in a friend\'s world. Your items are kept in this browser; the world is saved by the host.</p><button data-a=quit>Leave world</button>':`<p class=mut>World saves automatically every two minutes, in this browser.${hostLive()?' Your friend is connected, so the world keeps running while you are paused.':''}</p>${NET.on?'<button data-a=stophost>Stop hosting</button>':'<button data-a=host>Host co-op</button>'}<p id=netst class=mut>${NET.status||''}</p><button data-a=quit>Save and quit to title</button>`}</div>`}else{menu.className='';menu.innerHTML=''}}
 // ---------- input ----------
@@ -116,7 +145,12 @@ function findItem(q){q=q.trim().toLowerCase();if(!q)return null;const u=q.replac
 function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(/^\/+/,'').split(/\s+/),c=(parts.shift()||'').toLowerCase();
  // /kill and /help work for everyone; the rest need the playtest cheat code
  if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
- if(c==='help'){msg(G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>':'Commands: /kill (respawn if you are stuck)','#9fe0ff');return}
+ if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
+ // co-op: /tp <who> <to whom>, by name (or "me")
+ if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const r=G.remotes&&G.remotes[0],me=myNetName();
+  const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me'||me.toLowerCase().startsWith(q))return'me';if(r&&(r.name||'').toLowerCase().startsWith(q))return'them';return null};
+  if(parts.length<2){msg('Usage: /tp <player> <destination player>','#f88');return}const a=who(parts[0]),b=who(parts[1]);if(!a||!b){msg(`Players here: ${me}${r?', '+r.name:''}`,'#f88');return}if(!r){msg('Nobody else is here','#f88');return}if(a===b){msg('They are already there','#ccc');return}
+  if(a==='me'){p.x=r.x;p.y=r.y-2;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;sfx('essence');msg(`Teleported to ${r.name}`,'#cfe8ff')}else{netTp(p.x,p.y-2,me);msg(`Teleported ${r.name} to you`,'#cfe8ff')}return}
  if(!G.cheats){msg(`Unknown command: /${c}`,'#f88');return}
  if(c==='give'){let n=1;if(parts.length>1&&/^\d+$/.test(parts[parts.length-1]))n=Math.min(9999,+parts.pop());const k=findItem(parts.join(' '));
   if(!k){msg(`No item called "${parts.join(' ')}"`,'#f88');return}const left=addItem(p,k,n);if(left)dropItem(p.x+6,p.y+10,k,left);msg(`Gave ${n} ${IT[k].n}`,'#9fe0ff');sfx('pickup');updateHUD(true);if(UI.open)refreshAll()}
@@ -144,7 +178,7 @@ addEventListener('blur',()=>{input.keys={};input.mouseL=input.mouseR=false});
 C.addEventListener('mousemove',e=>{input.mx=e.clientX;input.my=e.clientY});
 C.addEventListener('mousedown',e=>{initAudio();if(state!=='play'||paused)return;
  if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n);const d=G.drops[G.drops.length-1];d.vx=p.face*3.5;d.age=0;UI.cursor=null;refreshAll();return}
- if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
+ if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
 addEventListener('mouseup',e=>{if(e.button===0)input.mouseL=false;if(e.button===2){input.mouseR=false;input.rUsed=false;const p=G.player;if(p&&p.jarHold>0&&p.jarHold<20&&state==='play'){const t=hoverTile();if(t)jarPlace(p,t.x,t.y)}if(p)p.jarHold=0}});
 const isJar=p=>{const s=p&&p.inv[p.sel];return!!(s&&IT[s.k]&&B[IT[s.k].place]&&B[IT[s.k].place].jar)};
 C.addEventListener('contextmenu',e=>e.preventDefault());

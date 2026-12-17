@@ -3,7 +3,7 @@ import {B,BID,SOLID,PLAT,TRANS,EMIT,OPAQUE,CHUNK,WL,BLOCK_KEYS,LEGACY_ORDERS,WET
 export const LAVA=16;
 export class World{
  constructor(w,h,seed){this.w=w;this.h=h;this.seed=seed;const n=w*h;
-  this.fg=new Uint8Array(n);this.bg=new Uint8Array(n);this.lq=new Uint8Array(n);
+  this.fg=new Uint16Array(n);this.bg=new Uint8Array(n);this.lq=new Uint8Array(n);
   this.skyH=new Int16Array(w);this.skyH2=new Int16Array(w);this.skyZ=Math.floor(h*.17);this.surf=new Int16Array(w);this.biome=new Uint8Array(w);
   this.chests=new Map();this.dirtyT=[];this.lqQ=[];this.lqIn=new Uint8Array(n);this.layers={};this.seaLevel=0;this.spawn={x:0,y:0};
   this.onBreak=null;this.light=null;this.crops=new Map();this.saplings=new Map();this.age=0;this.ruins=[];this.wrecks=[];this.castles=[];this.under=[];this.cursed=new Set()}
@@ -113,7 +113,9 @@ export class World{
  toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[]}}
  static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
   const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
-  if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint8Array(256);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
+  // saves from before blocks were 16 bits wide hold them in bytes
+  if(!(o.fg instanceof Uint16Array))o.fg=Uint16Array.from(o.fg);
+  if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint16Array(1024);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
   w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
   // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
   {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
@@ -134,5 +136,5 @@ function getSaver(){if(saver!==null)return saver;try{const src=`const DBN='${DBN
 onmessage=async e=>{const{id,items}=e.data;try{const d=await open();const t=d.transaction(STN,'readwrite');for(const[k,v]of items)t.objectStore(STN).put(v,k);t.oncomplete=()=>postMessage({id,ok:1});t.onerror=()=>postMessage({id,ok:0})}catch(err){postMessage({id,ok:0})}}`;
  saver=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));saver.onmessage=e=>{const f=pend.get(e.data.id);pend.delete(e.data.id);if(f)f(e.data.ok)}}catch(e){saver=false}return saver}
 export function saveAsync(items){const s=getSaver();if(!s)return Promise.all(items.map(([k,v])=>dbPut(k,v))).then(()=>1);
- const id=++saveId,tr=[];for(const[,v]of items)if(v&&typeof v==='object')for(const k in v){const a=v[k];if(a instanceof Uint8Array||a instanceof Int16Array){v[k]=a.slice();tr.push(v[k].buffer)}}
+ const id=++saveId,tr=[];for(const[,v]of items)if(v&&typeof v==='object')for(const k in v){const a=v[k];if(a instanceof Uint8Array||a instanceof Uint16Array||a instanceof Int16Array){v[k]=a.slice();tr.push(v[k].buffer)}}
  return new Promise(res=>{pend.set(id,res);try{s.postMessage({id,items},tr)}catch(e){pend.delete(id);Promise.all(items.map(([k,v])=>dbPut(k,v))).then(()=>res(1),()=>res(0))}})}

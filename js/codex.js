@@ -160,6 +160,10 @@ const FLORA=[
  ['lumi_vine','Lumi Fruit','plant',['lumi_vine'],'The Undergrowth','A rare glowing orange fruit hanging from the Undergrowth vines. Eating one lets you see further in the dark for a few minutes.'],
  ['glow_kelp','Glowweed','plant',['glow_kelp','glow_kelp_pods'],'Undergrowth pools','Dense weed on the pool floors. Some stalks carry clusters of oily, glowing seed pods; three pods and a jar make Bio-Oil.'],
  ['ember_bloom','Ember Bloom','plant',['ember_bloom'],'The Undergrowth','A small flower that glows like a coal. It lights the mossy ground between the Undergrowth pools.'],
+ ['glowcap','Giant Glowcap','plant',['glowcap','glowcap_stem'],'The Undergrowth','A towering mushroom with a pale stem and a wide violet cap freckled with glowing spots. You can stand on the cap.'],
+ ['hanging_roots','Hanging Roots','plant',['hanging_roots','root_bulb'],'The Undergrowth','Roots that dangle from the Undergrowth ceiling, some ending in a glowing bulb.'],
+ ['spore_puff','Spore Puff','plant',['spore_puff'],'The Undergrowth','A cluster of glowing puffballs. The orange motes drifting through the Undergrowth air come from these.'],
+ ['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
 ];
 const FLORA_BY=new Map();for(const f of FLORA)for(const k of f[3])if(BID[k]!=null)FLORA_BY.set(BID[k],f);
 function floraIcon(f){return f[2]==='tree'?treeIconURL(BID[f[3][0]],BID[f[3][1]]):blockIconURL(BID[f[3].length>1&&/crop/.test(f[3][f[3].length-1])&&!/wild/.test(f[3][0])?f[3][3]:f[3][0]])}

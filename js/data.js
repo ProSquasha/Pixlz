@@ -216,13 +216,21 @@ D('lumi_vine',{n:'Lumi Fruit Vine',solid:false,h:.03,deco:'ceil',noItem:1,drop:'
 D('glow_kelp',{aqua:1,n:'Glowweed',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'seaweed',dropCh:.5,tx:['glowkelp',0]});
 D('glow_kelp_pods',{aqua:1,n:'Glowweed Pods',solid:false,h:.05,deco:'floor',kelp:1,noItem:1,drop:'glow_pod',dropN:[1,2],light:.5,tint:'#ff8a20',tx:['glowkelp',1]});
 D('ember_bloom',{n:'Ember Bloom',solid:false,h:.03,deco:'floor',light:.28,tint:'#ffa040',tx:['emberbloom']});
+// the Undergrowth's alien forest: giant glowcaps, hanging roots, spore puffs and glowing coral
+D('glowcap_stem',{n:'Glowcap Stem',solid:false,h:.9,tool:'axe',tx:['gcstem']});
+D('glowcap',{n:'Glowcap',solid:false,plat:1,h:.5,tool:'axe',light:.22,tx:['gcap']});
+D('hanging_roots',{n:'Hanging Roots',solid:false,h:.03,deco:'ceil',noItem:1,drop:'plant_fiber',dropCh:.5,tx:['roots',0]});
+D('root_bulb',{n:'Root Bulb',solid:false,h:.03,deco:'ceil',noItem:1,drop:'plant_fiber',light:.45,tint:'#ffb050',tx:['roots',1]});
+D('spore_puff',{n:'Spore Puff',solid:false,h:.03,deco:'floor',light:.32,tint:'#ffb060',tx:['sporepuff']});
+D('glow_coral',{aqua:1,n:'Glow Coral',solid:false,h:.1,deco:'floor',light:.38,tint:'#4ad8c0',tx:['glowcoral']});
 // items that were removed or renamed: old saves turn them into these
 export const ITEM_ALIAS={gunpowder:'black_powder'};
 export const BLOCK_KEYS=B.map(b=>b.k);
 // block orders used by saves made before saves carried their own list
 const V2=BLOCK_KEYS.slice(0,BLOCK_KEYS.indexOf('door_open')+1);
 export const LEGACY_ORDERS={v1:V2.filter(k=>k!=='lead_ore'),v2:V2,leadAddedAt:Date.UTC(2026,11,12,6,8,55)};
-export const WETOK=new Uint8Array(256),SOLID=new Uint8Array(256),PLAT=new Uint8Array(256),TRANS=new Float32Array(256),EMIT=new Float32Array(256),OPAQUE=new Uint8Array(256);
+// blocks are stored 16 bits wide, so there is room for up to 1024 kinds
+export const MAXB=1024;export const WETOK=new Uint8Array(MAXB),SOLID=new Uint8Array(MAXB),PLAT=new Uint8Array(MAXB),TRANS=new Float32Array(MAXB),EMIT=new Float32Array(MAXB),OPAQUE=new Uint8Array(MAXB);
 // blocks that sit in water without pushing it out: anything not a full cube (chests, stations, doors, fences, beds, platforms, plants...)
 for(const b of B)WETOK[b.id]=b.id&&(!b.solid||b.station||b.chest||b.door||b.fence||b.bed||b.plat||b.dock)?1:0;
 for(const b of B){if(b.crop)b.cropOf=b.crop.t;SOLID[b.id]=b.solid?1:0;PLAT[b.id]=b.plat?1:0;TRANS[b.id]=b.solid?(b.tr||0):b.tr;EMIT[b.id]=b.light;OPAQUE[b.id]=b.solid&&b.tr<.5?1:0}
