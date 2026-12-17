@@ -305,10 +305,15 @@ const FISHBY={2:[['bluegill',3],['bass',2],['perch',2],['gar',1]],1:[['bluegill'
 const isWater=(W,x,y)=>{const l=W.liq(x,y);return(l&15)&&!(l&LAVA)};
 // each stretch of water (32 columns) remembers how fished-out it is; it refills slowly while you're away
 export function depleteFish(x,amt){const k=Math.floor(x/TS/32);G.fishDep=G.fishDep||{};G.fishDep[k]=Math.min(1,(G.fishDep[k]||0)+amt)}
+// wild fish only turn up in natural water: never in a little tank, or in water where your own fish live
+function wildWater(W,x,y){const tame=G.mobs.filter(m=>m.tame&&m.d.fish&&!m.dead&&Math.abs(m.x/TS-x)<80);const cap=tame.length?2500:40;
+ const seen=new Set([y*W.w+x]),q=[[x,y]];while(q.length&&seen.size<cap){const[cx,cy]=q.pop();for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy,k=ny*W.w+nx;if(seen.has(k)||!isWater(W,nx,ny))continue;seen.add(k);q.push([nx,ny])}}
+ if(seen.size<40)return false;// too small to be a pond: someone made this
+ for(const m of tame)if(seen.has(Math.floor((m.y+m.h/2)/TS)*W.w+Math.floor((m.x+m.w/2)/TS)))return false;return true}
 function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.fishDep||{};const pk=Math.floor(p.x/TS/32);for(const k in G.fishDep){if(Math.abs(k-pk)>1)G.fishDep[k]=Math.max(0,G.fishDep[k]-.012);if(!G.fishDep[k])delete G.fishDep[k]}
  if(G.mobs.filter(m=>m.d.fish&&!m.hooked).length>=10)return;
  for(let a=0;a<6;a++){const tx=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*70);if(tx<3||tx>=W.w-3)continue;if(Math.random()<(G.fishDep[Math.floor(tx/32)]||0))continue;if(p.inWater&&Math.abs(tx-p.x/TS)<12)continue;let y=W.skyH2[tx]-1;if(!isWater(W,tx,y))continue;let top=y;while(top>0&&isWater(W,tx,top-1))top--;if(y-top<1&&!(W.biome[tx]===3))continue;
-  if(Math.abs(top-W.surf[tx])>40)continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
+  if(Math.abs(top-W.surf[tx])>40)continue;if(!wildWater(W,tx,top))continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
   const yy=top+1+Math.floor(Math.random()*Math.max(1,y-top));const big=type==='tuna'||type==='swordfish';const m=spawnMob(type,tx*TS+2,yy*TS+4);m.size=(big?.8:.7)+Math.random()*(big?.7:.7);m.hp=Math.round(m.hp*m.size);return}}
 // ---------- fish you keep: scooped in buckets, fed, and bred ----------
 const FISHFOOD=k=>(IT[k]&&IT[k].type==='seed')||RAWMEAT.has(k)||k.startsWith('raw_')||k.endsWith('_fillet')&&!k.startsWith('cooked_');
@@ -338,7 +343,7 @@ function useFishBucket(p,s,it,tx,ty){const W=G.world;if(SOLID[W.get(tx,ty)])retu
  const d=MOB[it.fish],x=tx*TS+8-d.w/2,y=ty*TS+8-d.h/2,o={type:it.fish,x,y,v:s.v||0,size:s.size||1,lead:s.mat==='lead'?1:0,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};
  if(G.net&&G.net.client)G.net.send(Object.assign({t:'fishput'},o));else putFish(o);
  p.inv[p.sel]={k:(s.mat&&IT[s.mat+'_bucket']?s.mat:'wooden')+'_bucket',n:1};sfx('splash');return true}
-G.fishTest={useBucket:(...a)=>useBucket(...a),useFishBucket:(...a)=>useFishBucket(...a)};
+G.fishTest={useBucket:(...a)=>useBucket(...a),useFishBucket:(...a)=>useFishBucket(...a),wildWater:(...a)=>wildWater(...a)};
 export function putFish(o){if(!MOB[o.type]||!MOB[o.type].fish)return;const m=spawnMob(o.type,o.x,o.y);m.tame=true;m.owner=o.owner||'host';m.v=o.v|0;m.size=Math.max(.4,Math.min(1.4,+o.size||1));m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*m.size));if(o.lead)m.lead=1;return m}
 function fishAI(m,p,W,inW,dist,mx,my){const d=m.d,tx=Math.floor(mx/TS),ty=Math.floor(my/TS);if(m.hooked){m.flap=1;return}
  if(m.lead&&m.t%150===0){m.hp--;m.flash=6;if(m.hp<=0){m.dead=1;for(let i=0;i<6;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*1.5,vy:-Math.random(),c:'#8a8e96',life:24,g:-.01})}}// lead poisoning
