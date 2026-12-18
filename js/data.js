@@ -405,6 +405,13 @@ I('mini_bomb',{n:'Mini-Bomb',type:'throw',mini:1,stack:99,icon:{shape:'bomb',col
 const GUNPAL={a:'#4a4e56',b:'#2a2c32',c:'#8a909a',w:'#8a5a30',W:'#5e3c1e',f:'#ff8a2a'};
 I('blunderbuss',{n:'Blunderbuss',type:'gun',ammo:'round_shot',pel:5,dmg:9,spread:.2,spd:11,life:26,reload:110,delay:12,recoil:2.6,bonus:.6,boom:.55,hold:[3.5,8],stack:1,icon:{shape:'blunderbuss',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
 I('flintlock',{n:'Flintlock Pistol',type:'gun',ammo:'mini_ball',pel:1,dmg:34,spread:.015,spd:17,life:55,reload:85,delay:12,recoil:1.2,boom:1,hold:[3.5,9.5],stack:1,icon:{shape:'flintlock',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
+// admin-only: given with /give, never crafted or found. Chromatic, and far beyond anything else
+const HYP=['#ff4a8a','#4a6aff','#ffe04a'],HYPAL={a:'#ff4a8a',b:'#4a6aff',c:'#ffe04a',w:'#3affc0',W:'#b04aff',f:'#ffffff'};
+I('hyper_pickaxe',{n:'Hyper Pick',type:'tool',tool:'pick',p:98,spd:999,dmg:20,hyper:1,chroma:1,stack:1,icon:{shape:'pick',cols:HYP,pal:{w:'#3affc0'}}});
+I('hyper_sword',{n:'Hyper Sword',type:'tool',tool:'sword',dmg:1e6,swing:12,reach:48,hyper:1,chroma:1,stack:1,icon:{shape:'sword',cols:HYP,pal:{w:'#3affc0'}}});
+I('hyper_flintlock',{n:'Hyper Flintlock',type:'gun',hyper:1,chroma:1,rate:6,pel:1,dmg:34,spread:.02,spd:17,life:55,reload:0,delay:0,recoil:.15,boom:.5,hold:[3.5,9.5],stack:1,icon:{shape:'flintlock',cols:HYP,pal:HYPAL}});
+I('hyper_blunderbuss',{n:'Hyper Blunder',type:'gun',hyper:1,chroma:1,rate:10,pel:5,dmg:9,spread:.2,spd:11,life:26,reload:0,delay:0,recoil:.3,bonus:.6,boom:.4,hold:[3.5,8],stack:1,icon:{shape:'blunderbuss',cols:HYP,pal:HYPAL}});
+for(const[k,n,liq,s]of[['hyper_bucket','Hyper Bucket',0,'#26222a'],['hyper_bucket_water','Hyper Bucket of Water','water','#3a7ad8'],['hyper_bucket_lava','Hyper Bucket of Lava','lava','#ff6a1a']])I(k,{n,type:'hyperbucket',liq,hyper:1,chroma:1,stack:1,icon:{shape:'bucket',cols:HYP,pal:{s}}});
 I('matchlock',{n:'Matchlock Rifle',type:'gun',ammo:'mini_ball',pel:1,dmg:46,spread:.006,spd:24,life:65,reload:135,delay:0,recoil:1.8,boom:1.4,ranged:1,hold:[4,8],stack:1,icon:{shape:'matchlock',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
 I('bomb',{n:'Bomb',type:'throw',stack:99,icon:{shape:'bomb',cols:tri('#2e2e36')}});
 I('flint_arrow',{n:'Flint Arrow',type:'ammo',dmg:6,stack:999,icon:{shape:'arrow',cols:tri('#6a6a72')}});
@@ -563,7 +570,9 @@ M('bio_oil','Bio-Oil','biooil',['#cfe4ee','#8aa8b8','#ffffff'],{icon:{shape:'bio
 I('molotov',{n:'Molotov',type:'throw',molotov:1,stack:20,icon:{shape:'molotov',cols:['#cfe4ee','#8aa8b8','#ffffff'],pal:{o:'#ff9a30',f:'#ffd070',w:'#d8c8a0',r:'#ff5a1a'}}});
 I('grappler',{n:'Grappler',type:'grapple',stack:1,range:13.75,icon:{shape:'grappler',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{w:'#9a6b3f',W:'#6e4a2a',s:'#c8ced6',S:'#8a929c',o:'#ff9a30'}}});
 // fish in a bucket: small and medium fish scooped up alive (a lead bucket slowly poisons them)
-export const BUCKET_FISH=Object.keys(FISH).filter(k=>k!=='small_fry'&&FISH[k][4]<=18);
+export const BUCKET_FISH=Object.keys(FISH).filter(k=>k!=='small_fry'&&k!=='tuna'&&k!=='swordfish');
+// glowing Undergrowth fish bred in tanks: orange is the wild colour, each later one rarer than the last
+export const UGVAR=[{n:'orange',g:'#ff9a3a',pal:null},{n:'red',g:'#ff3a2a',pal:['#c83a2a','#ffb0a0','#6a1a12']},{n:'yellow',g:'#ffe03a',pal:['#e0b82a','#fff0a0','#806010']},{n:'green',g:'#5aff5a',pal:['#4aa83a','#c8f0a0','#1e5a18']},{n:'blue',g:'#3aa8ff',pal:['#3a7ac8','#b0d8ff','#1a3a6a']},{n:'purple',g:'#b05aff',pal:['#8a4ac8','#dcb8ff','#40206a']},{n:'pink',g:'#ff6ad8',pal:['#e86ab8','#ffd0ec','#7a2a5a']}];
 for(const k of BUCKET_FISH){const f=FISH[k];I('bucketed_'+k,{n:'Bucket of '+f[0],type:'fishbucket',fish:k,stack:1,icon:{shape:'fishbucket',cols:[f[1],f[3],f[2]],pal:{s:'#3a7ad8',w:'#8a8e96',W:'#5a5e66'}}});rc('cooked_'+k+'_fillet',2,{['bucketed_'+k]:1},'prep_table')}
 // ---------------- LOOT ----------------
 export const LOOT={

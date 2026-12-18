@@ -1,5 +1,5 @@
 // Pixlz — player, mobs, drops, projectiles, particles, combat
-import {B,BID,IT,MOB,SOLID,PLAT,TS,HAND,WL,WID,LOOT} from './data.js';
+import {B,BID,IT,MOB,SOLID,PLAT,TS,HAND,WL,WID,LOOT,UGVAR} from './data.js';
 import {LAVA} from './world.js';
 import {clamp,hash2} from './util.js';
 import {sfx} from './music.js';
@@ -188,18 +188,18 @@ function consume(p,s,it){if(p.useT>0)return;if(it.type==='essence'){p.vision=p.v
 function blowHorn(p){if(p.useT>0)return;if(p.hornCD>0){if(G.tick%30===0)msg(`The horn needs a moment (${Math.ceil(p.hornCD/60)}s)`,'#ccc');return}p.hornCD=1200;p.useT=40;p.useDur=40;sfx('horn');let n=0;
  for(const m of G.mobs){if(m.type!=='wolf'||m.dead)continue;if(Math.hypot(m.x-p.x,m.y-p.y)<32*TS){m.scared=900;n++}}msg(n?`The horn echoes, and ${n} wol${n>1?'ves':'f'} flee${n>1?'':'s'}`:'The horn echoes across the land','#f0e0b0')}
 // ---------- black-powder guns ----------
-function useGun(p,s,it){if(p.gun||p.useT>0)return;
+function useGun(p,s,it){if(it.hyper){if(p.hyperCD>0)return;fireGun(p,s,it);p.hyperCD=it.rate;return}if(p.gun||p.useT>0)return;
  if(s.loaded){p.gun={mode:'fire',t:it.delay,slot:p.sel};if(it.delay){sfx('pan');const sh=shoulderPos(p);for(let i=0;i<4;i++)part(sh.x+p.face*4,sh.y-2,'#ffd040',1.5,10)}else fireGun(p,s,it)}
  else startReloadGun(p,s,it)}
 export function startReloadGun(p,s,it){if(p.gun||s.loaded)return;if(countItem(p,'black_powder')<1||countItem(p,it.ammo)<1){msg(`Needs 1 Black Powder and 1 ${IT[it.ammo].n} to load`,'#ffb070');return}p.gun={mode:'reload',t:it.reload,T:it.reload,slot:p.sel};sfx('reload')}
 function shoulderPos(p){return{x:p.x+p.w/2+p.face*1,y:p.y+13}}
 function fireGun(p,s,it){const sh=shoulderPos(p),m=G.mouseW||{x:sh.x+p.face*100,y:sh.y};const a=Math.atan2(m.y-sh.y,m.x-sh.x);const mx=sh.x+Math.cos(a)*24,my=sh.y+Math.sin(a)*24;const shot=++G.shotId;
  for(let i=0;i<it.pel;i++){const aa=a+(Math.random()-.5)*it.spread*2,sp=it.spd*(it.pel>1?.85+Math.random()*.3:1);G.proj.push({t:'ball',x:sh.x,y:sh.y,x0:sh.x,y0:sh.y,vx:Math.cos(aa)*sp,vy:Math.sin(aa)*sp,dmg:it.dmg,life:it.life,friendly:1,g:.03,shot,gun:it.k,pel:it.pel})}
- s.loaded=false;p.vx-=Math.cos(a)*it.recoil;G.shake=Math.max(G.shake||0,it.pel>1?9:it.ranged?6:4);p.recoilT=8;
+ s.loaded=false;p.vx-=Math.cos(a)*it.recoil;G.shake=Math.max(G.shake||0,it.hyper?2:it.pel>1?9:it.ranged?6:4);p.recoilT=8;
  for(let i=0;i<(it.pel>1?18:11);i++)G.parts.push({x:mx+Math.cos(a)*i*1.2,y:my+Math.sin(a)*i*1.2,vx:Math.cos(a)*(.4+Math.random()*1.4)+(Math.random()-.5)*.8,vy:Math.sin(a)*(.4+Math.random()*1.4)-.25-Math.random()*.4,c:'#cfcac2',life:60+Math.random()*50,max:110,smoke:1,s:3+Math.random()*3,g:-.004});
  for(let i=0;i<6;i++)part(mx,my,i%2?'#ffe070':'#ff8a2a',3,8);G.parts.push({x:mx,y:my,vx:0,vy:0,c:'#fff3b0',life:4,flash:1,s:10});
  sfx('gun',it.boom)}
-function updateGun(p){const g=p.gun;if(!g)return;const s=p.inv[g.slot];const it=s&&IT[s.k];if(p.sel!==g.slot||!it||it.type!=='gun'){p.gun=null;return}
+function updateGun(p){if(p.hyperCD>0)p.hyperCD--;const g=p.gun;if(!g)return;const s=p.inv[g.slot];const it=s&&IT[s.k];if(p.sel!==g.slot||!it||it.type!=='gun'){p.gun=null;return}
  if(g.mode==='fire'){if(G.tick%3===0){const sh=shoulderPos(p);G.parts.push({x:sh.x+p.face*5,y:sh.y-3,vx:(Math.random()-.5)*.3,vy:-.4,c:'#bdb8b0',life:30,max:30,smoke:1,s:2,g:0})}if(--g.t<=0){p.gun=null;fireGun(p,s,it)}}
  else{g.t--;if(g.t%28===14)sfx('ramrod');if(g.t<=0){p.gun=null;if(countItem(p,'black_powder')>=1&&countItem(p,it.ammo)>=1){removeItem(p,'black_powder',1);removeItem(p,it.ammo,1);s.loaded=true;sfx('cock')}}}}
 // ---------- farming ----------
@@ -216,6 +216,11 @@ function useBucket(p,s,it,tx,ty){const W=G.world;const lq=W.liq(tx,ty);
  if(!it.water){if(!(lq&15))return false;if(lq&LAVA){msg('The bucket would melt in lava','#ffb070');return false}W.lq[ty*W.w+tx]=0;W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);
   const full=it.mat+'_bucket_water';if(s.n>1){s.n--;const left=addItem(p,full,1);if(left)dropItem(p.x+6,p.y+10,full,1)}else p.inv[p.sel]={k:full,n:1};sfx('splash');return true}
  if(SOLID[W.get(tx,ty)]||(lq&15)>=8)return false;if(G.ugWater)G.ugWater(tx,ty);W.lq[ty*W.w+tx]=8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);p.inv[p.sel]={k:it.mat+'_bucket',n:1};sfx('splash');return true}
+// the hyper bucket: scoop up water or lava once, then pour it forever; right click tips it out
+function useHyperBucket(p,s,it,tx,ty){const W=G.world,i=ty*W.w+tx,lq=W.liq(tx,ty);
+ if(!it.liq){if(!(lq&15))return false;const k=lq&LAVA?'hyper_bucket_lava':'hyper_bucket_water';W.lq[i]=0;W.wake(tx,ty);if(G.netLq)G.netLq(i);p.inv[p.sel]={k,n:1};sfx('splash');return true}
+ if(SOLID[W.get(tx,ty)]||((lq&15)>=8&&(!!(lq&LAVA))===(it.liq==='lava')))return false;if(it.liq==='water'&&G.ugWater)G.ugWater(tx,ty);W.lq[i]=it.liq==='lava'?8|LAVA:8;W.qL(i);W.wake(tx,ty);if(G.netLq)G.netLq(i);sfx(it.liq==='lava'?'ignite':'splash');return true}
+G.hyperEmpty=p=>{const s=p.inv[p.sel],it=s&&IT[s.k];if(!it||it.type!=='hyperbucket'||!it.liq)return false;p.inv[p.sel]={k:'hyper_bucket',n:1};msg('Emptied the Hyper Bucket','#9fe0ff');return true};
 function useBow(p,it,m){if(p.bowCD>0)return;if(countItem(p,'flint_arrow')<=0){if(G.tick%30===0)msg('No arrows','#ffb070');return}removeItem(p,'flint_arrow',1);p.bowCD=it.cd;
  const sx=p.x+p.w/2,sy=p.y+14,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'arrow',x:sx,y:sy,vx:Math.cos(a)*it.vel,vy:Math.sin(a)*it.vel,dmg:it.dmg+IT.flint_arrow.dmg,life:180,friendly:1,g:.12});sfx('bow');p.useT=10;p.useDur=10}
 function throwBomb(p,s,m){if(p.useT>0)return;if(IT[s.k].molotov){const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'molotov',x:sx,y:sy,vx:Math.cos(a)*7.5,vy:Math.sin(a)*7.5-1,life:400,g:.25,spin:0});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16;sfx('cast');return}const mini=IT[s.k].mini;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:mini?'minibomb':'bomb',x:sx,y:sy,vx:Math.cos(a)*(mini?7:6.5),vy:Math.sin(a)*(mini?7:6.5)-1,fuse:mini?80:110,life:999,g:.25});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16}
@@ -230,7 +235,7 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
  if(!input.mouseL){p.mine.p=0;p.placeLock=false;return}
  const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='milk'||it.type==='potion'||it.type==='essence'||it.type==='throw'||it.type==='grapple'||(it.type==='tool'&&it.tool==='bow'));
  if(consumable){startUse(p,mouseW);return}
- const placing=it&&(it.type==='pillar'||it.type==='block'||it.type==='wall'||it.type==='door'||it.type==='seed'||it.type==='bucket'||it.type==='fishbucket');
+ const placing=it&&(it.type==='pillar'||it.type==='block'||it.type==='wall'||it.type==='door'||it.type==='seed'||it.type==='bucket'||it.type==='fishbucket'||it.type==='hyperbucket');
  // after placing the last of a stack, the hand stays still until the button is let go, so it doesn't break what it just placed
  if(p.placeLock&&!placing){p.mine.p=0;return}
  if(!placing&&p.useT<=0)startUse(p,mouseW);
@@ -239,12 +244,14 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
  if(it&&(it.type==='block'||it.type==='wall'||it.type==='door')){if(p.placeCD<=0&&place(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=7;p.useT=8;p.useDur=8}return}
  if(it&&it.type==='seed'){if(p.placeCD<=0&&plantSeed(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=6;p.useT=8;p.useDur=8}return}
  if(it&&it.type==='bucket'){if(p.placeCD<=0&&useBucket(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=18;p.useT=12;p.useDur=12}return}
+ if(it&&it.type==='hyperbucket'){if(p.placeCD<=0&&useHyperBucket(p,s,it,tx,ty)){p.placeCD=it.liq?5:12;p.useT=8;p.useDur=8}return}
  if(it&&it.type==='fishbucket'){if(p.placeCD<=0&&useFishBucket(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=18;p.useT=12;p.useDur=12}return}
  const tool=it&&it.type==='tool'?it:HAND;
  if(tool.tool==='hoe'){if(p.placeCD<=0&&till(p,tx,ty))p.placeCD=Math.round(16/Math.sqrt(tool.spd));return}
  if(tool.tool==='hammer'){const wl=W.wall(tx,ty);if(!wl||W.get(tx,ty)&&SOLID[W.get(tx,ty)])return;mineProgress(p,tx,ty,.6/(tool.spd),()=>{W.setWall(tx,ty,0);dropItem(tx*TS+8,ty*TS+8,WL[wl].k,1);sfx('dig',1)});return}
  if(tool.tool==='sword')return;
  const id=W.get(tx,ty);if(!id){p.mine.p=0;return}const b=B[id];
+ if(tool.hyper&&tool.tool==='pick'){if(b.p>=99){if(G.tick%45===0)msg('This cannot be broken','#ffb070');return}p.mine.p=0;breakBlock(tx,ty,true);return}
  const power=tool.tool==='pick'?tool.p:0,spd=(tool.tool==='pick'&&b.tool==='pick')||(tool.tool==='axe'&&b.tool==='axe')?tool.spd:(tool.tool==='hand'?.5:.4);
  if(b.p>=99){if(G.tick%45===0)msg('This cannot be broken','#ffb070');return}
  // too weak a tool (or bare hands): it still breaks, slowly, and drops nothing
@@ -324,16 +331,21 @@ function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.
   if(Math.abs(top-W.surf[tx])>40)continue;if(!wildWater(W,tx,top))continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
   const yy=top+1+Math.floor(Math.random()*Math.max(1,y-top));const big=type==='tuna'||type==='swordfish';const m=spawnMob(type,tx*TS+2,yy*TS+4);m.size=(big?.8:.7)+Math.random()*(big?.7:.7);m.hp=Math.round(m.hp*m.size);return}}
 // ---------- fish you keep: scooped in buckets, fed, and bred ----------
-const FISHFOOD=k=>(IT[k]&&IT[k].type==='seed')||RAWMEAT.has(k)||k.startsWith('raw_')||k.endsWith('_fillet')&&!k.startsWith('cooked_');
+// what each kind of fish will eat (and breed on): pond fish take seeds, berries, jerky or raw meat; sea fish only raw meat;
+// nibblers and longeyes only lumi fruit; small fry only dates; strikers eat nothing dropped in, only a live nibbler
+const OCEANF=new Set(['cod','seabass','tuna','swordfish']),UGF=new Set(['nibbler','longeye']),UGFISH=new Set(['nibbler','longeye','striker']);
+function fishEats(m,k){const t=m.type;if(m.d.fry)return k==='dates';if(t==='striker')return false;if(UGF.has(t))return k==='lumi_fruit';const raw=RAWMEAT.has(k)||RAWFISH.has(k);if(OCEANF.has(t))return raw;
+ return raw||(IT[k]&&IT[k].type==='seed')||k==='berries'||(k.endsWith('jerky')&&!!IT[k])}
 function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.breedCD--;if(m.baby>0){m.baby--;if(m.baby%600===0&&m.size<1)m.size=Math.min(1,m.size+.05)}
  // food dropped in the water nearby: swim over and eat it
- if(m.t%20===0&&!m.food&&!(m.love>0)&&!(m.breedCD>0)&&!m.baby){let best=10*TS;for(const f of G.drops){if(d.fry?f.k!=='dates':!FISHFOOD(f.k))continue;if(!isWater(W,Math.floor((f.x+4)/TS),Math.floor((f.y+4)/TS)))continue;const dd=Math.hypot(f.x+4-mx,f.y+4-my);if(dd<best){best=dd;m.food=f}}}
+ if(m.t%20===0&&!m.food&&!(m.love>0)&&!(m.breedCD>0)&&!m.baby){let best=10*TS;for(const f of G.drops){if(!fishEats(m,f.k))continue;if(!isWater(W,Math.floor((f.x+4)/TS),Math.floor((f.y+4)/TS)))continue;const dd=Math.hypot(f.x+4-mx,f.y+4-my);if(dd<best){best=dd;m.food=f}}}
  const f=m.food;if(f){if(!G.drops.includes(f)){m.food=null}else{const dx=f.x+4-mx,dy=f.y+4-my,l=Math.hypot(dx,dy)||1;m.vx+=(dx/l*d.spd*1.2-m.vx)*.1;m.vy+=(dy/l*d.spd*1.2-m.vy)*.1;
   if(l<10){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.food=null;sfx('plop');if(m.hp<m.maxHp)m.hp=Math.min(m.maxHp,m.hp+Math.max(1,Math.round(m.maxHp*.3)));if(!(m.breedCD>0)&&!m.baby){m.love=1800;for(let i=0;i<4;i++)G.parts.push({x:mx,y:my-4,vx:(Math.random()-.5),vy:-.6,c:'#ff6a8a',life:30,g:0})}}}}
  // two fed fish of the same kind close together may have young: sometimes in colours never seen in the wild
  if(m.love>0&&m.t%20===0){const mate=G.mobs.find(o=>o!==m&&o.type===m.type&&o.tame&&o.love>0&&!o.dead&&!(o.breedCD>0)&&!o.baby&&Math.hypot(o.x-m.x,o.y-m.y)<4*TS);
   if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=d.fry?2400:6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
-    c.v=Math.random()<(d.fry?.4:.15)?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}
+    if(UGFISH.has(m.type)){const top=Math.max(m.v|0,mate.v|0),r=Math.random();c.v=r<.03?Math.min(6,top+2):r<.15?Math.min(6,top+1):(Math.random()<.5?m.v|0:mate.v|0);if(c.v>top)msg(`A rare ${UGVAR[c.v].n}-glow ${d.n.toLowerCase()} hatched!`,'#ffd070')}
+    else{c.v=Math.random()<(d.fry?.4:.15)?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}}
    for(let i=0;i<10;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0});msg(`Your ${d.n.toLowerCase()} had young!`,'#ff9ab0')}}
  if(!f)return false;const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,Math.floor(my/TS)))m.vx*=-.5;if(!isWater(W,Math.floor(mx/TS),ny))m.vy*=-.5;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return true}
 // scoop a landed fish (or one of your own from the water) into a bucket
@@ -351,6 +363,7 @@ function useFishBucket(p,s,it,tx,ty){const W=G.world;if(SOLID[W.get(tx,ty)])retu
  const d=MOB[it.fish],x=tx*TS+8-d.w/2,y=ty*TS+8-d.h/2,o={type:it.fish,x,y,v:s.v||0,size:s.size||1,lead:s.mat==='lead'?1:0,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};
  if(G.net&&G.net.client)G.net.send(Object.assign({t:'fishput'},o));else putFish(o);
  p.inv[p.sel]={k:(s.mat&&IT[s.mat+'_bucket']?s.mat:'wooden')+'_bucket',n:1};sfx('splash');return true}
+G.tameFish=(m,W,mx,my)=>tameFish(m,W,mx,my);
 G.fishTest={useBucket:(...a)=>useBucket(...a),useFishBucket:(...a)=>useFishBucket(...a),wildWater:(...a)=>wildWater(...a)};
 export function putFish(o){if(!MOB[o.type]||!MOB[o.type].fish)return;const m=spawnMob(o.type,o.x,o.y);m.tame=true;m.owner=o.owner||'host';m.v=o.v|0;m.size=Math.max(.4,Math.min(1.4,+o.size||1));m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*m.size));if(o.lead)m.lead=1;return m}
 function fishAI(m,p,W,inW,dist,mx,my){const d=m.d,tx=Math.floor(mx/TS),ty=Math.floor(my/TS);if(m.hooked){m.flap=1;return}

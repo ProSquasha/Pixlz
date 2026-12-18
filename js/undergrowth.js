@@ -1,6 +1,6 @@
 // Pixlz — the Undergrowth's life, and fire: lantern flies, ammonites, trap jaws, glowing fish,
 // the Grappler, Molotovs and flames that spread through plants and wood (only on screen)
-import {TS,B,BID,IT,MOB,SOLID,PLAT} from './data.js';
+import {TS,B,BID,IT,MOB,SOLID,PLAT,UGVAR} from './data.js';
 import {G,spawnMob,hurtMob,hurtPlayer,msg,part,moveEnt,addText} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
@@ -62,24 +62,24 @@ function strikerAI(m,p,W,inW,dist,mx,my){if(!inW||m.hooked||m.lure||m.landed||m.
  if(m.st==='strike'){m.strikeT--;const tg=m.prey;if(!tg||tg.dead||m.strikeT<=0){m.st='retreat';m.retT=70;return true}
   const tx=tg.x+tg.w/2,ty=tg.y+tg.h/2,dx=tx-mx,dy=ty-my,l=Math.hypot(dx,dy)||1;m.vx+=(dx/l*4.6-m.vx)*.3;m.vy+=(dy/l*4.6-m.vy)*.3;
   if(l<12+tg.w/2){if(tg===G.player||tg.remote){const prev=G._tgt;G._tgt=tg===G.player?null:tg;hurtPlayer(d.dmg,m);G._tgt=prev;m.st='retreat';m.retT=110;m.cd=600}
-   else{tg.dead=1;for(let i=0;i<8;i++)part(tx,ty,i%2?'#ffd890':'#b02828',3);m.st='retreat';m.retT=50;m.cd=360}sfx('hit')}}
+   else{tg.dead=1;for(let i=0;i<8;i++)part(tx,ty,i%2?'#ffd890':'#b02828',3);m.st='retreat';m.retT=50;m.cd=m.tame?120:360;if(m.tame){m.hp=m.maxHp;if(!(m.breedCD>0)&&!m.baby){m.love=1800;for(let i=0;i<4;i++)G.parts.push({x:mx,y:my-4,vx:(Math.random()-.5),vy:-.6,c:'#ff6a8a',life:30,g:0})}}}sfx('hit')}}
  else if(m.st==='retreat'){m.retT--;const fd=Math.sign(mx-(p.x+p.w/2))||1;m.vx+=(fd*2.2-m.vx)*.1;m.vy+=(.5-m.vy)*.05;if(m.retT<=0){m.st='hide';m.wp=null}}
  else{m.st='hide';// sink down beside the weed and wait, light off
   if(!m.wp||m.t%400===0){const tx=T(mx)+Math.floor(rnd(-6,7));let y=T(my);while(isWater(W,tx,y+1))y++;if(isWater(W,tx,y))m.wp=[tx*TS+8,y*TS+4]}
   if(m.wp){const dx=m.wp[0]-mx,dy=m.wp[1]-my,l=Math.hypot(dx,dy)||1;m.vx+=(dx/l*Math.min(.5,l/30)-m.vx)*.05;m.vy+=(dy/l*Math.min(.5,l/30)-m.vy)*.05}
-  if(m.cd<=0){let best=null,bd=4.5*TS;for(const o of G.mobs){if(o===m||o.dead||!o.d.fish||o.type==='striker'||o.hooked)continue;const dd=Math.hypot(o.x+o.w/2-mx,o.y+o.h/2-my);if(dd<bd){bd=dd;best=o}}
-   for(const q of[G.player,...(G.remotes||[])]){if(!q||q.dead||!q.inWater&&!q.remote)continue;if(q.remote&&!isWater(W,T(q.x+6),T(q.y+20)))continue;const dd=Math.hypot(q.x+q.w/2-mx,q.y+q.h/2-my);if(dd<3.5*TS&&dd<bd+TS){bd=dd;best=q}}
+  if(m.cd<=0){let best=null,bd=(m.tame?9:4.5)*TS;for(const o of G.mobs){if(o===m||o.dead||!o.d.fish||o.type==='striker'||o.hooked||(m.tame&&(o.type!=='nibbler'||m.love>0||m.breedCD>0||m.baby>0)))continue;const dd=Math.hypot(o.x+o.w/2-mx,o.y+o.h/2-my);if(dd<bd){bd=dd;best=o}}
+   for(const q of m.tame?[]:[G.player,...(G.remotes||[])]){if(!q||q.dead||!q.inWater&&!q.remote)continue;if(q.remote&&!isWater(W,T(q.x+6),T(q.y+20)))continue;const dd=Math.hypot(q.x+q.w/2-mx,q.y+q.h/2-my);if(dd<3.5*TS&&dd<bd+TS){bd=dd;best=q}}
    if(best){m.st='strike';m.prey=best;m.strikeT=40;for(let i=0;i<6;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'rgba(200,230,180,.8)',life:16,g:-.02})}}}
  m.dark=m.st==='hide';
  const tx=T(mx),ty=T(my),nx=T(mx+m.vx*6+Math.sign(m.vx)*m.w/2),ny=T(my+m.vy*6);if(!isWater(W,nx,ty)){m.vx*=-.5;m.wp=null}if(!isWater(W,tx,ny)){m.vy*=-.5;m.wp=null}
- if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;if(dist>90*TS)m.dead=1;return true}
+ if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;if(dist>90*TS&&!m.tame)m.dead=1;return true}
 G.ugAI=(m,p,W,inW,dist,mx,my)=>{const ai=m.d.ai;
  if(ai==='lfly')return lflyAI(m,p,W,dist,mx,my);
  if(ai==='ammo')return ammoAI(m,p,W,inW,mx,my);
  if(ai==='trap')return trapAI(m,p,W);
- if(m.type==='striker')return strikerAI(m,p,W,inW,dist,mx,my);
+ if(m.type==='striker'){if(m.tame&&inW&&!m.hooked&&G.tameFish)G.tameFish(m,W,mx,my);return strikerAI(m,p,W,inW,dist,mx,my)}
  // the longeye is wary: it slips away from a swimmer while still far off
- if(m.d.wary&&inW&&!m.flee&&!m.hooked&&!m.landed&&!m.lure&&p.inWater&&dist<11*TS){m.flee=1;m.fade=1}
+ if(m.d.wary&&!m.tame&&inW&&!m.flee&&!m.hooked&&!m.landed&&!m.lure&&p.inWater&&dist<11*TS){m.flee=1;m.fade=1}
  return false};
 // a trap jaw that's been cut down leaves its vines, and its spot stays empty for a while
 G.ugDie=m=>{if(m.type==='trap_jaw'){if(m.spot)m.spot[2]=G.world.age||1;const h=m.held;if(h&&h.trapped===m)h.trapped=null;if(h===G.player)msg('You cut yourself free','#9fe0a0')}};
@@ -205,6 +205,6 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}
 // coloured halos for glowing creatures, laid over the lighting
 export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
-  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,m.d.glow+'88');g.addColorStop(.4,m.d.glow+'30');g.addColorStop(1,m.d.glow+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
+  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:m.d.glow;g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
  const W=G.world;if(!W)return;for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0,X=x*TS+8,Y=y*TS+8,Rr=34+Math.sin(G.tick*.2+i)*3;if(Math.abs(X-G.player.x)>900||Math.abs(Y-G.player.y)>600)continue;const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,'#ff8a2a40');g.addColorStop(1,'#ff8a2a00');ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2)}}
 export {ugAt};

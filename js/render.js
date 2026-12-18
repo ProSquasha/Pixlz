@@ -1,5 +1,5 @@
 // Pixlz — rendering: sky, parallax, chunked tiles, liquids, entities, lighting
-import {B,BID,WL,IT,TS,CHUNK,SOLID,OPAQUE,MOB} from './data.js';
+import {B,BID,WL,IT,TS,CHUNK,SOLID,OPAQUE,MOB,UGVAR} from './data.js';
 import {drawBoats,drawOar} from './boats.js';
 import {atlas,wallAtlas,atlasXY,wallXY,VAR,itemIcon} from './textures.js';
 import {G} from './entities.js';
@@ -67,7 +67,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   ctx.fillStyle=lava?'#ff6a1a':murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
  drawFireOverlays(ctx,tx0,ty0,tx1,ty1);
- for(const d of G.drops){const ic=itemIcon(d.k);ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12)}
+ for(const d of G.drops){const ic=itemIcon(d.k),ch=IT[d.k]&&IT[d.k].chroma;if(ch)ctx.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12);if(ch)ctx.filter='none'}
  // a stolen snack, clutched in a gull's feet (or under it while it eats)
  for(const m of G.mobs){if(!m.loot||m.dead||!IT[m.loot])continue;const ic=itemIcon(m.loot),f=m.st==='feast';ctx.drawImage(ic,m.x+m.w/2-5+(f?m.face*4:0),m.y+m.h-(f?7:3),10,10)}
  // mobs
@@ -196,7 +196,7 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
   else if(it&&it.tool!=='rod')c.drawImage(itemIcon(offK),Math.round(hx-4),Math.round(hy-5),10,10)}
  // front arm + held item
  c.save();c.translate(shoulder[0],shoulder[1]);c.rotate(pr?-3.08-paddle+(swing+.15)*.35:swing);
- if(heldK){const it=IT[heldK],ic=itemIcon(heldK),hx=0,hy=9;
+ if(heldK){const it=IT[heldK],ic=itemIcon(heldK),hx=0,hy=9;if(it&&it.chroma)c.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;
   if(it&&it.type==='tool'&&it.tool==='bow'){c.save();c.translate(hx,hy+1);c.rotate(-Math.PI/2);c.drawImage(ic,-12,-12,24,24);c.restore()}
   else if(it&&it.type==='gun'){c.save();c.translate(hx,hy);c.rotate(Math.PI/2+(p.recoilT>0?-p.recoilT*.03:0));const sc=1.6;c.drawImage(ic,-it.hold[0]*sc,-it.hold[1]*sc,16*sc,16*sc);
    if(p.gun&&p.gun.mode==='reload'){const pr=1-p.gun.t/p.gun.T,o=Math.sin(pr*Math.PI*6)*4;c.fillStyle='#d8d0bc';c.fillRect(12*sc-it.hold[0]*sc+o,-1.5,10,1.2)}c.restore()}
@@ -289,13 +289,13 @@ function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;
  case'mummy':{const b='#d8ccb0',d='#a89c80',lg=Math.sin(m.t*.09)*2.5;R(ctx,c(d),-3+lg*.4,26,3,12);R(ctx,c(d),0-lg*.4,26,3,12);R(ctx,c(b),-4,11,8,15);for(let k=0;k<5;k++)R(ctx,c(d),-4,13+k*3,8,1);
   R(ctx,c(b),-4,1,9,9);R(ctx,c(d),-4,3,9,1);R(ctx,c(d),-4,7,9,1);R(ctx,'#1a0a08',0,4,5,2);R(ctx,'#ff2a1a',1,4,1,1);R(ctx,'#ff2a1a',3,4,1,1);R(ctx,c(b),1,12,10,3);R(ctx,c(d),5,12,1,3);R(ctx,c(d),8,12,1,3);if(m.t%40<20)R(ctx,c(d),9,15,1,3);break}
  case'rabbit':{const[bc,ec]=m.col||['#d8c8b0','#c8b090'],el=m.hare?6:4;R(ctx,c(bc),X,4,w,6);R(ctx,c(bc),2,0,4,5);R(ctx,c(ec),3,-el,1,el);R(ctx,c(ec),5,-el,1,el);R(ctx,m.col&&m.col[0]==='#2e2a2a'?'#c8b040':'#200',5,2,1,1);R(ctx,c(m.col&&m.col[0]==='#f2f2ee'?'#ffffff':'#f4f0e8'),X,5,2,2);break}
- case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=m.v?FISHVAR[m.v]||d.pal:d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
+ case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=m.v?(d.glow?(UGVAR[m.v]&&UGVAR[m.v].pal)||d.pal:FISHVAR[m.v]||d.pal):d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
   const wig=Math.sin(m.t*(m.landed?.5:.25))*(m.landed?2:1);R(ctx,c(P[0]),X+2,1,w-6,h-2);R(ctx,c(P[0]),X+4,0,w-10,h);R(ctx,c(P[1]),X+3,h-3,w-8,2);R(ctx,c(P[2]),X-1,1+wig*.5,3,h-2);R(ctx,c(P[2]),X+w*.4,-1,w*.3,2);
   R(ctx,c(P[0]),X+w-5,1,3,h-2);R(ctx,'#101010',X+w-5,Math.floor(h/3),1,1);
   if(m.type==='gar'){R(ctx,c(P[0]),X+w-3,h/2-1,5,1.5)}if(m.type==='catfish'){R(ctx,c(P[2]),X+w-3,h-2,4,1);R(ctx,c(P[2]),X+w-3,h-3,3,1)}
   if(m.type==='swordfish'){R(ctx,c('#c8ccd4'),X+w-3,h/2-1,12,1.5);R(ctx,c(P[2]),X+w*.3,-4,w*.25,4)}if(m.type==='tuna'){for(let i=0;i<4;i++)R(ctx,c('#e8c040'),X+4+i*3,h-1,1,1)}
   if(m.type==='piranha'){R(ctx,'#f4f4f0',X+w-4,h-3,1,1);R(ctx,'#f4f4f0',X+w-3,h-3,1,1)}if(m.type==='trout'){R(ctx,c('#d87868'),X+4,h/2,w-10,1)}
-  if(m.type==='longeye'){R(ctx,c(P[0]),X+w-3,h/2-1,6,1.5);R(ctx,c(P[1]),X+w-9,-2,5,2);R(ctx,'#101010',X+w-7,-2,2,1)}if(m.type==='striker'){R(ctx,c(P[2]),X+w-5,h-3,6,2);R(ctx,'#f4f4f0',X+w-4,h-4,1,1);R(ctx,'#f4f4f0',X+w-2,h-4,1,1);R(ctx,c(P[2]),X+w*.25,-3,w*.35,3)}if(d.glow&&!m.dark){R(ctx,'#ffe0a0',X+3,h/2,w-9,1);R(ctx,'#fff2c0',X+w-6,1,1,1)}break}
+  if(m.type==='longeye'){R(ctx,c(P[0]),X+w-3,h/2-1,6,1.5);R(ctx,c(P[1]),X+w-9,-2,5,2);R(ctx,'#101010',X+w-7,-2,2,1)}if(m.type==='striker'){R(ctx,c(P[2]),X+w-5,h-3,6,2);R(ctx,'#f4f4f0',X+w-4,h-4,1,1);R(ctx,'#f4f4f0',X+w-2,h-4,1,1);R(ctx,c(P[2]),X+w*.25,-3,w*.35,3)}if(d.glow&&!m.dark){const gv=m.v&&UGVAR[m.v]?UGVAR[m.v].g:'#ffe0a0';R(ctx,gv,X+3,h/2,w-9,1);R(ctx,'#fff2c0',X+w-6,1,1,1)}break}
  case'sparrow':case'cardinal':case'blue_jay':case'crow':case'vulture':case'hawk':case'eagle':case'snowy_owl':case'barn_owl':case'toucan':case'macaw':case'cockatoo':case'seagull':case'osprey':{
   if(m.peck>0){const k=m.peck>12?(24-m.peck)/12:m.peck/12;ctx.translate(0,h);ctx.rotate(.55*k);ctx.translate(0,-h)}
   let P=d.pal;if(m.type==='macaw'){P={red:['#d82a2a','#2a5ad0','#f0c020','#d82a2a','#e8e0d0'],yellow:['#f0c020','#2a8ad0','#f8e070','#f0c020','#3a3a3a'],blue:['#2a6ad8','#2a3a8a','#f0c020','#2a6ad8','#2a2a2a'],green:['#3aa040','#d82a2a','#a8d850','#3aa040','#2a2a2a']}[m.v||'red']}

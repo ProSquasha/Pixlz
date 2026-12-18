@@ -100,7 +100,7 @@ export const ENTRIES=[
   txt:['Old timber supports, rusty rails, an abandoned cart. Miners worked these tunnels long ago.','Where did they all go? They may have left supplies, or ore, behind.']},
  {id:'aquarium',t:'Keeping fish',when:()=>hasAny(/_bucket$/)&&mobNear(m=>m.d.fish&&m.landed,6),
   ill:S(ground()+person(70)+bucket(120,112)+fish(170,110)),
-  txt:['A fish flopping on land could go straight into a bucket, alive.','If I built a little pond to keep them in and fed them, maybe they would have young.']},
+  txt:['A fish flopping on land could go straight into a bucket, alive.','If I built a little pond to keep them in and fed them, maybe they would have young.','Pond fish snap up seeds, berries, jerky or meat. Sea fish only want raw meat.']},
  {id:'missing',t:'Crying in the dark',when:()=>mobNear(m=>m.type==='missing'&&(m.state==='sob'||m.state==='pace'),40),
   ill:S(`<path d="M8 120 L232 120"/>`+`<path d="M190 118 q-12 -2 -12 -14 q0 -10 10 -12 q10 0 12 10 q2 12 -10 16z"/>`+person(60)+`<path d="M150 70 q6 -6 12 0 M150 60 q6 -6 12 0" stroke-width="1.4"/>`),
   txt:['I heard someone crying, deep in the dark. It doesn\'t sound like anyone I know.','I don\'t think I should get any closer. Or shine a light on it.']},
