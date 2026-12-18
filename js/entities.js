@@ -193,7 +193,7 @@ function blowHorn(p){if(p.useT>0)return;if(p.hornCD>0){if(G.tick%30===0)msg(`The
  for(const m of G.mobs){if(m.type!=='wolf'||m.dead)continue;if(Math.hypot(m.x-p.x,m.y-p.y)<32*TS){m.scared=900;n++}}msg(n?`The horn echoes, and ${n} wol${n>1?'ves':'f'} flee${n>1?'':'s'}`:'The horn echoes across the land','#f0e0b0')}
 // ---------- black-powder guns ----------
 function useGun(p,s,it){if(it.hyper){if(p.hyperCD>0)return;fireGun(p,s,it);p.hyperCD=it.rate;return}if(p.gun||p.useT>0)return;
- if(s.loaded){p.gun={mode:'fire',t:it.delay,slot:p.sel};if(it.delay){sfx('pan');const sh=shoulderPos(p);for(let i=0;i<4;i++)part(sh.x+p.face*4,sh.y-2,'#ffd040',1.5,10)}else fireGun(p,s,it)}
+ if(s.loaded){if(it.delay){p.gun={mode:'fire',t:it.delay,slot:p.sel};sfx('pan');const sh=shoulderPos(p);for(let i=0;i<4;i++)part(sh.x+p.face*4,sh.y-2,'#ffd040',1.5,10)}else fireGun(p,s,it)}
  else startReloadGun(p,s,it)}
 export function startReloadGun(p,s,it){if(p.gun||s.loaded)return;if(countItem(p,'black_powder')<1||countItem(p,it.ammo)<1){msg(`Needs 1 Black Powder and 1 ${IT[it.ammo].n} to load`,'#ffb070');return}p.gun={mode:'reload',t:it.reload,T:it.reload,slot:p.sel};sfx('reload')}
 function shoulderPos(p){return{x:p.x+p.w/2+p.face*1,y:p.y+13}}
@@ -785,6 +785,8 @@ export function updateProj(){const W=G.world,p=G.player;
    for(let k=0;k<n&&!rm;k++){q.x+=q.vx/n;q.y+=q.vy/n;const tx=Math.floor(q.x/TS),ty=Math.floor(q.y/TS),id=W.get(tx,ty);
     if(SOLID[id]){rm=true;for(let j=0;j<3;j++)part(q.x-q.vx/n,q.y-q.vy/n,texCol(id),2.5,14);break}
     for(const m of G.mobs){if(m.dead||!(q.x>m.x-1&&q.x<m.x+m.w+1&&q.y>m.y&&q.y<m.y+m.h))continue;const it=IT[q.gun];let d=q.dmg;
+     // a matchlock round punches through: full damage to the first two it hits, 55% to a third, where it stops
+     if(it.pierce){q.hitSet=q.hitSet||new Set();if(q.hitSet.has(m))continue;q.hitSet.add(m);const nth=q.hitSet.size;if(it.ranged){const dist=Math.hypot(q.x-q.x0,q.y-q.y0);d*=.75+.75*Math.min(1,dist/(28*TS))}if(nth>it.pierce)d*=.55;hurtMob(m,d,Math.sign(q.vx)*3.5);for(let j=0;j<4;j++)part(q.x,q.y,'#ffd070',2,10);if(nth>it.pierce){rm=true;break}continue}
      if(it.ranged){const dist=Math.hypot(q.x-q.x0,q.y-q.y0);d*=.75+.75*Math.min(1,dist/(28*TS))}
      hurtMob(m,d,Math.sign(q.vx)*(q.pel>1?1.6:3.5));
      if(q.pel>1){let h=G.shotHits.get(q.shot);if(!h){h=new Map();G.shotHits.set(q.shot,h);if(G.shotHits.size>40)G.shotHits.delete(G.shotHits.keys().next().value)}const c=(h.get(m)||0)+1;h.set(m,c);if(c===q.pel&&!m.dead){hurtMob(m,q.dmg*q.pel*it.bonus,Math.sign(q.vx)*4);addText(m.x+m.w/2,m.y-12,'POINT BLANK','#ffd040')}}

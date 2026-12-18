@@ -5,13 +5,15 @@ import {G} from './entities.js';
 
 const UNDEAD=new Set(['zombie','frostbitten','stranded','mummy','castaway']);
 const BLACK=new Set(['imp','wraith']);
-const NONE=new Set(['skeleton','sentinel','spore_pod','fairy','slime','lava_slime','desert_slime','ice_slime']);
+const NONE=new Set(['skeleton','sentinel','spore_pod','fairy']);
+const SLIMES=new Set(['slime','lava_slime','desert_slime','ice_slime']);
 const UGLIFE=new Set(['nibbler','longeye','striker','lantern_fly','ammonite','glow_moth','bloom_mother','trap_jaw']);
 const MAX=320;
 
 // what colour a creature bleeds, and whether it glows; null for none
 function bloodOf(m){const t=m.type;if(NONE.has(t))return null;
  if(UGLIFE.has(t)){const g=(m.v>0&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:0)||m.gc||(m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].g)||m.d.glow||'#ff9a3a';return{c:g,glow:true}}
+ if(SLIMES.has(t))return{c:m.d.col||'#5ad65a',glow:t==='lava_slime'};
  if(t==='golem')return{c:'#ffd23a',glow:true};
  if(BLACK.has(t))return{c:'#0c0a10',glow:false};
  if(UNDEAD.has(t))return{c:'#6e5f78',glow:false};

@@ -432,7 +432,7 @@ I('hyper_sword',{n:'Hyper Sword',type:'tool',tool:'sword',dmg:1e6,swing:12,reach
 I('hyper_flintlock',{n:'Hyper Flintlock',type:'gun',hyper:1,chroma:1,rate:6,pel:1,dmg:34,spread:.02,spd:17,life:55,reload:0,delay:0,recoil:.15,boom:.5,hold:[3.5,9.5],stack:1,icon:{shape:'flintlock',cols:HYP,pal:HYPAL}});
 I('hyper_blunderbuss',{n:'Hyper Blunder',type:'gun',hyper:1,chroma:1,rate:10,pel:5,dmg:9,spread:.2,spd:11,life:26,reload:0,delay:0,recoil:.3,bonus:.6,boom:.4,hold:[3.5,8],stack:1,icon:{shape:'blunderbuss',cols:HYP,pal:HYPAL}});
 for(const[k,n,liq,s]of[['hyper_bucket','Hyper Bucket',0,'#26222a'],['hyper_bucket_water','Hyper Bucket of Water','water','#3a7ad8'],['hyper_bucket_lava','Hyper Bucket of Lava','lava','#ff6a1a']])I(k,{n,type:'hyperbucket',liq,hyper:1,chroma:1,stack:1,icon:{shape:'bucket',cols:HYP,pal:{s}}});
-I('matchlock',{n:'Matchlock Rifle',type:'gun',ammo:'mini_ball',pel:1,dmg:46,spread:.006,spd:24,life:65,reload:135,delay:0,recoil:1.8,boom:1.4,ranged:1,hold:[4,8],stack:1,icon:{shape:'matchlock',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
+I('matchlock',{n:'Matchlock Rifle',type:'gun',ammo:'mini_ball',pel:1,pierce:2,dmg:46,spread:.006,spd:24,life:65,reload:135,delay:0,recoil:1.8,boom:1.4,ranged:1,hold:[4,8],stack:1,icon:{shape:'matchlock',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
 I('bomb',{n:'Bomb',type:'throw',stack:99,icon:{shape:'bomb',cols:tri('#2e2e36')}});
 I('flint_arrow',{n:'Flint Arrow',type:'ammo',dmg:6,stack:999,icon:{shape:'arrow',cols:tri('#6a6a72')}});
 I('wooden_hammer',{n:'Wooden Hammer',type:'tool',tool:'hammer',spd:1.2,dmg:4,stack:1,icon:{shape:'hammer',cols:tri('#b0804a')}});
