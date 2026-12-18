@@ -80,7 +80,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   else if(q.t==='boomerang'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.spin);ctx.fillStyle='#c8a46a';ctx.fillRect(-6,-1.5,7,3);ctx.fillRect(-1.5,-6,3,7);ctx.fillStyle='#c87838';ctx.fillRect(-1,-1,2,2);ctx.restore()}
   else if(q.t==='skybolt'){ctx.fillStyle='rgba(122,232,255,.35)';ctx.beginPath();ctx.arc(q.x,q.y,5,0,7);ctx.fill();ctx.fillStyle='#bff6ff';ctx.fillRect(q.x-2,q.y-2,4,4);ctx.fillStyle='#ffffff';ctx.fillRect(q.x-1,q.y-1,2,2)}
   else if(q.t==='feather'){ctx.fillStyle='#e8f0ff';ctx.fillRect(q.x-4,q.y-1,8,2)}
-  else if(q.t==='ball'){ctx.fillStyle='rgba(255,240,200,.5)';ctx.fillRect(q.x-q.vx*.6,q.y-q.vy*.6-.5,Math.abs(q.vx*.6)||1,1);ctx.fillStyle='#d8dce4';ctx.fillRect(q.x-1,q.y-1,2,2)}
+  else if(q.t==='ball'){drawBall(ctx,q)}
   else if(q.t==='minibomb'){ctx.fillStyle='#3e3a34';ctx.fillRect(q.x-3,q.y-3,6,6);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+1,q.y-5,2,2)}
   else if(q.t==='molotov'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.spin||G.tick*.3);ctx.drawImage(itemIcon('molotov'),-6,-6,12,12);ctx.restore()}
   else if(q.t==='bomb'){ctx.fillStyle='#2a2a32';ctx.fillRect(q.x-4,q.y-4,8,8);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+2,q.y-6,2,2)}}
@@ -113,6 +113,8 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
    const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const col=f.sp?(f.rgb||'255,160,70'):'220,255,120';if(f.sp){f.y-=.06}const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.sp?4:6);g.addColorStop(0,`rgba(${col},${.55*a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=f.sp?`rgba(${f.rgb||'255,220,170'},${a})`:`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,f.sp?1:1.5,f.sp?1:1.5)}}
  for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+p.face*8,p.y+(h===p.inv[p.sel]?14:18),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
  ugGlow(ctx);
+ // gunshots glow through the dark
+ for(const q of G.proj)if(q.t==='ball')drawBall(ctx,q);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  }catch(e){console.error(e)}finally{ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
  drawBolt(ctx);drawCaveDrips(ctx);
@@ -225,7 +227,25 @@ function drawPlayer(ctx,p,hover){const s=p.inv[p.sel];const it=s?IT[s.k]:null;le
 export function drawMobPortrait(type){const d=MOB[type];if(!d)return'';const c=document.createElement('canvas');c.width=c.height=72;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  const m={type,d,x:0,y:0,w:d.w,h:d.h,vx:0,vy:0,face:1,t:30,flash:0,so:0,ground:true,hp:d.hp,maxHp:d.hp,male:true,size:1,var:type==='macaw'?0:1,ph:0,col:['#9a9490','#7a746e'],st:'idle',state:'idle',swim:0};
  const s=Math.min(60/d.w,60/d.h,4);g.translate(36,36);g.scale(s,s);m.x=-d.w/2;m.y=-d.h/2;drawMob(g,m);return c.toDataURL()}
-function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();if(m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].mob&&!(m.v>0&&d.fish))ctx.filter=UGFLAV[m.fl].mob;ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
+// a creature recoloured by its Undergrowth hall: drawn plain onto a small canvas, then copied across through the colour filter once.
+// (a filter left on while drawing many small shapes is very slow in browsers)
+// (colour filters are far too slow to run on every creature every frame, so this uses blend modes instead:
+//  a 'color' blend keeps each pixel's brightness and swaps in the hall's hue; a dark wash just shades it)
+const MOBC=document.createElement('canvas'),MOBX=MOBC.getContext('2d'),MOBM=document.createElement('canvas'),MOBMX=MOBM.getContext('2d');
+// gunshot: a glowing yellow teardrop pointing the way it flies (so it tips over as it drops), bright core at the head.
+// pistol balls are regular, blunderbuss shot small, matchlock rounds long
+const BALLG=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,220,90,.55)');r.addColorStop(.45,'rgba(255,190,50,.18)');r.addColorStop(1,'rgba(255,180,40,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return c})();
+function drawBall(ctx,q){const k=(q.gun||'').replace('hyper_',''),sz=k==='blunderbuss'||q.pel>1?[4,1.2]:k==='matchlock'?[12,1.8]:[7,1.7],L=sz[0],r=sz[1],a=Math.atan2(q.vy||0,q.vx||1);
+ ctx.save();ctx.translate(q.x,q.y);ctx.rotate(a);const gs=L+10;ctx.drawImage(BALLG,-gs*.65,-gs/2,gs,gs);
+ ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-L,0);ctx.quadraticCurveTo(-L*.35,-r,0,-r);ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);ctx.quadraticCurveTo(-L*.35,r,-L,0);ctx.fill();
+ ctx.fillStyle='#fff6b0';ctx.beginPath();ctx.moveTo(-L*.45,0);ctx.quadraticCurveTo(-L*.15,-r*.55,0,-r*.55);ctx.arc(0,0,r*.55,-Math.PI/2,Math.PI/2);ctx.quadraticCurveTo(-L*.15,r*.55,-L*.45,0);ctx.fill();ctx.restore()}
+function drawMob(ctx,m){const T=m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].mobT;if(!T||(m.v>0&&m.d.fish)){drawMobRaw(ctx,m);return}
+ const S=Math.ceil(Math.max(m.w,m.h)*2+90);if(MOBC.width<S){MOBC.width=MOBC.height=MOBM.width=MOBM.height=S}MOBX.setTransform(1,0,0,1,0,0);MOBX.clearRect(0,0,S,S);MOBX.imageSmoothingEnabled=false;
+ const ox=m.x+m.w/2-S/2,oy=m.y+m.h/2-S/2;MOBX.setTransform(1,0,0,1,-ox,-oy);drawMobRaw(MOBX,m);MOBX.setTransform(1,0,0,1,0,0);
+ if(T.shade){MOBX.globalCompositeOperation='source-atop';MOBX.fillStyle=T.shade;MOBX.fillRect(0,0,S,S)}
+ else{MOBMX.globalCompositeOperation='copy';MOBMX.drawImage(MOBC,0,0);MOBX.globalCompositeOperation='color';MOBX.globalAlpha=T.a;MOBX.fillStyle=T.color;MOBX.fillRect(0,0,S,S);MOBX.globalAlpha=1;MOBX.globalCompositeOperation='destination-in';MOBX.drawImage(MOBM,0,0)}
+ MOBX.globalCompositeOperation='source-over';ctx.drawImage(MOBC,0,0,S,S,ox,oy,S,S)}
+function drawMobRaw(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
  // kneeling (a zombie eating): the body drops onto its knees, shins folded back behind it
  if(m.baby>0&&!d.fox&&!d.fish){const s=.55+.45*(1-m.baby/(m.babyMax||9000));ctx.translate(0,h*(1-s));ctx.scale(s,s)}
  const kn=m.kneel&&m.h>30;if(kn){R(ctx,c('#3a3a4a'),-9,h-4,8,4);ctx.save();ctx.beginPath();ctx.rect(-30,-30,60,h+30);ctx.clip();ctx.translate(0,10+Math.round(Math.sin(G.tick*.25))*.5)}
