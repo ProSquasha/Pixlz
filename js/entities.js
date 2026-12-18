@@ -1,5 +1,5 @@
 // Pixlz — player, mobs, drops, projectiles, particles, combat
-import {B,BID,IT,MOB,SOLID,PLAT,TS,HAND,WL,WID,LOOT,UGVAR} from './data.js';
+import {B,BID,IT,MOB,SOLID,PLAT,TS,HAND,WL,WID,LOOT,UGVAR,UGFLAV} from './data.js';
 import {LAVA} from './world.js';
 import {clamp,hash2} from './util.js';
 import {sfx} from './music.js';
@@ -347,8 +347,8 @@ function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.b
   if(l<10){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.food=null;sfx('plop');if(m.hp<m.maxHp)m.hp=Math.min(m.maxHp,m.hp+Math.max(1,Math.round(m.maxHp*.3)));if(!(m.breedCD>0)&&!m.baby){m.love=1800;for(let i=0;i<4;i++)G.parts.push({x:mx,y:my-4,vx:(Math.random()-.5),vy:-.6,c:'#ff6a8a',life:30,g:0})}}}}
  // two fed fish of the same kind close together may have young: sometimes in colours never seen in the wild
  if(m.love>0&&m.t%20===0){const mate=G.mobs.find(o=>o!==m&&o.type===m.type&&o.tame&&o.love>0&&!o.dead&&!(o.breedCD>0)&&!o.baby&&Math.hypot(o.x-m.x,o.y-m.y)<4*TS);
-  if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=d.fry?2400:6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
-    if(UGFISH.has(m.type)){const top=Math.max(m.v|0,mate.v|0),r=Math.random();c.v=r<.03?Math.min(6,top+2):r<.15?Math.min(6,top+1):(Math.random()<.5?m.v|0:mate.v|0);if(c.v>top)msg(`A rare ${UGVAR[c.v].n}-glow ${d.n.toLowerCase()} hatched!`,'#ffd070')}
+  if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=d.fry?2400:6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;if(m.fl||mate.fl){c.fl=m.fl||mate.fl;c.gc=UGFLAV[c.fl]&&UGFLAV[c.fl].g;c._ugt=1}c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
+    if(UGFISH.has(m.type)){const top=Math.max(m.v|0,mate.v|0),r=Math.random();c.v=r<.03?Math.min(7,top+2):r<.15?Math.min(7,top+1):(Math.random()<.5?m.v|0:mate.v|0);if(c.v>top)msg(`A rare ${UGVAR[c.v].n}-glow ${d.n.toLowerCase()} hatched!`,'#ffd070')}
     else{c.v=Math.random()<(d.fry?.4:.15)?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}}
    for(let i=0;i<10;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0});msg(`Your ${d.n.toLowerCase()} had young!`,'#ff9ab0')}}
  if(!f)return false;const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,Math.floor(my/TS)))m.vx*=-.5;if(!isWater(W,Math.floor(mx/TS),ny))m.vy*=-.5;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return true}
@@ -356,20 +356,20 @@ function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.b
 // a guest asks the host first, so two players can't catch the same creature
 function netTake(m,fn){if(!(G.net&&G.net.client&&m.netX!=null)){m.dead=1;fn();return}if(m._take&&G.tick-m._take<60)return;m._take=G.tick;G.pendTake=G.pendTake||{};G.pendTake[m.nid]=fn;G.net.send({t:'take',id:m.nid})}
 function scoopFish(p,s,it,m){netTake(m,()=>giveFish(p,it.mat,m))}
-function giveFish(p,mat,m){const st={k:'bucketed_'+m.type,n:1,mat,v:m.v||0,size:+(m.size||1).toFixed(2)};let idx=p.sel,s=p.inv[idx];
- if(!s||s.k!==mat+'_bucket'){const j=p.inv.findIndex(q=>q&&q.k===mat+'_bucket');if(j<0){if(G.net&&G.net.client)G.net.send({t:'fishput',type:m.type,x:m.x,y:m.y,v:m.v||0,size:m.size||1,owner:G.net.myName||'friend'});return}idx=j;s=p.inv[j]}
+function giveFish(p,mat,m){const st={k:'bucketed_'+m.type,n:1,mat,v:m.v||0,size:+(m.size||1).toFixed(2)};if(m.fl)st.fl=m.fl;let idx=p.sel,s=p.inv[idx];
+ if(!s||s.k!==mat+'_bucket'){const j=p.inv.findIndex(q=>q&&q.k===mat+'_bucket');if(j<0){if(G.net&&G.net.client)G.net.send({t:'fishput',type:m.type,x:m.x,y:m.y,fl:m.fl||0,v:m.v||0,size:m.size||1,owner:G.net.myName||'friend'});return}idx=j;s=p.inv[j]}
  const it={mat};m.dead=1;
  if(s.n>1){s.n--;const cap=invCap(p);let i=-1;for(let k=0;k<cap;k++)if(!p.inv[k]){i=k;break}if(i>=0)p.inv[i]=st;else dropItem(p.x+6,p.y+10,st.k,1,exOf(st))}else p.inv[idx]=st;
  sfx('splash');msg(`You scoop up the ${m.d.n.toLowerCase()}`+(it.mat==='lead'?'. The lead bucket won\'t be good for it...':''),it.mat==='lead'?'#c8b080':'#9fe0ff')}
 // empty a fish bucket: a block of water and the fish (into existing water, just the fish)
 function useFishBucket(p,s,it,tx,ty){const W=G.world;if(SOLID[W.get(tx,ty)])return false;const lq=W.liq(tx,ty);if(lq&LAVA)return false;
  if(!(lq&15)){if(W.get(tx,ty))return false;W.lq[ty*W.w+tx]=8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx)}
- const d=MOB[it.fish],x=tx*TS+8-d.w/2,y=ty*TS+8-d.h/2,o={type:it.fish,x,y,v:s.v||0,size:s.size||1,lead:s.mat==='lead'?1:0,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};
+ const d=MOB[it.fish],x=tx*TS+8-d.w/2,y=ty*TS+8-d.h/2,o={type:it.fish,x,y,v:s.v||0,fl:s.fl||0,size:s.size||1,lead:s.mat==='lead'?1:0,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};
  if(G.net&&G.net.client)G.net.send(Object.assign({t:'fishput'},o));else putFish(o);
  p.inv[p.sel]={k:(s.mat&&IT[s.mat+'_bucket']?s.mat:'wooden')+'_bucket',n:1};sfx('splash');return true}
 G.tameFish=(m,W,mx,my)=>tameFish(m,W,mx,my);
 G.fishTest={useBucket:(...a)=>useBucket(...a),useFishBucket:(...a)=>useFishBucket(...a),wildWater:(...a)=>wildWater(...a)};
-export function putFish(o){if(!MOB[o.type]||!MOB[o.type].fish)return;const m=spawnMob(o.type,o.x,o.y);m.tame=true;m.owner=o.owner||'host';m.v=o.v|0;m.size=Math.max(.4,Math.min(1.4,+o.size||1));m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*m.size));if(o.lead)m.lead=1;return m}
+export function putFish(o){if(!MOB[o.type]||!MOB[o.type].fish)return;const m=spawnMob(o.type,o.x,o.y);m.tame=true;m.owner=o.owner||'host';m.v=o.v|0;if(o.fl){m.fl=o.fl|0;m.gc=UGFLAV[m.fl]&&UGFLAV[m.fl].g;m._ugt=1}m.size=Math.max(.4,Math.min(1.4,+o.size||1));m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*m.size));if(o.lead)m.lead=1;return m}
 function fishAI(m,p,W,inW,dist,mx,my){const d=m.d,tx=Math.floor(mx/TS),ty=Math.floor(my/TS);if(m.hooked){m.flap=1;return}
  if(m.lead&&m.t%150===0){m.hp--;m.flash=6;if(m.hp<=0){m.dead=1;for(let i=0;i<6;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*1.5,vy:-Math.random(),c:'#8a8e96',life:24,g:-.01})}}// lead poisoning
  if(!inW&&m.flee){m.fade-=.04;m.vx*=.8;m.vy*=.8;if(m.fade<=0)m.dead=1;return}// a spooked fish that slipped out of the water just fades

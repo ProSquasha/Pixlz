@@ -242,17 +242,19 @@ D('root_bulb',{n:'Root Bulb',solid:false,h:.03,deco:'ceil',noItem:1,drop:'plant_
 D('spore_puff',{n:'Spore Puff',solid:false,h:.03,deco:'floor',light:.32,tint:'#ffb060',tx:['sporepuff']});
 D('glow_coral',{aqua:1,n:'Glow Coral',solid:false,h:.1,deco:'floor',light:.38,tint:'#4ad8c0',tx:['glowcoral']});
 // each surface biome grows its own Undergrowth, glowing its own colour (the same order as the rare fish colours)
-export const UGFLAV=[{k:'',n:'The Undergrowth',g:'#ff9a3a',hue:0},{k:'ember',n:'The Ember Undergrowth',g:'#ff3a2a',hue:-24},{k:'sunken',n:'The Sunken Undergrowth',g:'#ffe03a',hue:24},{k:'bog',n:'The Mire Undergrowth',g:'#5aff5a',hue:88},{k:'frost',n:'The Frozen Undergrowth',g:'#3aa8ff',hue:178},{k:'crystal',n:'The Crystal Undergrowth',g:'#b05aff',hue:238},{k:'heart',n:'The Heart of the Undergrowth',g:'#ff6ad8',hue:296}];
+export const UGFLAV=[{k:'',n:'The Undergrowth',g:'#ff9a3a',hue:0},{k:'ember',n:'The Tangled Undergrowth',g:'#3ad84a',hue:80,dim:.55,glowf:'sepia(.5) hue-rotate(62deg) saturate(1.3) brightness(.62)',grow:'brightness(.55) saturate(.75) sepia(.35)',mob:'brightness(.72) saturate(.9) sepia(.2)',water:['rgba(40,66,26,.9)','rgba(96,120,60,.7)'],names:'Deep',wall:'ember_moss_wall'},{k:'bog',n:'The Mire Undergrowth',g:'#c8301e',hue:-24,dim:.5,glowf:'sepia(.6) hue-rotate(-40deg) saturate(1.5) brightness(.58)',grow:'brightness(.4) saturate(.7) sepia(.2)',mob:'brightness(.58) saturate(.85) sepia(.15)',water:['rgba(14,24,12,.95)','rgba(40,52,30,.75)'],names:'Mire',wall:'bog_moss_wall'},{k:'frost',n:'The Frozen Undergrowth',g:'#3aa8ff',hue:178,mono:'grayscale(1) sepia(1) hue-rotate(168deg) saturate(2.4) brightness(1.08)',water:['rgba(34,82,150,.8)','rgba(150,205,245,.7)'],names:'Frost',wall:'frost_moss_wall'},{k:'heart',n:'The Heart of the Undergrowth',g:'#ff6ad8',hue:296},{k:'prairie',n:'The Golden Undergrowth',g:'#ffd23a',hue:20,glowf:'sepia(.7) hue-rotate(-12deg) saturate(1.7) brightness(1.05)',grow:'sepia(.95) hue-rotate(-28deg) saturate(1.15) brightness(.8)',mob:'sepia(.55) hue-rotate(-14deg) saturate(1.3)',water:['rgba(74,52,32,.86)','rgba(170,138,84,.7)'],names:'Prairie',wall:'prairie_moss_wall'}];
 export const UGGLOW=['lumi_vine','glow_kelp','glow_kelp_pods','ember_bloom','glowcap_stem','glowcap','root_bulb','spore_puff'];
-for(const f of UGFLAV){if(!f.k)continue;for(const k of UGGLOW){const b=B[BID[k]],o={};for(const q in b)if(q!=='id'&&q!=='k')o[q]=b[q];o.hue=f.hue;o.base=k;if(b.tint||b.light)o.tint=f.g;D(k+'_'+f.k,o)}}
+for(const f of UGFLAV){if(!f.k)continue;for(const k of UGGLOW){const b=B[BID[k]],o={};for(const q in b)if(q!=='id'&&q!=='k')o[q]=b[q];if(f.mono||f.glowf)o.filt=f.mono||f.glowf;else o.hue=f.hue;o.base=k;if(b.tint||b.light)o.tint=f.g;if(f.dim&&o.light)o.light*=f.dim;D(k+'_'+f.k,o)}}
+for(const f of UGFLAV){if(f.mono&&!f.grow)f.grow=f.mono;if(f.mono&&!f.mob)f.mob=f.mono}
 // signature plants of each kind of Undergrowth
-D('thornbloom',{n:'Thornbloom',solid:false,h:.05,deco:'floor',light:.3,tint:'#ff3a2a',thorn:6,noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['thornbloom']});
-D('sun_bloom',{n:'Sunbloom',solid:false,h:.03,deco:'floor',light:.36,tint:'#ffe03a',tx:['sunbloom']});
-D('bog_lantern',{n:'Bog Lantern',solid:false,h:.05,deco:'floor',light:.45,tint:'#5aff5a',tx:['boglantern']});
+D('thornbloom',{n:'Thornbloom',solid:false,h:.05,deco:'floor',light:.2,tint:'#3ad84a',thorn:6,noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['thornbloom']});
+D('bog_lantern',{n:'Bog Lantern',solid:false,h:.05,deco:'floor',light:.28,tint:'#c8301e',tx:['boglantern']});
 D('frost_lily',{n:'Frost Lily',solid:false,h:.03,deco:'floor',light:.4,tint:'#3aa8ff',tx:['frostlily']});
-D('glow_crystal',{n:'Glow Crystal',solid:false,h:.6,p:3,tool:'pick',deco:'floor',light:.5,tint:'#b05aff',noItem:1,drop:'amethyst',dropCh:.35,tx:['gcrystal',0]});
-D('glow_crystal_hang',{n:'Glow Crystal',solid:false,h:.6,p:3,tool:'pick',deco:'ceil',light:.5,tint:'#b05aff',noItem:1,drop:'amethyst',dropCh:.35,tx:['gcrystal',1]});
 D('moth_lamp',{n:'Moth Lamp',solid:false,h:.2,light:.85,tint:'#ffd0a0',tx:['mothlamp']});
+// the Frozen Undergrowth's own cold growth: moss, vines, roots, ferns and water plants in shades of ice blue
+export const FROSTED={moss_block:'Frost Moss',moss_carpet:'Frost Moss',vine:'Frost Vine',hanging_roots:'Frost Roots',fern:'Frost Fern',fern_low:'Frost Fern',fern_top:'Frost Fern',seagrass:'Frost Seagrass',glow_coral:'Frost Coral',lily_pad:'Frost Lily Pad',duckweed:'Frost Duckweed'};
+for(const f of UGFLAV){if(!f.grow)continue;for(const k in FROSTED){const b=B[BID[k]];if(!b)continue;const o={};for(const q in b)if(q!=='id'&&q!=='k')o[q]=b[q];o.n=FROSTED[k].replace('Frost',f.names);o.filt=f.grow;o.base=k;if(b.tint)o.tint=f.k==='frost'?'#7ad0ff':f.g;if(f.dim&&o.light)o.light*=f.dim;
+ for(const q of['drop','lower','upper'])if(typeof o[q]==='string'&&FROSTED[o[q]])o[q]=o[q]+'_'+f.k;D(k+'_'+f.k,o)}}
 D('heart_bloom',{n:'Heartbloom',solid:false,h:.05,deco:'floor',light:.6,tint:'#ff6ad8',tx:['heartbloom']});
 // mineshafts: timber posts, old rails, abandoned minecarts and cobwebs
 D('mine_support',{n:'Timber Support',solid:false,h:.6,tool:'axe',tr:1,tx:['timber']});
@@ -297,6 +299,10 @@ Wl('ruin_wall','Ancient Wall',['brick','#6a5a3c','#4e4028','#76653f'],1).dark=1;
 Wl('skystone_brick_wall','Skystone Brick Wall',['brick','#7e8cac','#5e6a88','#8c9aba']);
 const dkn=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');for(const[w,N,a,d,l]of WOODS)Wl(w+'_wood_wall',N+' Wood Wall',['plank',dkn(a,.66),dkn(d,.66),dkn(l,.66)]);for(const[w,N,a,d,l]of WOODS2)Wl(w+'_wood_wall',N+' Wood Wall',['plank',dkn(a,.66),dkn(d,.66),dkn(l,.66)]);
 Wl('moss_wall','Mossy Stone Wall',['noise','#2a3e26','#22341f','#33492d'],1);
+Wl('frost_moss_wall','Frosted Stone Wall',['noise','#26364a','#1e2c3e','#2e4258'],1);
+Wl('prairie_moss_wall','Dusty Stone Wall',['noise','#3e2a22','#33221c','#4a342a'],1);
+Wl('bog_moss_wall','Mire Stone Wall',['noise','#141c12','#10160e','#1a2416'],1);
+Wl('ember_moss_wall','Overgrown Stone Wall',['noise','#22261a','#1a1d14','#2a2c1e'],1);
 
 // ---------------- ITEMS ----------------
 export const IT={};
@@ -591,7 +597,7 @@ I('grappler',{n:'Grappler',type:'grapple',stack:1,range:13.75,icon:{shape:'grapp
 // fish in a bucket: small and medium fish scooped up alive (a lead bucket slowly poisons them)
 export const BUCKET_FISH=Object.keys(FISH).filter(k=>k!=='small_fry'&&k!=='tuna'&&k!=='swordfish');
 // glowing Undergrowth fish bred in tanks: orange is the wild colour, each later one rarer than the last
-export const UGVAR=[{n:'orange',g:'#ff9a3a',pal:null},{n:'red',g:'#ff3a2a',pal:['#c83a2a','#ffb0a0','#6a1a12']},{n:'yellow',g:'#ffe03a',pal:['#e0b82a','#fff0a0','#806010']},{n:'green',g:'#5aff5a',pal:['#4aa83a','#c8f0a0','#1e5a18']},{n:'blue',g:'#3aa8ff',pal:['#3a7ac8','#b0d8ff','#1a3a6a']},{n:'purple',g:'#b05aff',pal:['#8a4ac8','#dcb8ff','#40206a']},{n:'pink',g:'#ff6ad8',pal:['#e86ab8','#ffd0ec','#7a2a5a']}];
+export const UGVAR=[{n:'orange',g:'#ff9a3a',pal:null},{n:'red',g:'#ff3a2a',pal:['#c83a2a','#ffb0a0','#6a1a12']},{n:'yellow',g:'#ffe03a',pal:['#e0b82a','#fff0a0','#806010']},{n:'green',g:'#5aff5a',pal:['#4aa83a','#c8f0a0','#1e5a18']},{n:'blue',g:'#3aa8ff',pal:['#3a7ac8','#b0d8ff','#1a3a6a']},{n:'purple',g:'#b05aff',pal:['#8a4ac8','#dcb8ff','#40206a']},{n:'pink',g:'#ff6ad8',pal:['#e86ab8','#ffd0ec','#7a2a5a']},{n:'white',g:'#f4f8ff',pal:['#e4ecf4','#ffffff','#9aa6b4']}];
 for(const k of BUCKET_FISH){const f=FISH[k];I('bucketed_'+k,{n:'Bucket of '+f[0],type:'fishbucket',fish:k,stack:1,icon:{shape:'fishbucket',cols:[f[1],f[3],f[2]],pal:{s:'#3a7ad8',w:'#8a8e96',W:'#5a5e66'}}});rc('cooked_'+k+'_fillet',2,{['bucketed_'+k]:1},'prep_table')}
 // ---------------- LOOT ----------------
 export const LOOT={

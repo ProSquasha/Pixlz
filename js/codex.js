@@ -115,7 +115,7 @@ const LORE={
  tuna:['Deep ocean','Fast, powerful and heavy. Landing a tuna takes a steady hand and a strong line.'],
  swordfish:['Deep ocean','The rarest catch in the sea. Its long bill can be forged into a blade.'],
  small_fry:['Desert oases and shallow pools','Tiny fish, caught with a jar. Release one into water and it is yours: feed it dates and two will have young, more often than other fish and often in rare colours.'],
- nibbler:['Undergrowth pools','A small orange fish that glows softly in the murky water. Nibblers gather in loose shoals and make easy prey for strikers. Kept fish feed and breed on lumi fruit, and bred ones sometimes glow in rare colours: red, then yellow, green, blue, purple and, rarest of all, pink.'],
+ nibbler:['Undergrowth pools','A small orange fish that glows softly in the murky water. Nibblers gather in loose shoals and make easy prey for strikers. Wild ones glow the colour of their hall: orange, red, yellow, green or blue. Kept fish feed and breed on lumi fruit, and their young sometimes come out a step rarer: purple, pink and, rarest of all, white only ever come from breeding.'],
  longeye:['Undergrowth pools','A long, gar-like fish with a single stretched eye along its head. It sees a swimmer coming from far off and is quick to spit out a hook. Kept longeyes feed and breed on lumi fruit, and can glow in the same rare colours as nibblers.'],
  striker:['Undergrowth pools','A stubby ambush hunter that dims its glow and hides in the weed, then shoots up to bite whatever passes. It will even bite a swimmer, then realise its mistake and dart away. A kept striker will eat nothing you drop in: put a live nibbler in its tank and it will ambush it, and a striker that has fed is ready to breed.'],
  lantern_fly:['The Undergrowth','A huge, slow moth-like insect with a glowing abdomen. It coasts through the dark and rests hanging beneath the vines.'],
@@ -178,11 +178,9 @@ const FLORA=[
  ['hanging_roots','Hanging Roots','plant',['hanging_roots','root_bulb'],'The Undergrowth','Roots that dangle from the Undergrowth ceiling, some ending in a glowing bulb.'],
  ['spore_puff','Spore Puff','plant',['spore_puff'],'The Undergrowth','A cluster of glowing puffballs. The orange motes drifting through the Undergrowth air come from these.'],
  ['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
- ['thornbloom','Thornbloom','plant',['thornbloom'],'The Ember Undergrowth','A spiny red-glowing shrub. Walking through one tears at your legs.'],
- ['sun_bloom','Sunbloom','plant',['sun_bloom'],'The Sunken Undergrowth','A golden flower that glows like trapped sunlight in the halls beneath the desert.'],
- ['bog_lantern','Bog Lantern','plant',['bog_lantern'],'The Mire Undergrowth','A swollen green pod on a short stalk, glowing like a lamp over the mud.'],
+ ['thornbloom','Thornbloom','plant',['thornbloom'],'The Tangled Undergrowth','A spiny shrub with dim green-glowing buds. Walking through one tears at your legs.'],
+ ['bog_lantern','Bog Lantern','plant',['bog_lantern'],'The Mire Undergrowth','A swollen pod on a short stalk, glowing a dim red over the black mud.'],
  ['frost_lily','Frost Lily','plant',['frost_lily'],'The Frozen Undergrowth','A pale blue lily that blooms on snow and ice, cold to the touch.'],
- ['glow_crystal','Glow Crystal','plant',['glow_crystal','glow_crystal_hang'],'The Crystal Undergrowth','Clusters of violet crystal that grow from floors and ceilings. Mining them sometimes gives amethyst.'],
  ['heart_bloom','Heartbloom','plant',['heart_bloom'],'The Heart of the Undergrowth','A pink flower that grows only in the Bloom Mother\'s chamber.'],
 ];
 // the recoloured plants of each kind of Undergrowth count as the same plant

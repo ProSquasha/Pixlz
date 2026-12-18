@@ -63,8 +63,8 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   else for(let k=0;k<4;k++)ctx.drawImage(atlas,sx,sy+k*4,TS,4,X+Math.round(sw*(4-k)/4),Y+k*4,TS,4)}}
  // liquids
  const UGv=(W.under||[]).filter(U=>U.x1>=tx0&&U.x0<=tx1&&U.y1>=ty0&&U.y0<=ty1);
- for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12);
-  ctx.fillStyle=lava?'#ff6a1a':murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12),fw=ugm?((U=>U&&UGFLAV[U.fl]&&UGFLAV[U.fl].water)(UGv.find(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1))||null):null;
+  ctx.fillStyle=lava?'#ff6a1a':fw?fw[0]:murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':fw?fw[1]:murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
  drawFireOverlays(ctx,tx0,ty0,tx1,ty1);
  for(const d of G.drops){const ic=itemIcon(d.k),ch=IT[d.k]&&IT[d.k].chroma;if(ch)ctx.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12);if(ch)ctx.filter='none'}
@@ -225,7 +225,7 @@ function drawPlayer(ctx,p,hover){const s=p.inv[p.sel];const it=s?IT[s.k]:null;le
 export function drawMobPortrait(type){const d=MOB[type];if(!d)return'';const c=document.createElement('canvas');c.width=c.height=72;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  const m={type,d,x:0,y:0,w:d.w,h:d.h,vx:0,vy:0,face:1,t:30,flash:0,so:0,ground:true,hp:d.hp,maxHp:d.hp,male:true,size:1,var:type==='macaw'?0:1,ph:0,col:['#9a9490','#7a746e'],st:'idle',state:'idle',swim:0};
  const s=Math.min(60/d.w,60/d.h,4);g.translate(36,36);g.scale(s,s);m.x=-d.w/2;m.y=-d.h/2;drawMob(g,m);return c.toDataURL()}
-function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
+function drawMob(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash>0;ctx.save();if(m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].mob&&!(m.v>0&&d.fish))ctx.filter=UGFLAV[m.fl].mob;ctx.translate(x+m.w/2,y);ctx.scale(f,1);const w=m.w,h=m.h,X=-w/2;const c=(col)=>fl?'#ffffff':col;
  // kneeling (a zombie eating): the body drops onto its knees, shins folded back behind it
  if(m.baby>0&&!d.fox&&!d.fish){const s=.55+.45*(1-m.baby/(m.babyMax||9000));ctx.translate(0,h*(1-s));ctx.scale(s,s)}
  const kn=m.kneel&&m.h>30;if(kn){R(ctx,c('#3a3a4a'),-9,h-4,8,4);ctx.save();ctx.beginPath();ctx.rect(-30,-30,60,h+30);ctx.clip();ctx.translate(0,10+Math.round(Math.sin(G.tick*.25))*.5)}

@@ -29,7 +29,10 @@ function spawnAt(q){const W=G.world,U=ugAt(W,T(q.x+6),T(q.y+20),12);if(!U)return
  const fish=here.filter(m=>m.d.fish&&!m.hooked),pick=()=>{let t=0;for(const P of U.pools)t+=P[1]-P[0];let v=Math.random()*t;for(const P of U.pools){v-=P[1]-P[0];if(v<=0)return P}return U.pools[0]};if(fish.length<Math.min(22,6+U.pools.length*2)&&U.pools.length){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;
   if(y>P[2]&&!(q.inWater&&Math.abs(x*TS-q.x)<10*TS)){const yy=Math.floor(rnd(P[2]+1,y+1)),rr=Math.random()*6.2,type=rr<3.6?'nibbler':rr<5.3?'longeye':'striker';
    if(type!=='striker'||fish.filter(m=>m.type==='striker').length<3){const m=spawnMob(type,x*TS+2,yy*TS+4);m.size=.75+Math.random()*.65;m.hp=m.maxHp=Math.round(m.hp*m.size);if(type==='striker')m.st='hide'}}}
- if(here.filter(m=>m.type==='ammonite').length<5&&U.pools.length&&Math.random()<.4){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;if(y>P[2]+1)spawnMob('ammonite',x*TS+2,(y-1)*TS+3)}}
+ if(here.filter(m=>m.type==='ammonite').length<5&&U.pools.length&&Math.random()<.4){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;if(y>P[2]+1)spawnMob('ammonite',x*TS+2,(y-1)*TS+3)}
+ // everything that lives here takes on the hall's glow (and, in the Frozen Undergrowth, its icy colours)
+ // wild fish take the hall's colour: orange, red (mire), yellow (golden), green (tangled) or blue (frozen); purple, pink and white only come from breeding
+ if(U.fl)for(const m of G.mobs){if(m._ugt||m.dead||m.tame||!m.d.glow||!inU(m))continue;m._ugt=1;if(m.d.fish){m.v={1:3,2:1,3:4,5:2}[U.fl]||0;continue}m.fl=U.fl;m.gc=m.gc||UGFLAV[U.fl].g}}
 
 // ---------------- creatures ----------------
 function lflyAI(m,p,W,dist,mx,my){
@@ -195,7 +198,7 @@ export function ugTick(host,view){const W=G.world;if(!W)return;G.ugView=view;
 // ---------------- light ----------------
 // glowing creatures and fires light up the dark around them
 export function ugLights(L,rx,ry,rw,rh){const W=G.world;const put=(X,Y,v,R)=>{const qx=T(X)-rx,qy=T(Y)-ry,I=Math.ceil(R);for(let dy=-I;dy<=I;dy++)for(let dx=-I;dx<=I;dx++){const x=qx+dx,y=qy+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const u=v*(1-Math.hypot(dx,dy)/R);if(u>L[y*rw+x])L[y*rw+x]=u}};
- for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,m.type==='lantern_fly'?.62:.5,m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:4)}
+ for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,(m.type==='lantern_fly'?.62:.5)*((m.fl&&UGFLAV[m.fl].dim)||1),m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:4)}
  for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0;if(x<rx-6||y<ry-6||x>rx+rw+6||y>ry+rh+6)continue;put(x*TS+8,y*TS+8,.95,6)}
  const p=G.player;if(p&&p.burn)put(p.x+6,p.y+20,.8,6)}
 
@@ -247,6 +250,6 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}
 // coloured halos for glowing creatures, laid over the lighting
 export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
-  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=m.gc||(m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:m.d.glow);g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
+  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=(m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:0)||m.gc||m.d.glow;if(m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].dim)a*=UGFLAV[m.fl].dim;g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
  const W=G.world;if(!W)return;for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0,X=x*TS+8,Y=y*TS+8,Rr=34+Math.sin(G.tick*.2+i)*3;if(Math.abs(X-G.player.x)>900||Math.abs(Y-G.player.y)>600)continue;const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,'#ff8a2a40');g.addColorStop(1,'#ff8a2a00');ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2)}}
 export {ugAt};
