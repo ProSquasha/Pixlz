@@ -56,7 +56,7 @@ export function makePlayer(x,y){const p={x,y,w:12,h:40,vx:0,vy:0,ground:false,fa
  spawn:{x,y},inv0:0,useT:0,useDur:1,swingHit:new Set(),mine:{x:-1,y:-1,p:0},fallStart:y,walk:0,inWater:false,headWater:false,climb:false,drop:0,placeCD:0,regenT:0,potionCD:0,dead:0,so:0,bowCD:0,lastHurt:-9999,vision:0};
  addItem(p,'wooden_pickaxe',1);addItem(p,'wooden_axe',1);addItem(p,'wooden_sword',1);addItem(p,'torch',8);return p}
 export function defense(p){let d=0;for(const a of p.armor)if(a&&IT[a.k])d+=IT[a.k].def||0;return d}
-export function hurtPlayer(d,from){if(G._tgt){if(G._tgt.d){const t=G._tgt;if(t.inv0>0)return;t.inv0=45;hurtMob(t,d,from&&from.x!=null?Math.sign(t.x-from.x)*2.5:0,'mob');if(t.dead&&t.tame)msg(`Your ${t.d.n.toLowerCase()} was killed!`,'#ff8a7a');return}G.netHurt(d,from);return}const p=G.player;if(p.inv0>0||p.dead)return;
+export function hurtPlayer(d,from){if(G._tgt){if(G._tgt.d){const t=G._tgt;if(t.inv0>0)return;t.inv0=45;hurtMob(t,d,from&&from.x!=null?Math.sign(t.x-from.x)*2.5:0,'mob');if(t.dead&&t.tame)msg(`Your ${t.d.n.toLowerCase()} was killed!`,'#ff8a7a');return}G.netHurt(d,from);return}const p=G.player;if(p.inv0>0||p.dead||p.noclip)return;
  // a raised shield turns away hits coming from the direction it faces
  if(p.blocking&&from&&from.x!=null){const sx=from.w?from.x+from.w/2:from.x,sy=from.h?from.y+from.h/2:from.y,a=Math.atan2(sy-(p.y+16),sx-(p.x+p.w/2)),da=Math.abs(((a-p.blockA)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);
   if(da<1.15){const sh=IT[p.armor[3].k];sfx('block');const bx=p.x+p.w/2+Math.cos(p.blockA)*12,by=p.y+16+Math.sin(p.blockA)*12;for(let i=0;i<6;i++)G.parts.push({x:bx,y:by,vx:(Math.random()-.5)*2.5,vy:-Math.random()*2,c:i%2?'#fff4c0':sh.col,life:14,g:.15});
@@ -108,7 +108,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
   if(p.noclip)p.fly=true;
  if(p.fly){// playtest flight: no gravity, no fall damage, still bumps into blocks
   const fs=k.ShiftLeft||k.ShiftRight?7:4,dx=(right?1:0)-(left?1:0),dy=(down?1:0)-(up?1:0);p.vx+=(dx*fs-p.vx)*.25;p.vy+=(dy*fs-p.vy)*.25;if(dx)p.face=dx;
-  p.fallStart=p.y;p.climb=false;if(p.noclip){p.x=clamp(p.x+p.vx,0,W.w*TS-p.w);p.y=clamp(p.y+p.vy,0,W.h*TS-p.h)}else moveEnt(p,false);p.ground=false;if(G.mouseW&&p.useT>0)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;return}
+  p.fallStart=p.y;p.climb=false;if(p.noclip){p.x=clamp(p.x+p.vx,0,W.w*TS-p.w);p.y=clamp(p.y+p.vy,0,W.h*TS-p.h)}else moveEnt(p,false);p.ground=false;if(G.mouseW&&p.useT>0)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;playerTail(p,p.x+p.w/2);return}
  // on a rope you only shuffle sideways, so it takes a deliberate push to step off
  const spd=(p.climb?.75:p.crawl?1.05:p.inWater?1.5:2.7)*(p.coldSpd||1)*(p.blocking?.65:1),acc=p.climb?.12:p.ground?.45:.3;const dir=(right?1:0)-(left?1:0);
  if(dir){p.vx+=dir*acc;p.vx=clamp(p.vx,-spd,spd);p.face=dir}else p.vx*=p.climb?.5:p.ground?.7:.92;const hs=p.inv[p.sel];if(hs&&IT[hs.k]&&(IT[hs.k].tool==='bow'||IT[hs.k].type==='gun')&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;else if(p.useT>0&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;
@@ -132,18 +132,20 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  if(inLava&&G.tick%20===0&&!(p.fx&&p.fx.fireres>0)){hurtPlayer(22,null);for(let i=0;i<5;i++)part(cx,p.y+p.h,'#ff9a2a',2)}
  // hunger & regen
  p.fx=p.fx||{};const fx=p.fx;if(fx.nourish>0)fx.nourish--;{const cs=fx.cold>=COLD_T[1]?1.6:1;if(G.tick%Math.round((fx.nourish>0?6000:2400)/cs)===0)p.food=Math.max(0,p.food-1)}
- if(fx.poison>0){fx.poison--;if(fx.poison%30===0&&p.hp>1){p.hp-=1;p.lastHurt=G.tick}if(fx.poison%9===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+8+Math.random()*30,vx:0,vy:-.4,c:'#8ad040',life:25,g:0})}
+ if(fx.poison>0){fx.poison--;if(fx.poison%30===0&&p.hp>1&&!p.noclip){p.hp-=1;p.lastHurt=G.tick}if(fx.poison%9===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+8+Math.random()*30,vx:0,vy:-.4,c:'#8ad040',life:25,g:0})}
  if(p.food<=0){if(G.tick%240===0)hurtPlayer(4,null)}
  else{const st=coldStage(p),iv=Math.round((p.food>70?40:90)*[1,1.5,2.5,0][st]);if(iv&&p.hp<p.maxHp&&G.tick-p.lastHurt>300&&p.food>25&&G.tick%iv===0)p.hp=Math.min(p.maxHp,p.hp+1)}
  if(p.fx&&p.fx.fireres>0){p.fx.fireres--;if(p.fx.fireres%12===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+12+Math.random()*26,vx:0,vy:-.4,c:Math.random()<.5?'#ff9a3a':'#ffd060',life:22,g:0})}
  if(p.regenT>0){p.regenT--;if(p.regenT%10===0&&p.hp<p.maxHp)p.hp=Math.min(p.maxHp,p.hp+1);if(p.regenT%8===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+10+Math.random()*28,vx:0,vy:-.5,c:Math.random()<.5?'#f08ac0':'#9af0a8',life:30,g:0})}
+ playerTail(p,cx)}
+// timers, guns and picking things up: run every tick, flying or not
+function playerTail(p,cx){
  if(p.potionCD>0)p.potionCD--;if(p.hornCD>0)p.hornCD--;updateGun(p);if(p.recoilT>0)p.recoilT--;if(p.bowCD>0)p.bowCD--;if(p.placeCD>0)p.placeCD--;
  // pick up drops
  for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];if(d.age<30)continue;const dx=cx-d.x,dy=p.y+p.h/2-d.y,dist=Math.hypot(dx,dy);
   if(dist<56&&hasSpace(p,d.k)){d.vx+=dx/dist*.6;d.vy+=dy/dist*.6;d.magnet=1}
   if(d.net){if(dist<14&&(!d.req||G.tick-d.req>60)){d.req=G.tick;G.net.send({t:'pick',id:d.nid})}continue}
   if(dist<14){const left=addItem(p,d.k,d.n,d.ex);if(left<d.n){sfx('pickup');}if(left<=0)G.drops.splice(i,1);else d.n=left}}}
-
 // ---------- using items ----------
 export function selItem(p){return p.inv[p.sel]}
 export function startUse(p,mouseW){const s=selItem(p);const it=s?IT[s.k]:null;p.face=mouseW.x>=p.x+p.w/2?1:-1;
@@ -223,7 +225,7 @@ function useHyperBucket(p,s,it,tx,ty){const W=G.world,i=ty*W.w+tx,lq=W.liq(tx,ty
 G.hyperEmpty=p=>{const s=p.inv[p.sel],it=s&&IT[s.k];if(!it||it.type!=='hyperbucket'||!it.liq)return false;p.inv[p.sel]={k:'hyper_bucket',n:1};msg('Emptied the Hyper Bucket','#9fe0ff');return true};
 function useBow(p,it,m){if(p.bowCD>0)return;if(countItem(p,'flint_arrow')<=0){if(G.tick%30===0)msg('No arrows','#ffb070');return}removeItem(p,'flint_arrow',1);p.bowCD=it.cd;
  const sx=p.x+p.w/2,sy=p.y+14,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'arrow',x:sx,y:sy,vx:Math.cos(a)*it.vel,vy:Math.sin(a)*it.vel,dmg:it.dmg+IT.flint_arrow.dmg,life:180,friendly:1,g:.12});sfx('bow');p.useT=10;p.useDur=10}
-function throwBomb(p,s,m){if(p.useT>0)return;if(IT[s.k].molotov){const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'molotov',x:sx,y:sy,vx:Math.cos(a)*7.5,vy:Math.sin(a)*7.5-1,life:400,g:.25,spin:0});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16;sfx('cast');return}const mini=IT[s.k].mini;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:mini?'minibomb':'bomb',x:sx,y:sy,vx:Math.cos(a)*(mini?7:6.5),vy:Math.sin(a)*(mini?7:6.5)-1,fuse:mini?80:110,life:999,g:.25});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16}
+function throwBomb(p,s,m){if(IT[s.k].hyper){if(p.hyperCD>0)return;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'bomb',x:sx,y:sy,vx:Math.cos(a)*6.5,vy:Math.sin(a)*6.5-1,fuse:110,life:999,g:.25});p.hyperCD=IT[s.k].rate;p.useT=8;p.useDur=8;sfx('swing');return}if(p.useT>0)return;if(IT[s.k].molotov){const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:'molotov',x:sx,y:sy,vx:Math.cos(a)*7.5,vy:Math.sin(a)*7.5-1,life:400,g:.25,spin:0});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16;sfx('cast');return}const mini=IT[s.k].mini;const sx=p.x+p.w/2,sy=p.y+12,a=Math.atan2(m.y-sy,m.x-sx);G.proj.push({t:mini?'minibomb':'bomb',x:sx,y:sy,vx:Math.cos(a)*(mini?7:6.5),vy:Math.sin(a)*(mini?7:6.5)-1,fuse:mini?80:110,life:999,g:.25});s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=16;p.useDur=16}
 export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[s.k]:null;const W=G.world;
  if(p.riding){p.blocking=false;return}if(G.mineBoat&&G.mineBoat(p,input,mouseW)){p.mine.p=0;return}
  const eq=p.armor[3];p.blocking=!!(input.mouseR&&!input.rUsed&&eq&&IT[eq.k].shield&&it&&it.type==='tool'&&it.tool!=='rod'&&!p.dead&&!p.jarHold);
@@ -634,7 +636,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
  for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead||!isFinite(m.x)||!isFinite(m.y)){G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;if(m.foe){if(m.foe.dead||G.tick>m.foeT||!G.mobs.includes(m.foe)||m.tame)m.foe=null;else if(!m.d.passive&&m.d.dmg>0&&!NOFOE.has(m.d.ai))p=m.foe}G._tgt=p===P0?null:p;m.t++;if(m.inv0>0&&m.d)m.inv0--;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
   const px=p.x+p.w/2,py=p.y+p.h/2,mx=m.x+m.w/2,my=m.y+m.h/2,dx=px-mx,dy=py-my,dist=Math.hypot(dx,dy);
   if(dist>120*TS&&!m.tame&&!(m.type==='missing'&&m.state==='chase')){G.mobs.splice(i,1);continue}
-  const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&m.aggro&&dist<34*TS&&!calm&&aware(m,dist,mx,my,px,py);const ai=m.d.ai,dir=Math.abs(dx)<10?(m.face||1):Math.sign(dx)||1,under=target&&Math.abs(dx)<10;// straight above or below its target: no twitching side to side
+  const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&!p.noclip&&m.aggro&&dist<34*TS&&!calm&&aware(m,dist,mx,my,px,py);const ai=m.d.ai,dir=Math.abs(dx)<10?(m.face||1):Math.sign(dx)||1,under=target&&Math.abs(dx)<10;// straight above or below its target: no twitching side to side
   const lq=W.liq(Math.floor(mx/TS),Math.floor(my/TS));const inW=(lq&15)&&!(lq&LAVA);
    // creatures that can't swim count as in the water once their feet are in it, so they don't hover on the surface
    const lqF=W.liq(Math.floor(mx/TS),Math.floor((m.y+m.h-1)/TS)),feetW=(lqF&15)&&!(lqF&LAVA);
@@ -772,7 +774,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
 export function updateProj(){const W=G.world,p=G.player;
  for(let i=G.proj.length-1;i>=0;i--){if(G.proj[i].net){const q=G.proj[i];q.x+=q.vx||0;q.y+=q.vy||0;continue}if(G.proj[i].t==='boomerang'){const q=G.proj[i];q.spin+=.5;if(q.out>0){q.out--;if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))])q.out=0}else{const tx=p.x+p.w/2,ty=p.y+16,dx=tx-q.x,dy=ty-q.y,l=Math.hypot(dx,dy)||1;q.vx+=(dx/l*8.5-q.vx)*.18;q.vy+=(dy/l*8.5-q.vy)*.18;if(l<14||p.dead){G.proj.splice(i,1);continue}}q.x+=q.vx;q.y+=q.vy;if(G.tick%6===0)sfx('reel');
    for(const m of G.mobs){if(m.dead||m.tame||q.hit.has(m))continue;if(q.x>m.x-4&&q.x<m.x+m.w+4&&q.y>m.y-4&&q.y<m.y+m.h+4){q.hit.add(m);hurtMob(m,q.dmg,Math.sign(q.vx)*3)}}if(--q.life<=0)G.proj.splice(i,1);continue}const q=G.proj[i];q.vy+=q.g||0;
-  if(q.t==='ball'){q.life--;let rm=q.life<=0;const sp=Math.hypot(q.vx,q.vy),n=Math.max(1,Math.ceil(sp/6));
+  if(q.t==='ball'){q.life--;if(q.life<=0&&!q.drop){q.drop=1;q.life=300}if(q.drop){q.vy+=.3;q.vx*=.985}let rm=q.life<=0;const sp=Math.hypot(q.vx,q.vy),n=Math.max(1,Math.ceil(sp/6));
    for(let k=0;k<n&&!rm;k++){q.x+=q.vx/n;q.y+=q.vy/n;const tx=Math.floor(q.x/TS),ty=Math.floor(q.y/TS),id=W.get(tx,ty);
     if(SOLID[id]){rm=true;for(let j=0;j<3;j++)part(q.x-q.vx/n,q.y-q.vy/n,texCol(id),2.5,14);break}
     for(const m of G.mobs){if(m.dead||!(q.x>m.x-1&&q.x<m.x+m.w+1&&q.y>m.y&&q.y<m.y+m.h))continue;const it=IT[q.gun];let d=q.dmg;

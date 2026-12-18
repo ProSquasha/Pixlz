@@ -407,6 +407,7 @@ I('blunderbuss',{n:'Blunderbuss',type:'gun',ammo:'round_shot',pel:5,dmg:9,spread
 I('flintlock',{n:'Flintlock Pistol',type:'gun',ammo:'mini_ball',pel:1,dmg:34,spread:.015,spd:17,life:55,reload:85,delay:12,recoil:1.2,boom:1,hold:[3.5,9.5],stack:1,icon:{shape:'flintlock',cols:[GUNPAL.a,GUNPAL.b,GUNPAL.c],pal:GUNPAL}});
 // admin-only: given with /give, never crafted or found. Chromatic, and far beyond anything else
 const HYP=['#ff4a8a','#4a6aff','#ffe04a'],HYPAL={a:'#ff4a8a',b:'#4a6aff',c:'#ffe04a',w:'#3affc0',W:'#b04aff',f:'#ffffff'};
+I('hyperbomb',{n:'Hyperbomb',type:'throw',hyper:1,chroma:1,rate:12,stack:1,icon:{shape:'bomb',cols:HYP}});
 I('hyper_pickaxe',{n:'Hyper Pick',type:'tool',tool:'pick',p:98,spd:999,dmg:20,hyper:1,chroma:1,stack:1,icon:{shape:'pick',cols:HYP,pal:{w:'#3affc0'}}});
 I('hyper_sword',{n:'Hyper Sword',type:'tool',tool:'sword',dmg:1e6,swing:12,reach:48,hyper:1,chroma:1,stack:1,icon:{shape:'sword',cols:HYP,pal:{w:'#3affc0'}}});
 I('hyper_flintlock',{n:'Hyper Flintlock',type:'gun',hyper:1,chroma:1,rate:6,pel:1,dmg:34,spread:.02,spd:17,life:55,reload:0,delay:0,recoil:.15,boom:.5,hold:[3.5,9.5],stack:1,icon:{shape:'flintlock',cols:HYP,pal:HYPAL}});

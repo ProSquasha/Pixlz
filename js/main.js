@@ -1,8 +1,8 @@
 // Pixlz — boot, menus, game loop, input, saving
-import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS} from './data.js';
+import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS,SOLID} from './data.js';
 import {buildAtlases} from './textures.js';
 import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
-import {generate,SIZES} from './worldgen.js';
+import {generate,SIZES,BIONAME} from './worldgen.js';
 import {goatPressTick} from './entities.js';
 import {G,exOf,placeOff,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
 import {draw,cam,resetChunks,dayLight} from './render.js';
@@ -141,7 +141,7 @@ function closeCmd(){cmdBox.style.display='none';cmdIn.blur();sug=[];cmdSug.inner
 function suggest(){const v=cmdIn.value,m=v.match(/^\/give\s+(.*)$/i);sug=[];
  if(m){const q=m[1].replace(/\s+\d+$/,'').trim().toLowerCase().replace(/\s+/g,'_'),qs=q.replace(/_/g,' ');if(!/\s\d+$/.test(m[1])||!q){
    const st=ITEMS.filter(o=>o.lk.startsWith(q)||o.ln.startsWith(qs)),inc=ITEMS.filter(o=>!st.includes(o)&&(o.lk.includes(q)||o.ln.includes(qs)));sug=[...st,...inc].slice(0,8)}}
- else if(/^\/?[a-z]*$/i.test(v))sug=[{k:'/kill',n:'respawn if you are stuck'},...(G.cheats?[{k:'/give ',n:'give an item'},{k:'/fly true',n:'turn flying on'},{k:'/fly false',n:'turn flying off'},{k:'/noclip true',n:'fly through blocks'},{k:'/noclip false',n:'stop going through blocks'},{k:'/fullbright true',n:'light up everything'},{k:'/fullbright false',n:'normal lighting'},]:[]),{k:'/help',n:'list commands'}].filter(o=>o.k.startsWith(v.toLowerCase()));
+ else if(/^\/?[a-z]*$/i.test(v))sug=[{k:'/kill',n:'respawn if you are stuck'},...(G.cheats?[{k:'/give ',n:'give an item'},{k:'/find ',n:'go to the nearest biome'},{k:'/day',n:'set the time to midday'},{k:'/night',n:'set the time to midnight'},{k:'/weather ',n:'clear, rain, heavy rain, storm'},{k:'/fly true',n:'turn flying on'},{k:'/fly false',n:'turn flying off'},{k:'/noclip true',n:'fly through blocks'},{k:'/noclip false',n:'stop going through blocks'},{k:'/fullbright true',n:'light up everything'},{k:'/fullbright false',n:'normal lighting'},]:[]),{k:'/help',n:'list commands'}].filter(o=>o.k.startsWith(v.toLowerCase()));
  sugI=Math.min(sugI,Math.max(0,sug.length-1));cmdSug.innerHTML=sug.map((o,i)=>`<li class="${i===sugI?'on':''}" data-i=${i}><b>${o.k}</b> <span>${o.n}</span></li>`).join('')}
 function applySug(i){const o=sug[i];if(!o)return;if(o.k.startsWith('/'))cmdIn.value=o.k;else cmdIn.value='/give '+o.k+' ';suggest()}
 cmdSug.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();applySug(+li.dataset.i);cmdIn.focus()}});
@@ -156,7 +156,7 @@ function findItem(q){q=q.trim().toLowerCase();if(!q)return null;const u=q.replac
 function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(/^\/+/,'').split(/\s+/),c=(parts.shift()||'').toLowerCase();
  // /kill and /help work for everyone; the rest need the playtest cheat code
  if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
- if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
+ if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
  // co-op: /tp <who> <to whom>, by name (or "me")
   if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const all=players();
   const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me')return all[0];return all.find(o=>(o.name||'').toLowerCase()===q)||all.find(o=>(o.name||'').toLowerCase().startsWith(q))||null};
@@ -168,8 +168,21 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
  else if(c==='fly'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!p.fly);p.fly=on;if(!on){p.vy=0;p.fallStart=p.y}msg(on?'Flying on: WASD/Space to move, Shift for speed':'Flying off','#9fe0ff')}
  else if(c==='noclip'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!p.noclip);p.noclip=on;p.fly=on?true:p.fly;if(!on){p.fly=false;p.vy=0;p.fallStart=p.y}msg(on?'Noclip on: fly through blocks (WASD/Space, Shift for speed)':'Noclip off','#9fe0ff')}
  else if(c==='fullbright'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!G.fullbright);G.fullbright=on;msg(on?'Fullbright on: everything is lit':'Fullbright off','#9fe0ff')}
- else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>','#9fe0ff');
+ else if(c==='find')findBiome(parts.join(' '));
+ else if(c==='day'||c==='night'){G.time=c==='day'?.25:.75;msg(c==='day'?'Time set to midday':'Time set to midnight','#9fe0ff')}
+ else if(c==='weather'){const a=parts.join(' ').toLowerCase().replace(/\s+/g,'');const T={clear:0,sunny:0,none:0,off:0,light:1,lightrain:1,rain:1,lightsnow:1,snow:1,drizzle:1,heavy:2,heavyrain:2,downpour:2,snowstorm:2,heavysnow:2,storm:3,thunder:3,thunderstorm:3,blizzard:3}[a];
+  if(T===undefined){msg('Weather: clear, rain, heavy rain, storm (snow, snowstorm and blizzard in cold places)','#f88');return}loadWeather({type:T,timer:60*60*6,dir:WX.dir});const cold=isCold(G.world.biome[Math.floor((p.x+6)/16)]),nm=T?['','Light rain','Heavy rain','Thunderstorm'][T]+(cold?` (${['','light snow','a snowstorm','a blizzard'][T]} here)`:''):'Clear skies';msg(`Weather set: ${nm}`,'#9fe0ff')}
+ else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm>','#9fe0ff');
  else msg(`Unknown command: /${c}`,'#f88')}
+// /find <biome>: off to the nearest stretch of that biome; already in one, the next nearest. /find shore swaps between the two coasts
+function findBiome(q){const p=G.player,W=G.world,n=(q||'').toLowerCase().trim();if(!n){msg('Usage: /find <biome>','#f88');return}const px=Math.floor((p.x+p.w/2)/16);
+ const go=(x,label)=>{x=Math.max(2,Math.min(W.w-3,Math.round(x)));let y=2;while(y<W.h-2&&!SOLID[W.get(x,y)]&&!(W.liq(x,y)&15))y++;p.x=x*16+2;p.y=(y-3)*16;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;if(p.boat)p.boat=null;sfx('essence');msg(`Found ${label}`,'#cfe8ff')};
+ if(/^(shore|shores|beach|beaches|coast)$/.test(n)){const sh=[];for(let x=1;x<W.w;x++){const a=W.biome[x-1]===0,b=W.biome[x]===0;if(a!==b){let k=a?x-1:x,step=a?-1:1;while(k>0&&k<W.w-1&&W.biome[k]===0&&(W.liq(k,W.surf[k]-1)&15))k+=step;if(W.biome[k]===0)sh.push(k)}}
+  if(!sh.length){msg('None Found','#f88');return}sh.sort((a,b)=>Math.abs(a-px)-Math.abs(b-px));go(Math.abs(sh[0]-px)<40&&sh.length>1?sh[1]:sh[0],'the shore');return}
+ const bi=BIONAME.findIndex(b=>b.toLowerCase()===n||b.toLowerCase().startsWith(n)||(n.endsWith('s')&&b.toLowerCase()===n.slice(0,-1))||(b.toLowerCase().endsWith('s')&&b.toLowerCase().slice(0,-1)===n));
+ if(bi<0){msg('None Found','#f88');return}const segs=[];let s0=-1;for(let x=0;x<=W.w;x++){const on=x<W.w&&W.biome[x]===bi;if(on&&s0<0)s0=x;if(!on&&s0>=0){segs.push([s0,x-1]);s0=-1}}
+ const here=segs.find(([a,b])=>px>=a&&px<=b),cand=segs.filter(s=>s!==here);if(!cand.length){msg('None Found','#f88');return}
+ const d=([a,b])=>px<a?a-px:px>b?px-b:0;cand.sort((s,t)=>d(s)-d(t));const[a,b]=cand[0];go(bi===0?(a<px?b-30:a+30):(a+b)/2,`the nearest ${BIONAME[bi].toLowerCase()}`)}
 addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
  if(e.code===CODE[codePos]){codePos++;if(codePos===CODE.length){codePos=0;if(!G.cheats){G.cheats=true;sfx('craft');msg('Playtest cheats enabled. Press / to open the command box','#9fe0ff')}}}else codePos=e.code===CODE[0]?1:0;
  if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
