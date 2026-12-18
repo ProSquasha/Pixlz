@@ -1,5 +1,5 @@
 // Pixlz — rendering: sky, parallax, chunked tiles, liquids, entities, lighting
-import {B,BID,WL,IT,TS,CHUNK,SOLID,OPAQUE,MOB,UGVAR} from './data.js';
+import {B,BID,WL,IT,TS,CHUNK,SOLID,OPAQUE,MOB,UGVAR,UGFLAV} from './data.js';
 import {drawBoats,drawOar} from './boats.js';
 import {atlas,wallAtlas,atlasXY,wallXY,VAR,itemIcon} from './textures.js';
 import {G} from './entities.js';
@@ -108,9 +108,9 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  {const p=G.player,ptx=Math.max(0,Math.min(W.w-1,Math.floor((p.x+6)/TS))),pb=W.biome[ptx],pty=(p.y+20)/TS,under=pty>W.surf[ptx]+6&&pty<(W.layers&&W.layers.slate||1e9),dark=(G.playerLight==null?1:G.playerLight)<.55;
   // in the Undergrowth the air is full of drifting orange spores instead
   const ug=W.under&&W.under.length&&ugAt(W,ptx,Math.floor(pty),4),F=G.flies||(G.flies=[]),want=ug||pb===5&&under||((pb===5||pb===7)&&!under&&dark);
-  if(want&&F.length<(ug?70:36)&&G.tick%(ug?1:3)===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7,sp:ug?1:0})}
+  if(want&&F.length<(ug?70:36)&&G.tick%(ug?1:3)===0){const X=ptx+Math.floor((Math.random()-.5)*50),Y=Math.floor(pty+(Math.random()-.5)*30);if(X>0&&Y>0&&X<W.w&&Y<W.h&&!W.get(X,Y)&&!W.liq(X,Y))F.push({x:X*TS+8,y:Y*TS+8,t:0,life:300+Math.random()*400,ph:Math.random()*7,sp:ug?1:0,rgb:ug?(h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)).join(','))(UGFLAV[ug.fl||0].g):null})}
   for(let i=F.length-1;i>=0;i--){const f=F[i];f.t++;f.x+=Math.sin(f.t*.03+f.ph)*.35;f.y+=Math.cos(f.t*.023+f.ph*1.3)*.25;if(f.t>f.life||(!want&&Math.random()<.02)){F.splice(i,1);continue}
-   const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const col=f.sp?'255,160,70':'220,255,120';if(f.sp){f.y-=.06}const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.sp?4:6);g.addColorStop(0,`rgba(${col},${.55*a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=f.sp?`rgba(255,220,170,${a})`:`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,f.sp?1:1.5,f.sp?1:1.5)}}
+   const a=Math.min(1,f.t/40,(f.life-f.t)/40)*(.55+.45*Math.sin(f.t*.12+f.ph));const col=f.sp?(f.rgb||'255,160,70'):'220,255,120';if(f.sp){f.y-=.06}const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.sp?4:6);g.addColorStop(0,`rgba(${col},${.55*a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;ctx.fillRect(f.x-6,f.y-6,12,12);ctx.fillStyle=f.sp?`rgba(${f.rgb||'255,220,170'},${a})`:`rgba(250,255,200,${a})`;ctx.fillRect(f.x-.75,f.y-.75,f.sp?1:1.5,f.sp?1:1.5)}}
  for(const p of [G.player,...(G.remotes||[])]){for(const h of[p.inv[p.sel],p.armor&&p.armor[4]]){const tb=h&&!p.dead&&(!p.headWater||h.k.startsWith('fairy_jar_'))&&B[BID[h.k]];if(tb&&(tb.tint||tb.jarCol))tglow(p.x+p.w/2+p.face*8,p.y+(h===p.inv[p.sel]?14:18),tb.tint||tb.jarCol,TS*5.5*Math.min(1,tb.light),.9)}}
  ugGlow(ctx);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}

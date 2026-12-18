@@ -1,5 +1,5 @@
 // Pixlz — recipe categories, recipe unlocks, and the Index (creature log + tech tree)
-import {IT,R,MOB,B,ANYNAME,TS,TIERS} from './data.js';
+import {IT,R,MOB,B,ANYNAME,TS,TIERS,UGFLAV,UGGLOW} from './data.js';
 import {iconURL,blockIconURL,treeIconURL} from './textures.js';
 import {BID} from './data.js';
 import {G} from './entities.js';
@@ -120,6 +120,9 @@ const LORE={
  striker:['Undergrowth pools','A stubby ambush hunter that dims its glow and hides in the weed, then shoots up to bite whatever passes. It will even bite a swimmer, then realise its mistake and dart away. A kept striker will eat nothing you drop in: put a live nibbler in its tank and it will ambush it, and a striker that has fed is ready to breed.'],
  lantern_fly:['The Undergrowth','A huge, slow moth-like insect with a glowing abdomen. It coasts through the dark and rests hanging beneath the vines.'],
  ammonite:['Undergrowth pools','A coiled shellfish that glows orange as it drifts along the bottom, puffing itself forward with little jets.'],
+ glow_moth:['The Undergrowth','A soft-winged moth that glows the same colour as the hall it lives in. Catch the dust from its wings to make a Moth Lamp.'],
+ bloom_mother:['The Heart of the Undergrowth','An enormous flower rooted in a pink-lit chamber beside the largest Undergrowth hall. She spits spore pods, lashes with her vines and grows trap jaws. Cut her down for a Bloom Heart, which permanently raises your health.'],
+ spore_pod:['The Heart of the Undergrowth','A pink pod spat by the Bloom Mother. It bursts on landing in a cloud of poisonous spores.'],
  trap_jaw:['The Undergrowth','A carnivorous plant shaped like a bear trap. Step on one and it snaps shut on your feet, then lashes at you with its vines until you cut it down. Its vines are tough enough to make a Grappler.'],
 };
 // ---------------- flora ----------------
@@ -175,7 +178,15 @@ const FLORA=[
  ['hanging_roots','Hanging Roots','plant',['hanging_roots','root_bulb'],'The Undergrowth','Roots that dangle from the Undergrowth ceiling, some ending in a glowing bulb.'],
  ['spore_puff','Spore Puff','plant',['spore_puff'],'The Undergrowth','A cluster of glowing puffballs. The orange motes drifting through the Undergrowth air come from these.'],
  ['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
+ ['thornbloom','Thornbloom','plant',['thornbloom'],'The Ember Undergrowth','A spiny red-glowing shrub. Walking through one tears at your legs.'],
+ ['sun_bloom','Sunbloom','plant',['sun_bloom'],'The Sunken Undergrowth','A golden flower that glows like trapped sunlight in the halls beneath the desert.'],
+ ['bog_lantern','Bog Lantern','plant',['bog_lantern'],'The Mire Undergrowth','A swollen green pod on a short stalk, glowing like a lamp over the mud.'],
+ ['frost_lily','Frost Lily','plant',['frost_lily'],'The Frozen Undergrowth','A pale blue lily that blooms on snow and ice, cold to the touch.'],
+ ['glow_crystal','Glow Crystal','plant',['glow_crystal','glow_crystal_hang'],'The Crystal Undergrowth','Clusters of violet crystal that grow from floors and ceilings. Mining them sometimes gives amethyst.'],
+ ['heart_bloom','Heartbloom','plant',['heart_bloom'],'The Heart of the Undergrowth','A pink flower that grows only in the Bloom Mother\'s chamber.'],
 ];
+// the recoloured plants of each kind of Undergrowth count as the same plant
+for(const f of FLORA)for(const k of f[3].slice())if(UGGLOW.includes(k))for(const fl of UGFLAV)if(fl.k)f[3].push(k+'_'+fl.k);
 const FLORA_BY=new Map();for(const f of FLORA)for(const k of f[3])if(BID[k]!=null)FLORA_BY.set(BID[k],f);
 function floraIcon(f){return f[2]==='tree'?treeIconURL(BID[f[3][0]],BID[f[3][1]]):blockIconURL(BID[f[3].length>1&&/crop/.test(f[3][f[3].length-1])&&!/wild/.test(f[3][0])?f[3][3]:f[3][0]])}
 function floraScan(){const p=G.player,W=G.world;if(!G.stats.flora)G.stats.flora=[];const seen=G.stats.flora;const cx=Math.floor((p.x+6)/TS),cy=Math.floor((p.y+20)/TS);

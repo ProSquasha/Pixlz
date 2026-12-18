@@ -1,6 +1,6 @@
 // Pixlz — the Undergrowth's life, and fire: lantern flies, ammonites, trap jaws, glowing fish,
 // the Grappler, Molotovs and flames that spread through plants and wood (only on screen)
-import {TS,B,BID,IT,MOB,SOLID,PLAT,UGVAR} from './data.js';
+import {TS,B,BID,IT,MOB,SOLID,PLAT,UGVAR,UGFLAV} from './data.js';
 import {G,spawnMob,hurtMob,hurtPlayer,msg,part,moveEnt,addText} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
@@ -20,7 +20,11 @@ function spawnAt(q){const W=G.world,U=ugAt(W,T(q.x+6),T(q.y+20),12);if(!U)return
   if(W.get(t[0],t[1])||!SOLID[W.get(t[0],t[1]+1)])return;t[2]=0;const m=spawnMob('trap_jaw',t[0]*TS,(t[1]+1)*TS-MOB.trap_jaw.h);m.spot=t;m.aggro=false});
  const here=G.mobs.filter(m=>!m.dead&&inU(m));
  // lantern flies drift through the air
- if(here.filter(m=>m.type==='lantern_fly').length<12){for(let a=0;a<8;a++){const x=Math.floor(rnd(U.x0+6,U.x1-6)),y=Math.floor(rnd(U.y0+4,U.cy+4));if(W.get(x,y)||W.liq(x,y)||W.get(x,y+1))continue;if(Math.abs(x*TS-q.x)<10*TS&&Math.abs(y*TS-q.y)<8*TS)continue;spawnMob('lantern_fly',x*TS,y*TS).st='fly';break}}
+ if(here.filter(m=>m.type==='lantern_fly').length<12){for(let a=0;a<8;a++){const x=Math.floor(rnd(U.x0+6,U.x1-6)),y=Math.floor(rnd(U.y0+4,U.cy+4));if(W.get(x,y)||W.liq(x,y)||W.get(x,y+1))continue;if(Math.abs(x*TS-q.x)<10*TS&&Math.abs(y*TS-q.y)<8*TS)continue;const f=spawnMob('lantern_fly',x*TS,y*TS);f.st='fly';f.gc=UGFLAV[U.fl||0].g;break}}
+ // glow moths, fewer of them, in the hall's own colour
+ if(here.filter(m=>m.type==='glow_moth').length<4&&Math.random()<.03){const x=Math.floor(rnd(U.x0+6,U.x1-6)),y=Math.floor(rnd(U.y0+4,U.y1-4));if(!W.get(x,y)&&!W.liq(x,y)&&!(Math.abs(x*TS-q.x)<10*TS&&Math.abs(y*TS-q.y)<8*TS)){const f=spawnMob('glow_moth',x*TS,y*TS);f.st='fly';f.gc=UGFLAV[U.fl||0].g}}
+ // the Bloom Mother waits in her chamber until she is cut down
+ if(U.lair&&!U.lair.dead&&Math.abs(U.lair.x*TS-q.x)<50*TS&&!G.mobs.some(m=>m.type==='bloom_mother'&&!m.dead)){const b=spawnMob('bloom_mother',U.lair.x*TS+8-MOB.bloom_mother.w/2,U.lair.y*TS-MOB.bloom_mother.h);b.lairU=U;b.aggro=true}
  // the pools: three kinds of glowing fish, and ammonites
  const fish=here.filter(m=>m.d.fish&&!m.hooked),pick=()=>{let t=0;for(const P of U.pools)t+=P[1]-P[0];let v=Math.random()*t;for(const P of U.pools){v-=P[1]-P[0];if(v<=0)return P}return U.pools[0]};if(fish.length<Math.min(22,6+U.pools.length*2)&&U.pools.length){const P=pick(),x=Math.floor(rnd(P[0],P[1]+1));let y=P[2];while(isWater(W,x,y+1))y++;
   if(y>P[2]&&!(q.inWater&&Math.abs(x*TS-q.x)<10*TS)){const yy=Math.floor(rnd(P[2]+1,y+1)),rr=Math.random()*6.2,type=rr<3.6?'nibbler':rr<5.3?'longeye':'striker';
@@ -57,6 +61,25 @@ function trapAI(m,p,W){m.vy=Math.min(m.vy+.4,8);m.vx=0;moveEnt(m,false);if(m.sla
   if(q===G.player){q.trapped=m;msg('A Trap Jaw snaps shut on your feet! Cut your way out','#ffb050')}else if(G.net&&G.net.send){if(!m.nid)m.nid=G.net.mid=(G.net.mid||0)+1;G.net.send({t:'trap',id:m.nid},q)}
   break}}
  return true}
+// the Bloom Mother: rooted in place, she spits clouds of spores, lashes anyone who comes close with her vines,
+// and grows trap jaws around her. Below a third of her health she bursts spores in every direction
+function bloomAI(m,p,W,dist,mx,my){m.vx=0;m.vy=Math.min(m.vy+.4,8);moveEnt(m,false);if(m.lash>0)m.lash--;if(m.lashCD>0)m.lashCD--;if(m.spitT>0)m.spitT--;
+ const q=p&&!p.dead&&!p.noclip&&dist<24*TS?p:null;if(!q){if(m.hp<m.maxHp&&m.t%30===0)m.hp=Math.min(m.maxHp,m.hp+2);return true}
+ const px=q.x+q.w/2,py=q.y+q.h/2,dx=px-mx;m.face=Math.sign(dx)||1;const rage=m.hp<m.maxHp/3;
+ // vines lash out at anyone within reach
+ if(Math.abs(dx)<6*TS&&Math.abs(py-my)<4*TS&&m.lashCD<=0){m.lash=24;m.lashCD=rage?55:75;m.lashX=px;m.lashY=py}
+ if(m.lash===12&&Math.hypot(px-m.lashX,py-m.lashY)<26){const prev=G._tgt;G._tgt=q===G.player?null:q;hurtPlayer(m.d.dmg,m);G._tgt=prev;sfx('hit')}
+ // spore pods arc toward you
+ m.cd=(m.cd||0)-1;if(m.cd<=0){m.cd=rage?95:150;m.spitT=20;sfx('cast');const n=rage?4:3;for(let k=0;k<n;k++){const o=spawnMob('spore_pod',mx-4,m.y+8);const tt=40+k*8,vx=(dx+(k-(n-1)/2)*40)/tt;o.vx=Math.max(-6,Math.min(6,vx));o.vy=-5.5-Math.random();o.owner=m}}
+ if(rage&&m.t%360===0){for(let k=0;k<10;k++){const a=-Math.PI*k/9,o=spawnMob('spore_pod',mx-4,m.y+12);o.vx=Math.cos(a)*4;o.vy=Math.sin(a)*4-2;o.owner=m}msg('The Bloom Mother bursts with spores!','#ff9ad8')}
+ // trap jaws sprout from the floor around her
+ if(m.t%540===270&&G.mobs.filter(o=>o.type==='trap_jaw'&&!o.dead&&Math.abs(o.x-mx)<20*TS).length<4){for(let k=0;k<2;k++){const x=T(px)+Math.floor(rnd(-5,6));let y=T(m.y);for(let j=0;j<14&&!SOLID[W.get(x,y+1)];j++)y++;if(!W.get(x,y)&&SOLID[W.get(x,y+1)]){spawnMob('trap_jaw',x*TS,(y+1)*TS-MOB.trap_jaw.h);for(let i=0;i<6;i++)part(x*TS+8,(y+1)*TS,'#6ab83a',2)}}}
+ return true}
+function podAI(m,p,W,mx,my){m.vy=Math.min(m.vy+.22,7);m.x+=m.vx;m.y+=m.vy;if(m.t%3===0)G.parts.push({x:mx,y:my,vx:0,vy:0,c:'#ff9ad8',life:14,g:0});
+ const hitP=[G.player,...(G.remotes||[])].find(q=>q&&!q.dead&&Math.abs(q.x+q.w/2-mx)<10&&Math.abs(q.y+q.h/2-my)<20);
+ if(hitP||SOLID[W.get(T(mx),T(my))]||isWater(W,T(mx),T(my))||m.t>220){m.dead=1;sfx('plop');for(let i=0;i<16;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2.4,vy:-Math.random()*1.6,c:i%2?'#ff6ad8':'#ffd0f0',life:40,g:-.01});
+  for(const q of[G.player,...(G.remotes||[])]){if(!q||q.dead||q.noclip)continue;if(Math.hypot(q.x+q.w/2-mx,q.y+q.h/2-my)<2.5*TS){const prev=G._tgt;G._tgt=q===G.player?null:q;hurtPlayer(6,m);G._tgt=prev;if(q===G.player){q.fx=q.fx||{};q.fx.poison=Math.max(q.fx.poison||0,300)}}}}
+ return true}
 // the striker hides dark among the weed, then shoots up at whatever swims past
 function strikerAI(m,p,W,inW,dist,mx,my){if(!inW||m.hooked||m.lure||m.landed||m.frantic>0)return false;const d=m.d;
  if(m.st==='strike'){m.strikeT--;const tg=m.prey;if(!tg||tg.dead||m.strikeT<=0){m.st='retreat';m.retT=70;return true}
@@ -77,15 +100,19 @@ G.ugAI=(m,p,W,inW,dist,mx,my)=>{const ai=m.d.ai;
  if(ai==='lfly')return lflyAI(m,p,W,dist,mx,my);
  if(ai==='ammo')return ammoAI(m,p,W,inW,mx,my);
  if(ai==='trap')return trapAI(m,p,W);
+ if(ai==='bloom')return bloomAI(m,p,W,dist,mx,my);
+ if(ai==='pod')return podAI(m,p,W,mx,my);
  if(m.type==='striker'){if(m.tame&&inW&&!m.hooked&&G.tameFish)G.tameFish(m,W,mx,my);return strikerAI(m,p,W,inW,dist,mx,my)}
  // the longeye is wary: it slips away from a swimmer while still far off
  if(m.d.wary&&!m.tame&&inW&&!m.flee&&!m.hooked&&!m.landed&&!m.lure&&p.inWater&&dist<11*TS){m.flee=1;m.fade=1}
  return false};
 // a trap jaw that's been cut down leaves its vines, and its spot stays empty for a while
-G.ugDie=m=>{if(m.type==='trap_jaw'){if(m.spot)m.spot[2]=G.world.age||1;const h=m.held;if(h&&h.trapped===m)h.trapped=null;if(h===G.player)msg('You cut yourself free','#9fe0a0')}};
+G.ugDie=m=>{if(m.type==='bloom_mother'){if(m.lairU&&m.lairU.lair)m.lairU.lair.dead=1;for(const U of G.world.under||[])if(U.lair&&Math.abs(U.lair.x*TS-m.x)<40*TS)U.lair.dead=1;msg('The Bloom Mother wilts, and the chamber falls quiet','#ff9ad8');for(let i=0;i<40;i++)part(m.x+m.w/2,m.y+m.h/2,i%2?'#ff6ad8':'#ffd0f0',4)}if(m.type==='trap_jaw'){if(m.spot)m.spot[2]=G.world.age||1;const h=m.held;if(h&&h.trapped===m)h.trapped=null;if(h===G.player)msg('You cut yourself free','#9fe0a0')}};
 
 // ---------------- the player: trapped, burning, grappling ----------------
 G.ugMove=p=>{
+ // thornblooms sting anyone who walks through them
+ {const W=G.world;if(p.thornCD>0)p.thornCD--;else if(!p.noclip&&!p.fly){for(let ty=T(p.y+p.h/2);ty<=T(p.y+p.h-1);ty++)for(let tx=T(p.x);tx<=T(p.x+p.w-1);tx++){const b=B[W.get(tx,ty)];if(b&&b.thorn&&p.thornCD<=0){hurtPlayer(b.thorn,{x:tx*TS+8,y:ty*TS+8});p.thornCD=45;p.vx*=.4}}}}
  // cobwebs hold you back
  {const W=G.world;let web=false;for(let ty=T(p.y);ty<=T(p.y+p.h-1)&&!web;ty++)for(let tx=T(p.x);tx<=T(p.x+p.w-1);tx++)if(B[W.get(tx,ty)]&&B[W.get(tx,ty)].web){web=true;break}if(web&&!p.grap){p.vx*=.45;if(p.vy>1.2)p.vy=1.2;if(p.vy<-2.5)p.vy=-2.5;p.fallStart=p.y}}
  if(p.trapped){const m=p.trapped;if(m.dead||!G.mobs.includes(m)){p.trapped=null}else{p.vx=0;if(p.vy<0)p.vy=0;p.x+=((m.x+m.w/2-p.w/2)-p.x)*.5;p.grap=null}}
@@ -177,6 +204,21 @@ const R=(ctx,c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(
 G.ugMob=(ctx,m,c,w,h,X)=>{const t=m.t;
  if(m.type==='lantern_fly'){const fl=m.st==='rest'?Math.sin(t*.05)*.5:Math.sin(t*.35)*3;ctx.globalAlpha=.75;R(ctx,c('#e8dcc0'),-7,3-fl,6,3+fl*.3);R(ctx,c('#e8dcc0'),1,3-fl,6,3+fl*.3);ctx.globalAlpha=1;
   R(ctx,c('#3a2a1a'),-5,4,10,3);R(ctx,c('#5a3e22'),3,3,3,3);R(ctx,'#ffd070',-6,5,4,4);R(ctx,'#fff2c0',-5,6,2,2);R(ctx,c('#3a2a1a'),5,1,1,2);R(ctx,c('#3a2a1a'),6,0,1,1);return true}
+ if(m.type==='glow_moth'){const g=m.gc||'#ff9a3a',fl=m.st==='rest'?0:Math.sin(t*.45)*4;ctx.globalAlpha=.85;R(ctx,c(g),-9,2-fl,8,5+fl*.4);R(ctx,c(g),1,2-fl,8,5+fl*.4);R(ctx,c('#fff4e0'),-7,3-fl,3,2);R(ctx,c('#fff4e0'),4,3-fl,3,2);ctx.globalAlpha=1;R(ctx,c('#3a2a2a'),-2,2,4,7);R(ctx,c('#5a4040'),-1,3,2,5);R(ctx,c('#3a2a2a'),1,0,1,2);R(ctx,c('#3a2a2a'),-2,0,1,2);return true}
+ if(m.type==='spore_pod'){R(ctx,c('#c02a90'),-4,0,8,8);R(ctx,c('#ff6ad8'),-3,1,6,6);R(ctx,c('#ffd0f0'),-2,2,2,2);return true}
+ if(m.type==='bloom_mother'){const sw=Math.sin(t*.04)*2,open=m.spitT>0?Math.sin((1-m.spitT/20)*Math.PI):0,dk=c('#2e5a24'),lg=c('#4e8a32'),pk=c('#ff6ad8'),dp=c('#c02a90'),lt=c('#ffd0f0');
+  // roots and broad leaves at the base
+  for(const s of[-1,1]){R(ctx,dk,s*8-3,h-8,6,8);R(ctx,dk,s*16-3,h-4,9,4);ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(s*5,h-10);ctx.quadraticCurveTo(s*30,h-34,s*36,h-5);ctx.quadraticCurveTo(s*18,h-8,s*5,h-10);ctx.fill();ctx.fillStyle=dk;ctx.beginPath();ctx.moveTo(s*4,h-24);ctx.quadraticCurveTo(s*22,h-46,s*28,h-26);ctx.quadraticCurveTo(s*14,h-26,s*4,h-24);ctx.fill()}
+  // the stalk
+  ctx.strokeStyle=dk;ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(0,h-6);ctx.quadraticCurveTo(sw*2,h*.55,sw,24);ctx.stroke();ctx.strokeStyle=lg;ctx.lineWidth=4;ctx.stroke();
+  // the head: a ring of petals around a maw that opens to spit
+  ctx.save();ctx.translate(sw,22);ctx.scale(1.6,1.6);const pr=14+open*3;for(let k=0;k<8;k++){const a=k/8*Math.PI*2+t*.01;ctx.fillStyle=k%2?pk:dp;ctx.beginPath();ctx.ellipse(Math.cos(a)*pr*.7,Math.sin(a)*pr*.55,9,5,a,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle=dp;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#3a0a2a';ctx.beginPath();ctx.ellipse(0,1,4+open*3,2+open*4,0,0,Math.PI*2);ctx.fill();
+  for(let k=0;k<6;k++){const a=k/6*Math.PI*2;R(ctx,lt,Math.cos(a)*6-.5,Math.sin(a)*6-.5,1.5,1.5)}ctx.restore();
+  // a lashing vine
+  if(m.lash>0){const k=Math.sin((1-m.lash/24)*Math.PI),tx=(m.lashX-(m.x+m.w/2))*m.face*k,ty=(m.lashY-m.y)*k+(1-k)*20;ctx.strokeStyle=dk;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(8,h*.5);ctx.quadraticCurveTo(tx*.5,ty-24,tx,ty);ctx.stroke();ctx.strokeStyle=lg;ctx.lineWidth=1.2;ctx.stroke();R(ctx,pk,tx-2,ty-2,4,4)}
+  // her health, above her head
+  ctx.scale(m.face,1);const bw=72,fr=Math.max(0,m.hp/m.maxHp);R(ctx,'rgba(10,6,14,.75)',-bw/2-1,-12,bw+2,5);R(ctx,'#ff6ad8',-bw/2,-11,bw*fr,3);ctx.scale(m.face,1);return true}
  if(m.type==='ammonite'){const P=c('#c86a2a'),Q=c('#ffb060'),D=c('#7a3a14');R(ctx,P,-6,0,10,10);R(ctx,P,-5,-1,8,12);R(ctx,Q,-4,2,6,6);R(ctx,P,-2,4,2,2);R(ctx,D,-6,4,1,3);R(ctx,D,3,1,1,8);
   for(let k=0;k<4;k++)R(ctx,c('#e8a060'),4,3+k*2+Math.round(Math.sin(t*.1+k)),3+(k%2),1);R(ctx,'#101010',4,2,1,1);return true}
  if(m.type==='trap_jaw'){const shut=m.snap||m.held,lg='#8ad04a',dg='#2e6a1e',org='#ff9a30',wt='#f4f0e0';
@@ -205,6 +247,6 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}
 // coloured halos for glowing creatures, laid over the lighting
 export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
-  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:m.d.glow;g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
+  const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=m.gc||(m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:m.d.glow);g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
  const W=G.world;if(!W)return;for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0,X=x*TS+8,Y=y*TS+8,Rr=34+Math.sin(G.tick*.2+i)*3;if(Math.abs(X-G.player.x)>900||Math.abs(Y-G.player.y)>600)continue;const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,'#ff8a2a40');g.addColorStop(1,'#ff8a2a00');ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2)}}
 export {ugAt};

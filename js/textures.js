@@ -144,6 +144,13 @@ const DET={
  glowkelp:(c,o,x,y)=>{const pods=o[0]===1,st='#3e6a2a',lf='#4e8a34',dk='#2e4e1e';
   for(const[bx,ph]of[[5,0],[10,3]]){for(let k=0;k<16;k++){const X=bx+(((k+ph)>>2)%2?1:0);px(c,x,y,st,X,15-k,1,1);if((k+ph)%5===0){px(c,x,y,lf,X+1,15-k,3,1);px(c,x,y,dk,X+1,14-k,2,1)}if((k+ph)%5===2){px(c,x,y,lf,X-3,15-k,3,1);px(c,x,y,dk,X-2,14-k,2,1)}if(!pods&&(k+ph)%7===3)px(c,x,y,'#ff9a30',X,14-k,1,1)}}
   if(pods){for(const[a,b]of[[3,2],[8,1],[11,5],[5,7],[9,10],[2,11]]){px(c,x,y,'#b0541a',a,b,3,3);px(c,x,y,'#ff9a30',a,b,2,2);px(c,x,y,'#ffe08a',a,b,1,1)}}},
+ thornbloom:(c,o,x,y)=>{for(const[X,Y,H]of[[3,8,8],[7,5,11],[11,9,7]]){px(c,x,y,'#3a2a1e',X,Y,1,H);for(let k=Y;k<16;k+=2){px(c,x,y,'#6a4a2e',X-1,k,1,1);px(c,x,y,'#6a4a2e',X+1,k+1,1,1)}}for(const[X,Y]of[[3,7],[7,4],[11,8]]){px(c,x,y,'#c81e14',X-1,Y-1,3,3);px(c,x,y,'#ff5a3a',X,Y-1,1,2);px(c,x,y,'#ffc0a0',X,Y,1,1)}},
+ sunbloom:(c,o,x,y)=>{px(c,x,y,'#5a7a2a',7,8,2,8);px(c,x,y,'#6a8a32',4,12,3,1);px(c,x,y,'#6a8a32',9,11,3,1);for(const[X,Y]of[[7,2],[4,4],[10,4],[5,7],[9,7]])px(c,x,y,'#ffd030',X,Y,2,2);px(c,x,y,'#c07818',6,4,4,4);px(c,x,y,'#fff4a0',7,5,2,2)},
+ boglantern:(c,o,x,y)=>{px(c,x,y,'#2e5a24',7,10,2,6);px(c,x,y,'#3e6e2a',4,14,8,2);px(c,x,y,'#2a6a2e',5,4,6,7);px(c,x,y,'#5aff5a',6,5,4,5);px(c,x,y,'#d0ffb0',7,6,2,2);px(c,x,y,'#1e4a1e',5,3,6,1);px(c,x,y,'#3e7a2a',8,1,1,2)},
+ frostlily:(c,o,x,y)=>{px(c,x,y,'#3a6a7a',7,9,2,7);px(c,x,y,'#4a8090',4,13,3,1);px(c,x,y,'#4a8090',9,12,3,1);for(const[X,Y,W2,H2]of[[4,4,2,4],[10,4,2,4],[6,2,4,6]])px(c,x,y,'#bfe8ff',X,Y,W2,H2);px(c,x,y,'#3aa8ff',7,4,2,3);px(c,x,y,'#ffffff',7,3,1,1)},
+ gcrystal:(c,o,x,y)=>{const up=!o[0];const S=(X,H,col,hi)=>{for(let k=0;k<H;k++){const Y=up?15-k:k,wd=k>H-3?1:2;px(c,x,y,col,X,Y,wd,1);if(wd>1)px(c,x,y,hi,X,Y,1,1)}};S(3,7,'#7a3ac8','#c890ff');S(7,12,'#9a5ade','#e0c0ff');S(11,8,'#7a3ac8','#c890ff');S(5,4,'#5a2a9a','#9a5ade')},
+ heartbloom:(c,o,x,y)=>{px(c,x,y,'#3e6a2a',7,9,2,7);px(c,x,y,'#4e7a32',3,13,4,2);px(c,x,y,'#4e7a32',9,12,4,2);for(const[X,Y]of[[3,3],[9,3],[3,7],[9,7],[6,1]])px(c,x,y,'#ff6ad8',X,Y,4,3);px(c,x,y,'#c02a90',5,4,6,4);px(c,x,y,'#ffe0f4',7,5,2,2)},
+ mothlamp:(c,o,x,y)=>{px(c,x,y,'#6a4a2a',6,0,4,2);px(c,x,y,'#cfe4ee',4,2,8,11);px(c,x,y,'#ffd0a0',5,3,6,9);px(c,x,y,'#fff4e0',7,5,2,4);px(c,x,y,'#8a5a30',4,13,8,2);px(c,x,y,'#a07040',6,7,1,2);px(c,x,y,'#a07040',9,7,1,2)},
  emberbloom:(c,o,x,y)=>{px(c,x,y,'#2e5a2a',7,9,2,7);px(c,x,y,'#3e7a2a',4,12,3,1);px(c,x,y,'#3e7a2a',9,11,3,1);px(c,x,y,'#3e7a2a',3,11,1,1);
   px(c,x,y,'#c0501a',4,4,8,5);px(c,x,y,'#ff8a2a',5,3,6,5);px(c,x,y,'#ffb050',6,4,4,3);px(c,x,y,'#fff0b0',7,5,2,1);px(c,x,y,'#ff8a2a',3,6,1,2);px(c,x,y,'#ff8a2a',12,6,1,2)},
  cavebloom:(c,o,x,y)=>{px(c,x,y,'#2e6a4a',7,8,2,8);px(c,x,y,'#2e6a4a',5,12,2,1);px(c,x,y,'#2e6a4a',9,11,2,1);px(c,x,y,'#9a7aff',5,3,6,5);px(c,x,y,'#c8b8ff',6,4,4,3);px(c,x,y,'#f0e8ff',7,5,2,1)},
@@ -241,7 +248,9 @@ function drawBlock(ctx,b,ox,oy,v){const r=mulberry32(b.id*977+v*131+7);const tx=
  const g=ST[tx[0]](tx.slice(1),r);drawGrid(ctx,ox,oy,g)}
 export function buildAtlases(){
  atlas=document.createElement('canvas');const rows=Math.ceil(B.length*VAR/AC);atlas.width=AC*TS;atlas.height=rows*TS;const c=atlas.getContext('2d');
- for(const b of B){if(!b.id)continue;for(let v=0;v<VAR;v++){const[x,y]=atlasXY(b.id,v);drawBlock(c,b,x,y,v)}}
+ // recoloured Undergrowth plants: drawn as the original, then shifted round the colour wheel
+ const tmp=document.createElement('canvas');tmp.width=TS;tmp.height=TS;const tc=tmp.getContext('2d');
+ for(const b of B){if(!b.id)continue;for(let v=0;v<VAR;v++){const[x,y]=atlasXY(b.id,v);if(b.hue){tc.clearRect(0,0,TS,TS);drawBlock(tc,b,0,0,v);c.save();c.filter=`hue-rotate(${b.hue}deg) saturate(1.15)`;c.drawImage(tmp,x,y);c.restore()}else drawBlock(c,b,x,y,v)}}
  wallAtlas=document.createElement('canvas');wallAtlas.width=AC*TS;wallAtlas.height=Math.ceil(WL.length*VAR/AC)*TS;const w=wallAtlas.getContext('2d');
  for(const wl of WL){if(!wl)continue;for(let v=0;v<VAR;v++){const[x,y]=cellXY(wl.id*VAR+v);const r=mulberry32(wl.id*733+v*91);const t=wl.tx;
   if(t[0]==='glasswall'){w.fillStyle='rgba(140,180,200,.35)';w.fillRect(x,y,16,16);w.fillStyle='rgba(200,230,240,.5)';w.fillRect(x,y,16,1);w.fillRect(x,y,1,16);continue}

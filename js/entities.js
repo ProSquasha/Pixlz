@@ -140,6 +140,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  playerTail(p,cx)}
 // timers, guns and picking things up: run every tick, flying or not
 function playerTail(p,cx){
+ {const mh=100+((G.stats&&G.stats.hearts)||0)*20;if(p.maxHp!==mh)p.maxHp=mh}
  if(p.potionCD>0)p.potionCD--;if(p.hornCD>0)p.hornCD--;updateGun(p);if(p.recoilT>0)p.recoilT--;if(p.bowCD>0)p.bowCD--;if(p.placeCD>0)p.placeCD--;
  // pick up drops
  for(let i=G.drops.length-1;i>=0;i--){const d=G.drops[i];if(d.age<30)continue;const dx=cx-d.x,dy=p.y+p.h/2-d.y,dist=Math.hypot(dx,dy);
@@ -152,6 +153,7 @@ export function startUse(p,mouseW){const s=selItem(p);const it=s?IT[s.k]:null;p.
  if(it&&it.type==='tool'&&it.tool==='bow')return useBow(p,it,mouseW);
  if(it&&(it.type==='food'||it.type==='potion'||it.type==='essence'))return consume(p,s,it);
  if(it&&it.type==='milk')return drinkMilk(p,s,it);
+ if(it&&it.type==='heart'){if(p.useT>0)return;G.stats.hearts=(G.stats.hearts||0)+1;p.maxHp=100+G.stats.hearts*20;p.hp=Math.min(p.maxHp,p.hp+20);use1(p,s);p.useT=30;p.useDur=30;sfx('essence');msg(`Your heart swells: ${p.maxHp} max health`,'#ff9ad8');for(let i=0;i<14;i++)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+10+Math.random()*28,vx:0,vy:-.6,c:i%2?'#ff6ad8':'#ffd0f0',life:30,g:0});return}
  if(it&&it.type==='horn')return blowHorn(p);
  if(it&&it.type==='bandage')return bandage(p,s,it);
  if(it&&it.type==='gun')return useGun(p,s,it);
@@ -235,7 +237,7 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
    for(const m of G.mobs){if(m.dead||p.swingHit.has(m))continue;const mx=m.x+m.w/2,my=m.y+m.h/2,cx=p.x+p.w/2,cy=p.y+16;const dx=(mx-cx)*p.face;
     if(dx>-6&&dx<rch+m.w/2&&Math.abs(my-cy)<26+m.h/2){p.swingHit.add(m);hurtMob(m,dmg,p.face*(tool&&tool.tool==='sword'?4:2.5))}}}}
  if(!input.mouseL){p.mine.p=0;p.placeLock=false;return}
- const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='milk'||it.type==='potion'||it.type==='essence'||it.type==='throw'||it.type==='grapple'||(it.type==='tool'&&it.tool==='bow'));
+ const consumable=it&&(it.type==='boomerang'||it.type==='gun'||it.type==='horn'||it.type==='food'||it.type==='milk'||it.type==='heart'||it.type==='potion'||it.type==='essence'||it.type==='throw'||it.type==='grapple'||(it.type==='tool'&&it.tool==='bow'));
  if(consumable){startUse(p,mouseW);return}
  const placing=it&&(it.type==='pillar'||it.type==='block'||it.type==='wall'||it.type==='door'||it.type==='seed'||it.type==='bucket'||it.type==='fishbucket'||it.type==='hyperbucket');
  // after placing the last of a stack, the hand stays still until the button is let go, so it doesn't break what it just placed

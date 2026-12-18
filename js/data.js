@@ -241,6 +241,19 @@ D('hanging_roots',{n:'Hanging Roots',solid:false,h:.03,deco:'ceil',noItem:1,drop
 D('root_bulb',{n:'Root Bulb',solid:false,h:.03,deco:'ceil',noItem:1,drop:'plant_fiber',light:.45,tint:'#ffb050',tx:['roots',1]});
 D('spore_puff',{n:'Spore Puff',solid:false,h:.03,deco:'floor',light:.32,tint:'#ffb060',tx:['sporepuff']});
 D('glow_coral',{aqua:1,n:'Glow Coral',solid:false,h:.1,deco:'floor',light:.38,tint:'#4ad8c0',tx:['glowcoral']});
+// each surface biome grows its own Undergrowth, glowing its own colour (the same order as the rare fish colours)
+export const UGFLAV=[{k:'',n:'The Undergrowth',g:'#ff9a3a',hue:0},{k:'ember',n:'The Ember Undergrowth',g:'#ff3a2a',hue:-24},{k:'sunken',n:'The Sunken Undergrowth',g:'#ffe03a',hue:24},{k:'bog',n:'The Mire Undergrowth',g:'#5aff5a',hue:88},{k:'frost',n:'The Frozen Undergrowth',g:'#3aa8ff',hue:178},{k:'crystal',n:'The Crystal Undergrowth',g:'#b05aff',hue:238},{k:'heart',n:'The Heart of the Undergrowth',g:'#ff6ad8',hue:296}];
+export const UGGLOW=['lumi_vine','glow_kelp','glow_kelp_pods','ember_bloom','glowcap_stem','glowcap','root_bulb','spore_puff'];
+for(const f of UGFLAV){if(!f.k)continue;for(const k of UGGLOW){const b=B[BID[k]],o={};for(const q in b)if(q!=='id'&&q!=='k')o[q]=b[q];o.hue=f.hue;o.base=k;if(b.tint||b.light)o.tint=f.g;D(k+'_'+f.k,o)}}
+// signature plants of each kind of Undergrowth
+D('thornbloom',{n:'Thornbloom',solid:false,h:.05,deco:'floor',light:.3,tint:'#ff3a2a',thorn:6,noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['thornbloom']});
+D('sun_bloom',{n:'Sunbloom',solid:false,h:.03,deco:'floor',light:.36,tint:'#ffe03a',tx:['sunbloom']});
+D('bog_lantern',{n:'Bog Lantern',solid:false,h:.05,deco:'floor',light:.45,tint:'#5aff5a',tx:['boglantern']});
+D('frost_lily',{n:'Frost Lily',solid:false,h:.03,deco:'floor',light:.4,tint:'#3aa8ff',tx:['frostlily']});
+D('glow_crystal',{n:'Glow Crystal',solid:false,h:.6,p:3,tool:'pick',deco:'floor',light:.5,tint:'#b05aff',noItem:1,drop:'amethyst',dropCh:.35,tx:['gcrystal',0]});
+D('glow_crystal_hang',{n:'Glow Crystal',solid:false,h:.6,p:3,tool:'pick',deco:'ceil',light:.5,tint:'#b05aff',noItem:1,drop:'amethyst',dropCh:.35,tx:['gcrystal',1]});
+D('moth_lamp',{n:'Moth Lamp',solid:false,h:.2,light:.85,tint:'#ffd0a0',tx:['mothlamp']});
+D('heart_bloom',{n:'Heartbloom',solid:false,h:.05,deco:'floor',light:.6,tint:'#ff6ad8',tx:['heartbloom']});
 // mineshafts: timber posts, old rails, abandoned minecarts and cobwebs
 D('mine_support',{n:'Timber Support',solid:false,h:.6,tool:'axe',tr:1,tx:['timber']});
 D('old_rail',{n:'Old Rail',solid:false,h:.2,deco:'floor',tr:1,drop:'iron_ingot',dropCh:.25,noItem:1,tx:['rail']});
@@ -485,7 +498,7 @@ rc('salt',2,{saltpeter:1},'workbench');rc('cooked_venison',1,{venison:1},'furnac
 for(const k in FISH){if(k==='small_fry')continue;rc('cooked_'+k+'_fillet',1,{[k+'_fillet']:1},'furnace');rc('fish_jerky',1,{[k+'_fillet']:1,salt:1},'prep_table');rc('cooked_fish',FISH[k][4]>=24?2:1,{['raw_'+k]:1},'furnace');rc('fish_jerky',1,{['raw_'+k]:1,salt:1},'prep_table')}rc('cooked_buffalo',1,{buffalo_meat:1},'furnace');rc('buffalo_jerky',1,{buffalo_meat:1,salt:1},'prep_table');rc('cooked_alligator',1,{alligator_meat:1},'furnace');rc('alligator_jerky',1,{alligator_meat:1,salt:1},'prep_table');rc('jerky',1,{raw_meat:1,salt:1},'prep_table');rc('goat_jerky',1,{goat_meat:1,salt:1},'prep_table');rc('rabbit_jerky',1,{raw_rabbit:1,salt:1},'prep_table');
 rc('fire_res_potion',1,{glass:1,aloe:2,sulfur:1},'workbench');rc('adobe_bricks',4,{sand:2,clay:1,wheat:1},'workbench');rc('adobe_wall',4,{adobe_bricks:1},'workbench');
 rc('regen_potion',1,{glass:1,mushroom:1,blue_gel:2},'workbench');
-rc('crystal_lamp',1,{amethyst:2,glass:1},'workbench');
+rc('crystal_lamp',1,{amethyst:2,glass:1},'workbench');rc('moth_lamp',1,{moth_dust:3,glass:1},'workbench');
 rc('herders_horn',1,{goat_horn:1,leather:1},'workbench');
 // smelting
 rc('glass',1,{sand:2},'furnace');rc('bricks',1,{clay:2},'furnace');rc('cooked_meat',1,{raw_meat:1},'furnace');rc('cooked_goat',1,{goat_meat:1},'furnace');
@@ -563,7 +576,12 @@ for(const k in FISH){const f=FISH[k];MOB[k]={animal:1,n:f[0],hp:k==='small_fry'?
 for(const k of['nibbler','longeye','striker'])MOB[k].glow='#ff9a3a';MOB.longeye.wary=1;MOB.striker.dmg=14;MOB.striker.passive=false;MOB.striker.noTouch=1;MOB.striker.hp=40;MOB.striker.spd=.7;MOB.nibbler.spd=1.1;
 MOB.lantern_fly={animal:1,n:'Lantern Fly',hp:10,dmg:0,w:16,h:10,ai:'lfly',spd:.45,passive:1,glow:'#ffb050',drops:[]};
 MOB.ammonite={animal:1,n:'Glow Ammonite',hp:10,dmg:0,w:12,h:11,ai:'ammo',spd:.25,passive:1,glow:'#ff9a40',drops:[['sea_shell',1,1,.6]]};
+MOB.glow_moth={animal:1,n:'Glow Moth',hp:8,dmg:0,w:14,h:10,ai:'lfly',spd:.6,passive:1,glow:'#ff9a3a',moth:1,drops:[['moth_dust',1,1,.7]]};
+MOB.bloom_mother={n:'Bloom Mother',hp:1200,dmg:16,def:4,w:64,h:88,ai:'bloom',spd:0,noTouch:1,boss:1,glow:'#ff6ad8',drops:[['bloom_heart',1,1,1],['lumi_fruit',8,12,1],['trap_jaw_vine',4,8,1],['moth_dust',3,6,1]]};
+MOB.spore_pod={n:'Spore Pod',hp:4,dmg:0,w:8,h:8,ai:'pod',spd:0,noTouch:1,glow:'#ff6ad8',drops:[]};
 MOB.trap_jaw={n:'Trap Jaw',hp:45,dmg:9,def:2,w:16,h:9,ai:'trap',spd:0,noTouch:1,glow:'#ff9a30',drops:[['trap_jaw_vine',1,2,1]]};
+M('moth_dust','Glow Moth Dust','pile',['#ffd0a0','#c08060','#fff4e0']);
+I('bloom_heart',{n:'Bloom Heart',type:'heart',stack:5,icon:{shape:'lumifruit',cols:['#ff6ad8','#a02a80','#ffd0f0'],pal:{g:'#3e7a2a'}}});
 F('lumi_fruit','Lumi Fruit','lumifruit',['#ffa030','#c0601a','#ffe8a0'],10,4,{lumi:4*3600,icon:{shape:'lumifruit',cols:['#ffa030','#c0601a','#ffe8a0'],pal:{g:'#3e7a2a'}}});
 M('trap_jaw_vine','Trap Jaw Vine','trapvine',['#6ab83a','#2e6a1e','#a8e070'],{icon:{shape:'trapvine',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{o:'#ff9a30',w:'#f4f0e0'}}});
 M('glow_pod','Glowweed Seed Pod','glowpod',['#ff9a30','#b0541a','#ffe08a']);

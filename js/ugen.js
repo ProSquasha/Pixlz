@@ -1,28 +1,59 @@
 // Pixlz — generating the Undergrowth: a vast, hidden, overgrown hall in the stone caverns.
 // Deep murky pools hold a whole underwater forest; between them, mossy islands carry giant glowcaps,
 // pillars lean in toward the middle, and vines and roots curtain the ceiling. Everything glows orange.
-import {BID as K,SOLID,B,WID} from './data.js';
+import {BID as K,SOLID,B,WID,UGFLAV,UGGLOW} from './data.js';
 
 export function genUndergrowth(o){const {w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean,fillChest}=o;
  const idx=(x,y)=>y*W+x,inb=(x,y)=>x>0&&y>0&&x<W-1&&y<H-1;
  w.under=[];
- // one chance per stretch of biome, never in the spawn biome, the desert or the ocean
+ // most stretches of biome hold one to three halls, from small grottos to huge halls, each grown after the land above it
+ const NATURAL=new Set([K.stone,K.dirt,K.gravel,K.granite,K.marble,K.slate,K.moss_block,K.snow,K.ice,K.mud,K.sandstone,K.clay]);
+ const FLOF={1:0,2:0,3:2,4:4,5:1,6:5,7:3},near=(x0,y0,x1,y1)=>w.under.some(U=>x0<U.x1+30&&x1>U.x0-30&&y0<U.y1+24&&y1>U.y0-24);
  const segs=[];for(let x=ocean;x<W-ocean;){const b=bio[x];let e=x;while(e<W-ocean&&bio[e]===b)e++;segs.push([x,e,b]);x=e}
- for(const[a,b,bi]of segs){const roll=r(),RW=ri(150,220),RH=ri(30,38),pick=r(),pick2=r();
-  if(bi===0||bi===3||(W/2>=a&&W/2<b)||b-a<RW+80||roll>=.5)continue;
-  const hw=RW>>1,cx=Math.floor(a+hw+40+pick*(b-a-RW-80));let sTop=0;for(let x=cx-hw-8;x<=cx+hw+8;x++)sTop=Math.max(sTop,surf[x]);
-  const top=sTop+44,bot=LY.slate-26;if(bot-top<RH*2+4)continue;const cy=Math.floor(top+RH+pick2*(bot-top-RH*2));
-  // keep clear of chests, cabins and other built things
-  let busy=false;for(let y=cy-RH-6;y<=cy+RH+22&&!busy;y++)for(let x=cx-hw-6;x<=cx+hw+6;x++){const bb=B[fg[idx(x,y)]];if(bb&&(bb.chest||bb.station||bb.door||bb.bed||bb.fence||bb.plat)){busy=true;break}}
-  if(busy)continue;
-  build(cx,cy,hw,RH)}
+ for(const[a,b,bi]of segs){if(bi===0||(W/2>=a&&W/2<b))continue;const fl=FLOF[bi]||0,tries=Math.min(3,1+Math.floor((b-a)/500)),mine=[];
+  for(let t=0;t<tries;t++){if(r()>.8)continue;const sz=r(),RW=sz<.4?ri(50,90):sz<.75?ri(100,150):ri(160,230),RH=sz<.4?ri(13,18):sz<.75?ri(20,27):ri(28,38);if(b-a<RW+60)continue;
+   const hw=RW>>1;let placed=false;for(let k=0;k<6&&!placed;k++){const cx=ri(a+hw+30,b-hw-30);let sTop=0;for(let x=cx-hw-8;x<=cx+hw+8;x++)sTop=Math.max(sTop,surf[x]);
+    const top=sTop+40,bot=LY.slate-26;if(bot-top<RH*2+4)continue;const cy=Math.floor(top+RH+r()*(bot-top-RH*2));if(near(cx-hw,cy-RH-6,cx+hw,cy+RH+22))continue;
+    // keep clear of chests, cabins and other built things
+    let busy=false;for(let y=cy-RH-6;y<=cy+RH+22&&!busy;y++)for(let x=cx-hw-6;x<=cx+hw+6;x++){const bb=B[fg[idx(x,y)]];if(bb&&(bb.chest||bb.station||bb.door||bb.bed||bb.fence||bb.plat)){busy=true;break}}
+    if(busy)continue;build(cx,cy,hw,RH,fl);mine.push(w.under[w.under.length-1]);placed=true}}
+  // halls in the same stretch are joined by overgrown tunnels
+  mine.sort((p,q)=>p.cx-q.cx);for(let k=1;k<mine.length;k++)tunnel(mine[k-1],mine[k])}
+ for(const U of w.under.slice())spread(U);
+ lair();
+ function V(fl){const f=UGFLAV[fl],o={};for(const k of UGGLOW)o[k]=f.k?K[k+'_'+f.k]:K[k];return o}
+ // a winding, mossy passage from one hall to the next
+ function tunnel(A,Bh){let X=A.x1-6,Y=A.cy,a=0;const tx=Bh.x0+6,ty=Bh.cy;for(let k=0;k<2000&&X<tx;k++){const want=Math.atan2(ty-Y,tx-X);a+=(want-a)*.15+(r()-.5)*.5;a=Math.max(-.8,Math.min(.8,a));X+=Math.cos(a);Y+=Math.sin(a);
+  for(let dy=-1;dy<=1;dy++)for(let dx=0;dx<=1;dx++){const xx=Math.round(X)+dx,yy=Math.round(Y)+dy;if(!inb(xx,yy)||fg[idx(xx,yy)]===K.bedrock||lq[idx(xx,yy)])continue;const bb=B[fg[idx(xx,yy)]];if(bb&&(bb.chest||bb.door||bb.station))continue;fg[idx(xx,yy)]=0}
+  const fy=Math.round(Y)+2,fx=Math.round(X);if(inb(fx,fy)&&NATURAL.has(fg[idx(fx,fy)])&&r()<.7)fg[idx(fx,fy)]=K.moss_block}}
+ // the overgrowth creeps out from every hall into the caves around it, thinning the further it gets
+ function spread(U){const R=40,Vv=V(U.fl),f=UGFLAV[U.fl].k,sig={ember:K.thornbloom,sunken:K.sun_bloom,bog:K.bog_lantern,frost:K.frost_lily,crystal:K.glow_crystal}[f];
+  for(let y=Math.max(2,U.y0-R);y<Math.min(H-2,U.y1+R);y++)for(let x=Math.max(2,U.x0-R);x<Math.min(W-2,U.x1+R);x++){const dx=x<U.x0?U.x0-x:x>U.x1?x-U.x1:0,dy=y<U.y0?U.y0-y:y>U.y1?y-U.y1:0,d=Math.max(dx,dy);if(!d||d>=R||y<surf[x]+10)continue;
+   const p=Math.pow(1-d/R,1.6),i=idx(x,y);
+   if(SOLID[fg[i]]){if(NATURAL.has(fg[i])&&fg[i]!==K.moss_block&&r()<p*.5&&(!fg[i-1]||!fg[i+1]||!fg[i-W]||!fg[i+W]))fg[i]=f==='frost'&&r()<.4?K.snow:f==='sunken'&&r()<.5?K.sandstone:K.moss_block;continue}
+   if(fg[i]||lq[i])continue;if(bg[i]&&r()<p*.5)bg[i]=WID.moss_wall;
+   if(NATURAL.has(fg[i+W])&&r()<p*.55){const v=r();fg[i]=v<.55?K.moss_carpet:v<.68&&sig?sig:v<.8?Vv.ember_bloom:v<.9?K.fern:Vv.spore_puff;continue}
+   if(NATURAL.has(fg[i-W])&&r()<p*.4){if(r()<.6){const L=ri(1,6);let k=0;while(k<L&&!fg[i+k*W]&&!lq[i+k*W]&&!fg[i+(k+1)*W]&&!fg[i+(k+2)*W])k++;for(let j=0;j<k;j++)fg[i+j*W]=K.vine;if(k>=2&&r()<.06)fg[i+(k-1)*W]=Vv.lumi_vine}else{fg[i]=K.hanging_roots;if(r()<.4&&!fg[i+W])fg[i+W]=Vv.root_bulb}}}}
+ // one Bloom Mother per world, in a pink-lit chamber beside the biggest hall
+ function lair(){const big=w.under.slice().sort((p,q)=>(q.x1-q.x0)-(p.x1-p.x0))[0];if(!big)return;
+  for(const s of r()<.5?[1,-1]:[-1,1]){const lx=s>0?big.x1+30:big.x0-30,ly=big.cy,LW=24,LH=12;if(lx-LW<ocean+4||lx+LW>W-ocean-4)continue;if(ly-LH<surf[lx]+20||ly+LH>LY.slate-6)continue;
+   if(w.under.some(U=>U!==big&&lx-LW-4<U.x1&&lx+LW+4>U.x0&&ly-LH-4<U.y1&&ly+LH+4>U.y0))continue;
+   const fl=ly+Math.floor(LH*.55),Vh=V(6);
+   for(let x=lx-LW;x<=lx+LW;x++){const t=(x-lx)/LW,e=Math.sqrt(Math.max(0,1-t*t)),c=Math.round(ly-LH*Math.pow(e,.6));for(let y=c;y<fl;y++){fg[idx(x,y)]=0;lq[idx(x,y)]=0;bg[idx(x,y)]=WID.moss_wall}for(let y=fl;y<fl+4;y++){fg[idx(x,y)]=y===fl?K.moss_block:K.stone;lq[idx(x,y)]=0}
+    const ci=idx(x,c-1);if(NATURAL.has(fg[ci])&&r()<.6)fg[ci]=K.moss_block}
+   // the walls drip with pink vines and roots; heartblooms and small glowcaps on the floor, but the middle is left bare
+   for(let x=lx-LW+1;x<lx+LW;x++){for(let y=ly-LH;y<fl;y++){const i=idx(x,y);if(fg[i])continue;if(SOLID[fg[i-W]]&&r()<.45){const L=ri(2,7);let k=0;while(k<L&&!fg[i+k*W]&&!fg[i+(k+1)*W]&&!fg[i+(k+2)*W])k++;for(let j=0;j<k;j++)fg[i+j*W]=K.vine;if(k>=2&&r()<.3)fg[i+(k-1)*W]=r()<.5?Vh.root_bulb:Vh.lumi_vine;break}}
+    const i=idx(x,fl-1);if(Math.abs(x-lx)>6&&!fg[i]){const v=r();fg[i]=v<.3?K.heart_bloom:v<.55?K.moss_carpet:v<.65?Vh.spore_puff:v<.72?Vh.ember_bloom:0}}
+   if(s>0)tunnel(big,{x0:lx-LW-2,cy:fl-2});else tunnel({x1:lx+LW+2,cy:fl-2},big);
+   w.under.push({x0:lx-LW,y0:ly-LH-2,x1:lx+LW,y1:fl+3,cx:lx,cy:ly,traps:[],pools:[],fl:6,lair:{x:lx,y:fl,dead:0}});return}}
 
- function build(cx,cy,hw,RH){const x0=cx-hw,x1=cx+hw,n=x1-x0+1,C=new Int16Array(n),F=new Int16Array(n);
+ function build(cx,cy,hw,RH,fl){const Vv=V(fl),FK=UGFLAV[fl].k;const x0=cx-hw,x1=cx+hw,n=x1-x0+1,C=new Int16Array(n),F=new Int16Array(n);
   for(let x=x0;x<=x1;x++){const t=(x-cx)/hw,e=Math.sqrt(Math.max(0,1-t*t));C[x-x0]=Math.round(cy-RH*(.15+.85*Math.pow(e,.5))+N.n2(x*.07,cy*.13)*3+N.n2(x*.21,9.1)*1.2);F[x-x0]=Math.round(cy+RH*.5*Math.pow(e,.3)+N.n2(x*.05,7.3)*1.2);if(F[x-x0]<=C[x-x0]+2)F[x-x0]=C[x-x0]+3}
   const Cx=x=>C[x-x0],Fx=x=>F[x-x0];
   // dry ground (narrow ridges, or wide mossy islands) between big pools
   const gaps=[],pools=[];let x=x0+9+ri(0,3);
-  while(x<x1-10){const isl=r()<.45,gw=isl?ri(10,20):ri(3,6);gaps.push([x,x+gw-1,isl]);x+=gw;const pw=ri(18,36);if(x+pw>x1-11)break;pools.push({a:x,b:x+pw-1,dep:ri(10,18),sk:.2+r()*.6,shelf:r()<.5});x+=pw}
+  const dmul=FK==='bog'?.55:FK==='sunken'?.7:1,small=RH<20;
+  while(x<x1-10){const isl=r()<(FK==='sunken'?.7:.45),gw=isl?ri(10,20):ri(3,6);gaps.push([x,x+gw-1,isl]);x+=gw;const pw=small?ri(10,20):ri(18,36);if(x+pw>x1-11)break;pools.push({a:x,b:x+pw-1,dep:Math.max(3,Math.round((small?ri(5,9):ri(10,18))*dmul)),sk:.2+r()*.6,shelf:r()<.5});x+=pw}
   // each gap's floor is level; each pool's surface sits at its lower bank
   for(const g of gaps){let f=0;for(let k=g[0];k<=g[1];k++)f=Math.max(f,Fx(k));for(let k=g[0];k<=g[1];k++)F[k-x0]=f}
   for(const P of pools){P.L=Math.max(Fx(P.a-1),Fx(P.b+1))}
@@ -59,27 +90,38 @@ export function genUndergrowth(o){const {w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean
   for(let y=Y0;y<=Y1;y++)for(let x=x0-5;x<=x1+5;x++){const d=dist[di(x,y)];if(!d)continue;const i=idx(x,y),id=fg[i];if(!(id===K.stone||id===K.dirt||id===K.gravel||id===K.granite||id===K.marble||id===K.slate||id===K.cobblestone))continue;
    const wet=lq[i+1]||lq[i-1]||lq[i-W],v=r();if(wet&&d===1){fg[i]=v<.75?K.gravel:K.moss_block;continue}
    if(d===1)fg[i]=v<.8?K.moss_block:K.gravel;else if(d===2)fg[i]=v<.65?K.moss_block:v<.9?K.gravel:id;else fg[i]=v<.45?K.moss_block:v<.6?K.gravel:id}
+  // each kind of Undergrowth lines itself differently: snow and ice, mud, bare crystal rock, or sandstone
+  if(FK)for(let y=Y0;y<=Y1;y++)for(let x=x0-5;x<=x1+5;x++){const i=idx(x,y),id=fg[i];if(id!==K.moss_block&&id!==K.gravel)continue;const v=r();
+   if(FK==='frost')fg[i]=id===K.gravel?(v<.6?K.ice:id):(v<.4?K.snow:v<.55?K.ice:id);else if(FK==='bog')fg[i]=id===K.gravel?K.mud:(v<.3?K.mud:id);
+   else if(FK==='crystal')fg[i]=id===K.moss_block?(v<.3?K.granite:v<.5?K.marble:id):id;else if(FK==='sunken')fg[i]=v<.6?K.sandstone:id}
   // giant glowcaps on the islands (and now and then on a pillar top): pale stems under wide glowing caps you can stand on
-  const glowcap=(gx,gy,h,cw)=>{const thick=h>=11;for(let k=0;k<h;k++){if(fg[idx(gx,gy-k)]||(thick&&fg[idx(gx+1,gy-k)]))return}for(let k=0;k<h;k++){fg[idx(gx,gy-k)]=K.glowcap_stem;if(thick)fg[idx(gx+1,gy-k)]=K.glowcap_stem}const ty=gy-h,rows=cw>=5?4:3;
-   for(let row=0;row<rows;row++){const half=row===0?cw-2:row===1&&rows===4?cw-1:cw;for(let dx=-half;dx<=half;dx++){const xx=gx+dx+(thick&&dx>0?1:0),yy=ty-rows+1+row;if(!fg[idx(xx,yy)])fg[idx(xx,yy)]=K.glowcap;if(thick&&dx===0&&!fg[idx(gx+1,yy)])fg[idx(gx+1,yy)]=K.glowcap}}
-   for(let dx=-cw;dx<=cw;dx+=ri(2,4))if(r()<.6){const yy=ty+1;if(!fg[idx(gx+dx,yy)]&&r()<.5)fg[idx(gx+dx,yy)]=K.root_bulb}};
+  const glowcap=(gx,gy,h,cw)=>{const thick=h>=11;for(let k=0;k<h;k++){if(fg[idx(gx,gy-k)]||(thick&&fg[idx(gx+1,gy-k)]))return}for(let k=0;k<h;k++){fg[idx(gx,gy-k)]=Vv.glowcap_stem;if(thick)fg[idx(gx+1,gy-k)]=Vv.glowcap_stem}const ty=gy-h,rows=cw>=5?4:3;
+   for(let row=0;row<rows;row++){const half=row===0?cw-2:row===1&&rows===4?cw-1:cw;for(let dx=-half;dx<=half;dx++){const xx=gx+dx+(thick&&dx>0?1:0),yy=ty-rows+1+row;if(!fg[idx(xx,yy)])fg[idx(xx,yy)]=Vv.glowcap;if(thick&&dx===0&&!fg[idx(gx+1,yy)])fg[idx(gx+1,yy)]=Vv.glowcap}}
+   for(let dx=-cw;dx<=cw;dx+=ri(2,4))if(r()<.6){const yy=ty+1;if(!fg[idx(gx+dx,yy)]&&r()<.5)fg[idx(gx+dx,yy)]=Vv.root_bulb}};
   const forest=[...gaps.filter(g=>g[2]).map(g=>[g[0],g[1]]),[x0+4,gaps.length?gaps[0][0]-2:x0+8],[gaps.length?gaps[gaps.length-1][1]+2:x1-8,x1-4]];
   for(const[g0,g1]of forest){let gx=g0+ri(1,3);while(gx<g1-1){const f=Fx(gx),room=f-Cx(gx);if(room>=12){const cw=ri(3,7),h=ri(Math.min(7,room-8),Math.max(7,Math.min(room-cw-4,22)));if(f-h-5>Cx(gx)+1&&pool[gx-x0]<0)glowcap(gx,f-1,h,cw);gx+=cw+ri(3,6)}else gx+=3}}
   for(const T of tops)if(r()<.3){const xx=T.xs[Math.floor(T.xs.length/2)];glowcap(xx,T.y,ri(4,7),ri(1,2))}
   // plants: vines and roots curtaining the ceiling, moss, ferns and glowing blooms on the ground
   const freeA=i=>!fg[i]&&!lq[i];
   for(let x=x0+1;x<x1;x++){const c=Cx(x);for(let y=c-4;y<=maxF+2;y++){const i=idx(x,y);if(!freeA(i))continue;
-   if(SOLID[fg[i-W]]&&fg[i-W]!==K.bedrock){const v=r();if(v<.42){const L=ri(3,15);let k=0;while(k<L&&freeA(i+k*W)&&freeA(i+(k+1)*W)&&freeA(i+(k+2)*W)&&freeA(i+(k+3)*W))k++;for(let j=0;j<k;j++)fg[i+j*W]=K.vine;if(k>=3&&r()<.05)fg[i+(k-1)*W]=K.lumi_vine}
-    else if(v<.62){const L=ri(2,8);let k=0;while(k<L&&freeA(i+k*W)&&freeA(i+(k+1)*W)&&freeA(i+(k+2)*W))k++;for(let j=0;j<k;j++)fg[i+j*W]=K.hanging_roots;if(k>=2&&r()<.35)fg[i+(k-1)*W]=K.root_bulb}continue}
-   if(SOLID[fg[i+W]]&&!lq[i+W]&&fg[i+W]!==K.glowcap){const v=r();fg[i]=v<.44?K.moss_carpet:v<.52?K.ember_bloom:v<.6?K.fern:v<.66?K.spore_puff:v<.68?K.glowshroom:0}}}
+   if(SOLID[fg[i-W]]&&fg[i-W]!==K.bedrock){const v=r();if(v<.42){const L=ri(3,15);let k=0;while(k<L&&freeA(i+k*W)&&freeA(i+(k+1)*W)&&freeA(i+(k+2)*W)&&freeA(i+(k+3)*W))k++;for(let j=0;j<k;j++)fg[i+j*W]=K.vine;if(k>=3&&r()<.05)fg[i+(k-1)*W]=Vv.lumi_vine}
+    else if(v<.62){const L=ri(2,8);let k=0;while(k<L&&freeA(i+k*W)&&freeA(i+(k+1)*W)&&freeA(i+(k+2)*W))k++;for(let j=0;j<k;j++)fg[i+j*W]=K.hanging_roots;if(k>=2&&r()<.35)fg[i+(k-1)*W]=Vv.root_bulb}continue}
+   if(SOLID[fg[i+W]]&&!lq[i+W]&&fg[i+W]!==Vv.glowcap){const v=r();fg[i]=v<.44?K.moss_carpet:v<.52?Vv.ember_bloom:v<.6?K.fern:v<.66?Vv.spore_puff:v<.68?K.glowshroom:0}}}
   // two-block ferns here and there
   for(let x=x0+1;x<x1;x++)for(let y=minC;y<=maxF;y++){const i=idx(x,y);if(fg[i]===K.fern&&freeA(i-W)&&r()<.35){fg[i]=K.fern_low;fg[i-W]=K.fern_top}}
   // under the water: a forest of glowweed, glowing coral on the gravel, seagrass in the gaps
   for(const P of pools)for(let x=P.a;x<=P.b;x++){const d=P.d[x-P.a];let bt=P.L+d-1;while(bt>P.L&&fg[idx(x,bt)])bt--;if(fg[idx(x,bt)]||!SOLID[fg[idx(x,bt+1)]])continue;const v=r();
-   const room=bt-P.L;if(v<.55&&room>=2){const h=ri(Math.max(1,Math.floor(room*.4)),Math.max(1,room-1));for(let k=0;k<h;k++)fg[idx(x,bt-k)]=K.glow_kelp;if(r()<.4)fg[idx(x,bt-h+1)]=K.glow_kelp_pods}
+   const room=bt-P.L;if(v<.55&&room>=2){const h=ri(Math.max(1,Math.floor(room*.4)),Math.max(1,room-1));for(let k=0;k<h;k++)fg[idx(x,bt-k)]=Vv.glow_kelp;if(r()<.4)fg[idx(x,bt-h+1)]=Vv.glow_kelp_pods}
    else if(v<.7)fg[idx(x,bt)]=K.glow_coral;else if(v<.9)fg[idx(x,bt)]=K.seagrass}
   // lily pads on the calmer pools
   for(const P of pools)for(let x=P.a;x<=P.b;x++)if(r()<.12&&!fg[idx(x,P.L-1)]&&!fg[idx(x,P.L)])fg[idx(x,P.L)]=K.lily_pad;
+  // signature growth: thornblooms, sunblooms, bog lanterns, frost lilies or crystals; icicles and hanging moss overhead
+  {const sig={ember:K.thornbloom,sunken:K.sun_bloom,bog:K.bog_lantern,frost:K.frost_lily,crystal:K.glow_crystal}[FK];
+   for(let x=x0+1;x<x1;x++)for(let y=minC-4;y<=maxF+2;y++){const i=idx(x,y),id=fg[i];
+    if(sig&&(id===K.moss_carpet||id===0&&SOLID[fg[i+W]]&&!lq[i]&&!lq[i+W])&&r()<(id?.16:.05))fg[i]=sig;
+    else if(id===K.hanging_roots&&SOLID[fg[i-W]]&&r()<.45){if(FK==='frost')fg[i]=K.icicle;else if(FK==='bog')fg[i]=K.spanish_moss;else if(FK==='crystal'&&!fg[i+W])fg[i]=K.glow_crystal_hang}
+    else if(FK==='ember'&&id===K.vine&&!fg[i+W]&&r()<.12)fg[i]=Vv.lumi_vine}
+   for(const P of pools)for(let x=P.a;x<=P.b;x++){const i=idx(x,P.L);if(fg[i])continue;if(FK==='frost'&&r()<.4){fg[i]=K.ice;lq[i]=0}else if(FK==='bog'){const v=r();if(v<.3)fg[i]=K.lily_pad;else if(v<.55&&K.duckweed)fg[i]=K.duckweed}}}
   // mossy walls behind it all
   for(let y=Y0;y<=Y1;y++)for(let x=x0-5;x<=x1+5;x++){const i=idx(x,y);if(bg[i]&&(!fg[i]||dist[di(x,y)]||!SOLID[fg[i]]))bg[i]=WID.moss_wall}
   // the remains of those who came before, beside a chest: up on a pillar or two, and sometimes at the bottom of the deepest pool
@@ -89,6 +131,6 @@ export function genUndergrowth(o){const {w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean
   const spots=[];for(let x=x0+2;x<x1-1;x++)for(let y=Cx(x);y<=maxF;y++){const i=idx(x,y);if((fg[i]&&fg[i]!==K.moss_carpet)||lq[i])continue;if(fg[i+W]!==K.moss_block&&fg[i+W]!==K.gravel)continue;if(fg[i-W])continue;spots.push([x,y])}
   const traps=[],want=ri(9,15);for(const s of spots.sort(()=>r()-.5)){if(traps.length>=want)break;if(traps.some(t=>Math.abs(t[0]-s[0])<6&&Math.abs(t[1]-s[1])<4))continue;traps.push([s[0],s[1],0])}
   for(const t of traps)fg[idx(t[0],t[1])]=0;
-  w.under.push({x0:x0-4,y0:Y0,x1:x1+4,y1:Y1,cx,cy,traps,pools:pools.map(P=>[P.a,P.b,P.L,P.dep])})}}
+  w.under.push({x0:x0-4,y0:Y0,x1:x1+4,y1:Y1,cx,cy,traps,fl,pools:pools.map(P=>[P.a,P.b,P.L,P.dep])})}}
 // which Undergrowth (if any) holds this tile
 export function ugAt(W,x,y,pad=0){for(const U of W.under||[])if(x>=U.x0-pad&&x<=U.x1+pad&&y>=U.y0-pad&&y<=U.y1+pad)return U;return null}
