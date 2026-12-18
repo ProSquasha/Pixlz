@@ -69,6 +69,13 @@ LEAF('oak_leaves','Oak Leaves',['#4c9a34','#3a8028','#62b444']);
 LEAF('birch_leaves','Birch Leaves',['#8ac04a','#70a63a','#a4d664']);
 LEAF('pine_leaves','Pine Needles',['#2e6a3e','#22553a','#3c7e4c']);
 LEAF('palm_leaves','Palm Fronds',['#4aa84a','#38903a','#62c25a']);
+D('date_palm_log',{n:'Date Palm Log',solid:false,tool:'axe',h:1.2,log:1,tx:['dpalm']});
+for(const[k,v]of[['date_fronds','f'],['date_fronds_up','u'],['date_fronds_dl','dl'],['date_fronds_dr','dr']])D(k,{n:'Date Palm Fronds',solid:false,h:.12,leaf:1,dfrond:1,tr:.75,noItem:1,tx:['dfrond',v]});
+D('date_cluster',{n:'Date Cluster',solid:false,h:.12,leaf:1,dfrond:1,tr:.75,noItem:1,tx:['dcluster']});
+D('dry_grass',{n:'Dry Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.35,tx:['tallgrass','#cdb46e','#a88f4c']});
+D('dry_fern',{n:'Dry Fern',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.45,tx:['fern','#b0a454','#8c7c3c']});
+// the date palm crown, from the top of the trunk: fronds arch up and out, the long ones droop at the tips, dates hang beneath
+export const DATE_CROWN=[[0,-2,'date_fronds_up'],[0,-1,'date_fronds_up'],[-1,-1,'date_fronds'],[1,-1,'date_fronds'],[-2,-1,'date_fronds_dl'],[2,-1,'date_fronds_dr'],[-1,0,'date_fronds'],[1,0,'date_fronds'],[-2,0,'date_fronds'],[2,0,'date_fronds'],[-3,0,'date_fronds_dl'],[3,0,'date_fronds_dr'],[-3,1,'date_fronds_dl'],[3,1,'date_fronds_dr'],[-4,1,'date_fronds_dl'],[4,1,'date_fronds_dr'],[-4,2,'date_fronds_dl'],[4,2,'date_fronds_dr'],[-1,1,'date_cluster'],[1,1,'date_cluster']];
 LEAF('jungle_leaves','Jungle Leaves',['#2f9a30','#227e26','#44b240']);
 D('cactus',{n:'Cactus',solid:false,h:.4,tool:'axe',tx:['cactus','#4a9a3a','#36802e','#74c45a']});
 // plants (decorations)
@@ -129,7 +136,7 @@ O('desert_saltpeter','Saltpeter Deposit','sandstone',2,'#f2f2ea','#ffffff',{drop
 O('desert_sulfur','Sulfur Deposit','sandstone',2,'#d6c636','#fff070',{drop:'sulfur'});
 D('adobe_bricks',{n:'Adobe Bricks',h:.8,tx:['brick','#b07a50','#8a5a36','#c48c60']});
 D('catacomb_bricks',{n:'Catacomb Bricks',h:1.2,p:2,tx:['brick','#7a6646','#4e3f2a','#8a7452']});
-D('statue_base',{n:'Statue Base',h:2,p:3,tx:['statue','base']});
+D('statue_base',{n:'Statue Base',h:2,p:3,solid:false,tx:['statue','base']});
 D('statue_body',{n:'Statue Body',h:2,p:3,solid:false,tx:['statue','body']});
 D('statue_head',{n:'Statue Head',h:2,p:3,solid:false,tx:['statue','head']});
 D('statue_head_lit',{n:'Statue Head',h:2,p:3,solid:false,noItem:1,drop:'statue_head',light:.35,tx:['statue','headlit']});
@@ -145,8 +152,8 @@ D('swamp_tallgrass',{n:'Swamp Grass',solid:false,h:.03,deco:'floor',noItem:1,dro
 D('cattail',{n:'Cattail',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['cattail']});
 LOG('mangrove_log','Mangrove Log',['#5a3a2a','#42281c','#6a4632']);
 LEAF('mangrove_leaves','Mangrove Leaves',['#3a6a32','#2c5428','#4a7e3e']);
-for(const[t,lc,tc]of[['oak','#4f9a3a','#7a5230'],['birch','#8ac85a','#e8e4da'],['pine','#2e6a3a','#5e4026'],['palm','#4aa84a','#b08a5a'],['jungle','#3f8a2c','#6a5a3a'],['mangrove','#3a6a32','#5a3a2a']])
- D(t+'_sapling',{n:t[0].toUpperCase()+t.slice(1)+' Sapling',solid:false,h:.02,deco:'floor',sapling:t,tx:['sapling',lc,tc]});
+for(const[t,lc,tc]of[['oak','#4f9a3a','#7a5230'],['birch','#8ac85a','#e8e4da'],['pine','#2e6a3a','#5e4026'],['palm','#4aa84a','#b08a5a'],['date_palm','#5a9a40','#8a6a44'],['jungle','#3f8a2c','#6a5a3a'],['mangrove','#3a6a32','#5a3a2a']])
+ D(t+'_sapling',{n:(t[0].toUpperCase()+t.slice(1)).replace('_p',' P')+' Sapling',solid:false,h:.02,deco:'floor',sapling:t,tx:['sapling',lc,tc]});
 D('mangrove_planks',{n:'Mangrove Planks',h:.6,tool:'axe',tx:['plankx','pine','#6e4030','#4e2c20','#80503c','#341c14']});
 // ---- equipment & ocean update (appended: saves keep their block order) ----
 D('wild_hemp',{n:'Wild Hemp',solid:false,h:.05,deco:'floor',noItem:1,tx:['hemp','w']});
@@ -184,7 +191,7 @@ D('apple_leaves',{n:'Apple Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,frui
 D('mango_leaves',{n:'Mango Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,fruit:'mango',tx:['fruitleaf','#3a8a2c','#2c7024','#4ea23a','#f0a020']});
 D('pear_leaves',{n:'Pear Leaves',solid:false,h:.12,leaf:1,tr:.75,noItem:1,fruit:'pear',tx:['fruitleaf','#5aa040','#468430','#70b850','#c8d040']});
 for(const[w,N,a,d,l,g]of WOODS2)D(w+'_planks',{n:N+' Planks',h:.6,tool:'axe',tx:['plankx','birch',a,d,l,g]});
-for(const[t,lc,tc]of[['apple','#4f9a3a','#6e4a30'],['mango','#3a8a2c','#7a6448'],['pear','#5aa040','#6a5a4a']])D(t+'_sapling',{n:t[0].toUpperCase()+t.slice(1)+' Sapling',solid:false,h:.02,deco:'floor',sapling:t,tx:['sapling',lc,tc]});
+for(const[t,lc,tc]of[['apple','#4f9a3a','#6e4a30'],['mango','#3a8a2c','#7a6448'],['pear','#5aa040','#6a5a4a']])D(t+'_sapling',{n:(t[0].toUpperCase()+t.slice(1)).replace('_p',' P')+' Sapling',solid:false,h:.02,deco:'floor',sapling:t,tx:['sapling',lc,tc]});
 for(const[w,N,a,d,l]of WOODS2){D(w+'_door_closed',{n:N+' Door',solid:true,tr:.6,h:.4,tool:'axe',door:1,drop:w+'_door',noItem:1,tx:['door',a,d]});D(w+'_door_open',{n:N+' Door',solid:false,h:.4,tool:'axe',door:2,drop:w+'_door',noItem:1,tx:['door_open',a,d]});
  D(w+'_fence',{n:N+' Fence',h:.6,tool:'axe',tr:1,fence:1,tx:['fence',a,d,l]});D(w+'_platform',{n:N+' Platform',solid:false,plat:1,h:.3,tool:'axe',tx:['platform',a,d]});D(w+'_dock',{n:N+' Dock',h:.6,tool:'axe',tr:.6,dock:1,tx:['dock',a,d,l]})}
 // jungle plants and ponds
@@ -474,7 +481,7 @@ rc('crystal_lamp',1,{amethyst:2,glass:1},'workbench');
 rc('herders_horn',1,{goat_horn:1,leather:1},'workbench');
 // smelting
 rc('glass',1,{sand:2},'furnace');rc('bricks',1,{clay:2},'furnace');rc('cooked_meat',1,{raw_meat:1},'furnace');rc('cooked_goat',1,{goat_meat:1},'furnace');
-for(const l of['oak_log','birch_log','pine_log','palm_log','jungle_log'])rc('charcoal',1,{[l]:1},'furnace');
+for(const l of['oak_log','birch_log','pine_log','palm_log','jungle_log','date_palm_log'])rc('charcoal',1,{[l]:1},'furnace');rc('palm_planks',4,{date_palm_log:1});
 for(const m of['copper','tin','lead','iron','silver','gold'])rc(m+'_ingot',1,{['raw_'+m]:3},'furnace');
 // ore blocks picked up before raw ore existed still smelt
 for(const m of['copper','tin','lead','iron','silver','gold'])rc(m+'_ingot',1,{[m+'_ore']:3},'furnace');

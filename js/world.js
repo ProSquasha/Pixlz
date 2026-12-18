@@ -1,5 +1,5 @@
 // Pixlz — world storage, tile edits, lighting, liquids, save/load
-import {B,BID,SOLID,PLAT,TRANS,EMIT,OPAQUE,CHUNK,WL,BLOCK_KEYS,LEGACY_ORDERS,WETOK} from './data.js';
+import {B,BID,SOLID,PLAT,TRANS,EMIT,OPAQUE,CHUNK,WL,BLOCK_KEYS,LEGACY_ORDERS,WETOK,DATE_CROWN} from './data.js';
 export const LAVA=16;
 export class World{
  constructor(w,h,seed){this.w=w;this.h=h;this.seed=seed;const n=w*h;
@@ -49,7 +49,7 @@ export class World{
     if(top<0||low<0||lowY<=topY)break;
     const src=lq[top]&15,dst=lq[low]&15,mv=Math.min(src,8-dst,4);if(mv<=0)break;
     lq[top]=src-mv;lq[low]=dst+mv;if(!q.includes(low))q.push(low);for(const k of[top,low]){this.qL(k);this.markDirty(k%w,(k/w)|0)}}}}
- canSupport(x,y,id){const b=B[id];if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf||(b.hang&&B[u].hang)}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
+ canSupport(x,y,id){const b=B[id];if(b.sapling==='date_palm')return this.dateSpot(x,y);if(b.crop)return this.get(x,y+1)===BID.farmland;if(b.kelp)return this.solid(x,y+1)||!!B[this.get(x,y+1)].kelp;if(b.deco==='floor')return this.solid(x,y+1);if(b.deco==='ceil'){const u=this.get(x,y-1);return SOLID[u]||B[u].leaf||(b.hang&&B[u].hang)}if(b.deco==='torch')return this.solid(x,y+1)||this.solid(x-1,y)||this.solid(x+1,y)||this.wall(x,y)>0;return true}
  // ---------- liquids ----------
  wake(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!this.inb(x+dx,y+dy))continue;const i=(y+dy)*this.w+x+dx;if(this.lq[i])this.qL(i)}}
  qL(i){if(!this.lqIn[i]){this.lqIn[i]=1;this.lqQ.push(i)}}
@@ -81,7 +81,9 @@ export class World{
  // saplings grow into a full tree once their time comes, if there's room
  growSaplings(){for(const[i,due]of this.saplings){if(due>this.age)continue;const id=this.fg[i],b=B[id];if(!b.sapling){this.saplings.delete(i);continue}const x=i%this.w,y=(i/this.w)|0;
   if(this.growTree(x,y+1,b.sapling))this.saplings.delete(i);else this.saplings.set(i,this.age+3600)}}
- growTree(x,s,type){const T={oak:['oak_log','oak_leaves',6,10],birch:['birch_log','birch_leaves',8,12],pine:['pine_log','pine_leaves',9,15],palm:['palm_log','palm_leaves',8,12],jungle:['jungle_log','jungle_leaves',13,20],mangrove:['mangrove_log','mangrove_leaves',7,10],apple:['apple_log','apple_leaves',5,8],mango:['mango_log','mango_leaves',7,11],pear:['pear_log','pear_leaves',6,9]}[type];if(!T)return false;
+ // date palms take root only in sand right beside water
+ dateSpot(x,y){const g=this.get(x,y+1);if(g!==BID.sand&&g!==BID.shell_sand)return false;for(let dy=0;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const l=this.liq(x+dx,y+dy);if((l&15)&&!(l&LAVA))return true}return false}
+ growTree(x,s,type){const T={oak:['oak_log','oak_leaves',6,10],birch:['birch_log','birch_leaves',8,12],pine:['pine_log','pine_leaves',9,15],palm:['palm_log','palm_leaves',8,12],date_palm:['date_palm_log','date_fronds',5,8],jungle:['jungle_log','jungle_leaves',13,20],mangrove:['mangrove_log','mangrove_leaves',7,10],apple:['apple_log','apple_leaves',5,8],mango:['mango_log','mango_leaves',7,11],pear:['pear_log','pear_leaves',6,9]}[type];if(!T)return false;
   const lg=BID[T[0]],lf=BID[T[1]],h=T[2]+Math.floor(Math.random()*(T[3]-T[2]+1));for(let k=2;k<=h+2;k++){const id=this.get(x,s-k);if(SOLID[id]||B[id].log)return false}
   this.set(x,s-1,0);for(let k=1;k<=h;k++)this.set(x,s-k,lg);const ty=s-h,leaf=(X,Y)=>{if(!this.get(X,Y))this.set(X,Y,lf)};
   if(type==='oak'||type==='apple'){for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy*1.4<10+Math.random()*3)leaf(x+dx,ty+dy)}
@@ -89,6 +91,7 @@ export class World{
   else if(type==='mango'){for(let dy=-3;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/24+dy*dy/7<1)leaf(x+dx,ty+dy)}
   else if(type==='birch'){for(let dy=-4;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx/5+dy*dy/14<1)leaf(x+dx,ty+dy)}
   else if(type==='pine'){for(let k=0;k<Math.floor(h*.75);k++){const w=Math.floor(k/2.2)+(k%3===2?0:1);for(let dx=-w;dx<=w;dx++)leaf(x+dx,ty-1+k)}leaf(x,ty-2)}
+  else if(type==='date_palm'){for(const[dx,dy,k]of DATE_CROWN)if(!this.get(x+dx,ty+dy))this.set(x+dx,ty+dy,BID[k])}
   else if(type==='palm'){leaf(x,ty-1);for(const d of[-1,1])for(let k=1;k<=4;k++){leaf(x+d*k,ty-1+(k>2?1:0));if(k>=3)leaf(x+d*k,ty+(k>2?1:0))}}
   else if(type==='mangrove'){this.set(x,s-1,0);for(const d of[-1,1]){if(!this.get(x+2*d,s-1))this.set(x+2*d,s-1,lg);if(!this.get(x+d,s-2))this.set(x+d,s-2,lg)}for(let dy=-2;dy<=1;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/28+dy*dy/4.5<1)leaf(x+dx,ty+dy)}
   else{for(let dy=-4;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/30+dy*dy/9<1)leaf(x+dx,ty+dy)}

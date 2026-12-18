@@ -157,6 +157,14 @@ const DET={
   if(st===0){px(c,x,y,'#5a5456',5,11,6,1);px(c,x,y,'#8a8486',7,10,2,1);return}
   if(st===1){for(const[ex,ey,col]of[[5,11,'#ff6a1a'],[8,12,'#ffa030'],[10,11,'#ff4a10'],[7,10,'#ff8a20']])px(c,x,y,col,ex,ey,1,1);return}
   const tall=st===3;px(c,x,y,'#ff5a14',4,tall?5:8,8,tall?7:4);px(c,x,y,'#ff8a20',5,tall?3:7,6,tall?8:5);px(c,x,y,'#ffc040',6,tall?5:8,4,tall?6:3);px(c,x,y,'#fff0a0',7,tall?8:10,2,tall?3:1);if(tall){px(c,x,y,'#ff8a20',3,8,1,3);px(c,x,y,'#ff8a20',12,7,1,3);px(c,x,y,'#ffc040',8,1,1,2)}},
+ dpalm:(c,o,x,y)=>{px(c,x,y,'#7e6040',0,0,16,16);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const a=(X+Y)%4===0,b=(X-Y+32)%4===0;if(a||b)px(c,x,y,a&&b?'#4a3622':'#5e4630',X,Y,1,1)}
+  for(let Y=0;Y<16;Y+=4){px(c,x,y,'#9e7c52',1,Y+1,1,2);px(c,x,y,'#9e7c52',9,Y+3,1,1);px(c,x,y,'#3e2e1e',14,Y+2,1,2)}px(c,x,y,'#a88a5e',2,0,1,16);px(c,x,y,'#4a3828',0,0,1,16);px(c,x,y,'#4a3828',15,0,1,16)},
+ dfrond:(c,o,x,y)=>{const v=o[0],G1='#4e9a3c',G2='#3a7c30',G3='#6cb84e',R='#5a7a34';
+  const leaflet=(X,Y,dx,dy,col,n)=>{for(let k=0;k<n;k++){const A=X+dx*k,B2=Y+dy*k;if(A>=0&&A<16&&B2>=0&&B2<16)px(c,x,y,col,A,B2,1,1)}};
+  if(v==='f'){for(let X=0;X<16;X++){const Y=6+(X>3&&X<12?0:1);px(c,x,y,R,X,Y,1,1);const o=X<8?-1:1;leaflet(X,Y-1,o,-1,X%2?G1:G3,3+(X%3===0?1:0));leaflet(X,Y+1,o,1,X%2?G2:G1,5+(X%2));if(X%2)leaflet(X,Y+1,0,1,G2,3)}}
+  else if(v==='u'){for(let Y=0;Y<16;Y++){const X=7+(Y>9?1:0);px(c,x,y,R,X,Y,1,1);leaflet(X-1,Y,-1,-1,Y%2?G2:G3,3+(Y%3===0?1:0));leaflet(X+1,Y,1,-1,Y%2?G1:G3,3+(Y%3===1?1:0))}}
+  else{const s=v==='dl'?-1:1;for(let k=0;k<16;k++){const X=8+s*Math.round(k*.3)-s*2,Y=k;if(X>=0&&X<16)px(c,x,y,R,X,Y,1,1);leaflet(X+s,Y,s,1,k%2?G1:G3,4);leaflet(X-s,Y,-s,1,k%2?G2:G1,4)}}},
+ dcluster:(c,o,x,y)=>{px(c,x,y,'#b08a3a',7,0,2,5);for(const[X,Y]of[[5,4],[8,4],[11,5],[4,7],[7,7],[10,8],[6,10],[9,11],[5,13],[8,14]]){px(c,x,y,'#8a3a1e',X,Y,3,3);px(c,x,y,'#c25a2a',X,Y,2,2);px(c,x,y,'#e88a4a',X,Y,1,1)}},
  tall2:(c,o,x,y)=>{const t=o[0],up=o[1];
   if(t==='cattail'){const S=[[4,9],[8,13],[11,6]],G=[[2,-1],[6,1],[13,1]];
    if(!up){for(const[bx]of S)px(c,x,y,'#4a7a3a',bx,0,1,16);for(const[bx,d]of G)for(let k=0;k<16;k++)px(c,x,y,'#3e6a32',bx+(k>11?d:0),15-k,1,1);return}

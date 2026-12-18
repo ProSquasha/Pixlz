@@ -264,7 +264,7 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
   // ripe crops give back enough seed to grow the farm: 2-3 for most, 1-2 for hemp
   const sd=b.crop.t==='hemp'?r(1,2):r(2,3);if(b.crop.t==='wheat')out.push(['wheat',r(2,4)],['wheat_seeds',sd]);else out.push([b.crop.t,r(2,3)],[b.crop.t+'_seeds',sd]);return out}
  if(id===BID.fossil){out.push(['bone',1+Math.floor(Math.random()*3)]);const q=Math.random();if(q<.03)out.push(['diamond',1]);else if(q<.15)out.push(['amber',1]);return out}
- if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.palm_leaves&&Math.random()<.22)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
+ if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.date_cluster){out.push(['dates',2+Math.floor(Math.random()*2)]);return out}if(b.dfrond&&Math.random()<.08)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
  if(IT[b.k])out.push([b.k,1]);return out}
 export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;
@@ -287,7 +287,7 @@ function place(p,s,it,tx,ty){const W=G.world;
  const id=it.place,b=B[id];
  const adj=W.get(tx-1,ty)||W.get(tx+1,ty)||W.get(tx,ty-1)||W.get(tx,ty+1)||W.wall(tx,ty)||(W.liq(tx,ty)&15)||(b.dock&&(W.liq(tx,ty+1)&15));if(!adj)return false;
  if(b.dock&&!(W.liq(tx,ty)&15)&&!(W.liq(tx,ty+1)&15)&&!SOLID[W.get(tx,ty+1)]&&!W.get(tx-1,ty)&&!W.get(tx+1,ty))return false;
- if(!W.canSupport(tx,ty,id))return false;
+ if(!W.canSupport(tx,ty,id)){if(B[id].sapling==='date_palm')msg('Date palms only take root in sand right beside water','#e8c890');return false}
  if(b.solid&&overlapsEnt({x:tx*TS,y:ty*TS,w:TS,h:TS}))return false;
  if(cur)breakBlock(tx,ty,false);
  W.set(tx,ty,id);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(id===BID.campfire&&G.onPlaceCamp)G.onPlaceCamp(ty*W.w+tx);if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
@@ -327,13 +327,13 @@ function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.
 const FISHFOOD=k=>(IT[k]&&IT[k].type==='seed')||RAWMEAT.has(k)||k.startsWith('raw_')||k.endsWith('_fillet')&&!k.startsWith('cooked_');
 function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.breedCD--;if(m.baby>0){m.baby--;if(m.baby%600===0&&m.size<1)m.size=Math.min(1,m.size+.05)}
  // food dropped in the water nearby: swim over and eat it
- if(m.t%20===0&&!m.food&&!(m.love>0)&&!(m.breedCD>0)&&!m.baby){let best=10*TS;for(const f of G.drops){if(!FISHFOOD(f.k))continue;if(!isWater(W,Math.floor((f.x+4)/TS),Math.floor((f.y+4)/TS)))continue;const dd=Math.hypot(f.x+4-mx,f.y+4-my);if(dd<best){best=dd;m.food=f}}}
+ if(m.t%20===0&&!m.food&&!(m.love>0)&&!(m.breedCD>0)&&!m.baby){let best=10*TS;for(const f of G.drops){if(d.fry?f.k!=='dates':!FISHFOOD(f.k))continue;if(!isWater(W,Math.floor((f.x+4)/TS),Math.floor((f.y+4)/TS)))continue;const dd=Math.hypot(f.x+4-mx,f.y+4-my);if(dd<best){best=dd;m.food=f}}}
  const f=m.food;if(f){if(!G.drops.includes(f)){m.food=null}else{const dx=f.x+4-mx,dy=f.y+4-my,l=Math.hypot(dx,dy)||1;m.vx+=(dx/l*d.spd*1.2-m.vx)*.1;m.vy+=(dy/l*d.spd*1.2-m.vy)*.1;
   if(l<10){f.n--;if(f.n<=0)G.drops.splice(G.drops.indexOf(f),1);m.food=null;sfx('plop');if(m.hp<m.maxHp)m.hp=Math.min(m.maxHp,m.hp+Math.max(1,Math.round(m.maxHp*.3)));if(!(m.breedCD>0)&&!m.baby){m.love=1800;for(let i=0;i<4;i++)G.parts.push({x:mx,y:my-4,vx:(Math.random()-.5),vy:-.6,c:'#ff6a8a',life:30,g:0})}}}}
  // two fed fish of the same kind close together may have young: sometimes in colours never seen in the wild
  if(m.love>0&&m.t%20===0){const mate=G.mobs.find(o=>o!==m&&o.type===m.type&&o.tame&&o.love>0&&!o.dead&&!(o.breedCD>0)&&!o.baby&&Math.hypot(o.x-m.x,o.y-m.y)<4*TS);
-  if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
-    c.v=Math.random()<.15?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}
+  if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=d.fry?2400:6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
+    c.v=Math.random()<(d.fry?.4:.15)?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}
    for(let i=0;i<10;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0});msg(`Your ${d.n.toLowerCase()} had young!`,'#ff9ab0')}}
  if(!f)return false;const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,Math.floor(my/TS)))m.vx*=-.5;if(!isWater(W,Math.floor(mx/TS),ny))m.vy*=-.5;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return true}
 // scoop a landed fish (or one of your own from the water) into a bucket
@@ -540,13 +540,13 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
 export function jarCatch(p,mw){const s=p.inv[p.sel];if(!s||s.k!=='jar')return false;
  for(const m of G.mobs){if(m.dead||!(m.type==='small_fry'||m.type==='fairy'))continue;if(mw.x<m.x-12||mw.x>m.x+m.w+12||mw.y<m.y-12||mw.y>m.y+m.h+12)continue;
   if(Math.hypot(m.x+m.w/2-(p.x+p.w/2),m.y+m.h/2-(p.y+p.h/2))>5*TS){msg('Get closer to catch it','#ccc');return true}
-  const out=m.type==='fairy'?'fairy_jar_'+['blue','green','yellow','pink'][m.var||0]:'fish_jar';
-  netTake(m,()=>{if(!countItem(p,'jar'))return;removeItem(p,'jar',1);const left=addItem(p,out,1);if(left)dropItem(p.x+6,p.y+10,out,left);sfx('pickup');msg(`Caught it! You got a ${IT[out].n}`,'#9fe0ff')});for(let i=0;i<6;i++)G.parts.push({x:m.x+m.w/2,y:m.y+m.h/2,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#e8f6ff',life:20,g:0});return true}
+  const out=m.type==='fairy'?'fairy_jar_'+['blue','green','yellow','pink'][m.var||0]:'fish_jar',fx=m.type==='small_fry'&&(m.v||m.tame)?{v:m.v||0,size:+(m.size||1).toFixed(2)}:null;
+  netTake(m,()=>{if(!countItem(p,'jar'))return;removeItem(p,'jar',1);const left=fx?addItem(p,out,1,fx):addItem(p,out,1);if(left)dropItem(p.x+6,p.y+10,out,left);sfx('pickup');msg(`Caught it! You got a ${IT[out].n}`,'#9fe0ff')});for(let i=0;i<6;i++)G.parts.push({x:m.x+m.w/2,y:m.y+m.h/2,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,c:'#e8f6ff',life:20,g:0});return true}
  return false}
 export function jarPlace(p,tx,ty){const s=p.inv[p.sel];if(!s||!IT[s.k]||!B[IT[s.k].place]||!B[IT[s.k].place].jar)return false;if(!inReach(p,tx,ty))return false;return place(p,s,IT[s.k],tx,ty)}
 export function jarRelease(p,mw){const s=p.inv[p.sel];const b=s&&IT[s.k]&&B[IT[s.k].place];if(!b||!b.jar)return false;const W=G.world;
  if(b.jar==='small_fry'){let spot=null;for(let r=0;r<=5&&!spot;r++)for(let dy=-r;dy<=r&&!spot;dy++)for(let dx=-r;dx<=r;dx++){const x=Math.floor(mw.x/TS)+dx,y=Math.floor(mw.y/TS)+dy;if((W.liq(x,y)&15)&&!(W.liq(x,y)&LAVA)&&!W.get(x,y)){spot=[x,y];break}}
-  if(!spot){msg('Release the fish into water','#ccc');return true}spawnMob('small_fry',spot[0]*TS+4,spot[1]*TS+6)}
+  if(!spot){msg('Release the fish into water','#ccc');return true}const o={type:'small_fry',x:spot[0]*TS+4,y:spot[1]*TS+6,v:s.v||0,size:s.size||.8,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};if(G.net&&G.net.client)G.net.send(Object.assign({t:'fishput'},o));else putFish(o)}
  else{const f=spawnMob('fairy',p.x+p.face*14,p.y-6);f.var=['blue','green','yellow','pink'].indexOf(s.k.replace('fairy_jar_',''));f.vy=-1}
  use1(p,s);const left=addItem(p,'jar',1);if(left)dropItem(p.x+6,p.y+10,'jar',left);sfx('chirp');msg('Released!','#9fe0ff');return true}
 export function interactMob(p,mw){const s=p.inv[p.sel];if(goatClick(p,mw,s))return true;for(const m of G.mobs){if(m.dead||!m.tame)continue;if(mw.x<m.x-6||mw.x>m.x+m.w+6||mw.y<m.y-8||mw.y>m.y+m.h+6)continue;if(Math.hypot(m.x-p.x,m.y-p.y)>7*TS)continue;
