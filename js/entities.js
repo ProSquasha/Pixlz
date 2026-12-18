@@ -337,6 +337,8 @@ function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.
 // ---------- fish you keep: scooped in buckets, fed, and bred ----------
 // what each kind of fish will eat (and breed on): pond fish take seeds, berries, jerky or raw meat; sea fish only raw meat;
 // nibblers and longeyes only lumi fruit; small fry only dates; strikers eat nothing dropped in, only a live nibbler
+// glow-fish colour mixing (0 orange, 1 red, 2 yellow, 3 green, 4 blue, 5 purple, 6 pink, 7 white)
+const FISHMIX={'1-2':0,'2-4':3,'1-4':5,'1-5':6,'2-5':7,'3-6':7};
 const OCEANF=new Set(['cod','seabass','tuna','swordfish']),UGF=new Set(['nibbler','longeye']),UGFISH=new Set(['nibbler','longeye','striker']);
 function fishEats(m,k){const t=m.type;if(m.d.fry)return k==='dates';if(t==='striker')return false;if(UGF.has(t))return k==='lumi_fruit';const raw=RAWMEAT.has(k)||RAWFISH.has(k);if(OCEANF.has(t))return raw;
  return raw||(IT[k]&&IT[k].type==='seed')||k==='berries'||(k.endsWith('jerky')&&!!IT[k])}
@@ -348,7 +350,10 @@ function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.b
  // two fed fish of the same kind close together may have young: sometimes in colours never seen in the wild
  if(m.love>0&&m.t%20===0){const mate=G.mobs.find(o=>o!==m&&o.type===m.type&&o.tame&&o.love>0&&!o.dead&&!(o.breedCD>0)&&!o.baby&&Math.hypot(o.x-m.x,o.y-m.y)<4*TS);
   if(mate){m.love=mate.love=0;m.breedCD=mate.breedCD=d.fry?2400:6000;const n=1+(Math.random()<.35?1:0);for(let k=0;k<n;k++){const c=spawnMob(m.type,(m.x+mate.x)/2,(m.y+mate.y)/2);c.tame=true;c.owner=m.owner;c.baby=9000;if(m.fl||mate.fl){c.fl=m.fl||mate.fl;c.gc=UGFLAV[c.fl]&&UGFLAV[c.fl].g;c._ugt=1}c.size=.5;c.hp=c.maxHp=Math.max(2,Math.round(c.hp*.5));
-    if(UGFISH.has(m.type)){const top=Math.max(m.v|0,mate.v|0),r=Math.random();c.v=r<.03?Math.min(7,top+2):r<.15?Math.min(7,top+1):(Math.random()<.5?m.v|0:mate.v|0);if(c.v>top)msg(`A rare ${UGVAR[c.v].n}-glow ${d.n.toLowerCase()} hatched!`,'#ffd070')}
+    if(UGFISH.has(m.type)){const a=m.v|0,b=mate.v|0,mix=a===b?-1:(FISHMIX[Math.min(a,b)+'-'+Math.max(a,b)]??-1),top=Math.max(a,b);
+     // the young mix their parents' colours like paint some of the time; white is a long shot even from the right pair
+     if(mix>=0&&Math.random()<(mix===7?.1:.4))c.v=mix;else if(Math.random()<.04)c.v=Math.min(7,top+1);else c.v=Math.random()<.5?a:b;
+     if(c.v!==a&&c.v!==b)msg(`A ${c.v>=5?'rare ':''}${UGVAR[c.v].n}-glow ${d.n.toLowerCase()} hatched!`,'#ffd070')}
     else{c.v=Math.random()<(d.fry?.4:.15)?1+Math.floor(Math.random()*3):(Math.random()<.5?m.v||0:mate.v||0);if(c.v&&c.v!==m.v&&c.v!==mate.v)msg(`A rare ${d.n.toLowerCase()} hatched!`,'#ffd070')}}
    for(let i=0;i<10;i++)G.parts.push({x:mx,y:my,vx:(Math.random()-.5)*2,vy:-Math.random()*1.5,c:'#ff6a8a',life:40,g:0});msg(`Your ${d.n.toLowerCase()} had young!`,'#ff9ab0')}}
  if(!f)return false;const nx=Math.floor((mx+m.vx*6+Math.sign(m.vx)*m.w/2)/TS),ny=Math.floor((my+m.vy*6)/TS);if(!isWater(W,nx,Math.floor(my/TS)))m.vx*=-.5;if(!isWater(W,Math.floor(mx/TS),ny))m.vy*=-.5;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);m.x+=m.vx;m.y+=m.vy;return true}
@@ -635,7 +640,7 @@ function slimeWeather(m,W,mx,my){const t=m.type;m.docile=false;if(t!=='slime'&&t
  if(m.t%(m.d.desert?6:9)===0){if(m.d.desert)steam(mx,m.y,1);else G.parts.push({x:mx+(Math.random()<.5?-4:4),y:m.y+4,vx:(Math.random()-.5)*.3,vy:.4,c:m.d.col,life:30,g:.12})}
  return true}
 export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math.abs(p.vx)<.08&&p.ground&&!p.dead)?(G.pStill||0)+1:0;if(!G.net||G.net.host){if(G.tick%90===0)trySpawnBird();if(G.tick%100===50)trySpawnFish()}
- for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead||!isFinite(m.x)||!isFinite(m.y)){G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;if(m.foe){if(m.foe.dead||G.tick>m.foeT||!G.mobs.includes(m.foe)||m.tame)m.foe=null;else if(!m.d.passive&&m.d.dmg>0&&!NOFOE.has(m.d.ai))p=m.foe}G._tgt=p===P0?null:p;m.t++;if(m.inv0>0&&m.d)m.inv0--;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
+ for(let i=G.mobs.length-1;i>=0;i--){const m=G.mobs[i];if(m.dead||!isFinite(m.x)||!isFinite(m.y)){if(m.dead&&G.bleedGone)G.bleedGone(m);G.mobs.splice(i,1);continue}if(m.ghost)continue;p=(G.pickTarget&&G.pickTarget(m))||P0;if(m.foe){if(m.foe.dead||G.tick>m.foeT||!G.mobs.includes(m.foe)||m.tame)m.foe=null;else if(!m.d.passive&&m.d.dmg>0&&!NOFOE.has(m.d.ai))p=m.foe}G._tgt=p===P0?null:p;m.t++;if(m.inv0>0&&m.d)m.inv0--;if(m.flash>0)m.flash--;if(m.cd>0)m.cd--;
   const px=p.x+p.w/2,py=p.y+p.h/2,mx=m.x+m.w/2,my=m.y+m.h/2,dx=px-mx,dy=py-my,dist=Math.hypot(dx,dy);
   if(dist>120*TS&&!m.tame&&!(m.type==='missing'&&m.state==='chase')){G.mobs.splice(i,1);continue}
   const calm=m.type==='sentinel'&&!m.provoked&&celestialGear(p);const target=!p.dead&&!p.noclip&&m.aggro&&dist<34*TS&&!calm&&aware(m,dist,mx,my,px,py);const ai=m.d.ai,dir=Math.abs(dx)<10?(m.face||1):Math.sign(dx)||1,under=target&&Math.abs(dx)<10;// straight above or below its target: no twitching side to side

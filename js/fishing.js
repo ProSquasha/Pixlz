@@ -26,7 +26,8 @@ export function updateFishing(){const p=G.player,F=p&&p.fishing,W=G.world;if(!F)
   else if(W.solid(tx,ty)||Math.hypot(F.x-t.x,F.y-t.y)>18*TS){F.st='ground';F.vx=F.vy=0}}
  else if(F.st==='wait'||F.st==='bite'){const lw=W.liq(F.tx,F.ty);if(!isWater(W,F.tx,F.ty)){stop(p);return}F.bob=Math.sin(F.t*.08)*1;
   if(Math.hypot(F.x-t.x,F.y-t.y)>22*TS){stop(p,'The line went slack');return}
-  if(!F.lured&&F.t%30===0){let best=9*TS;for(const m of G.mobs){if(!m.d.fish||m.d.fry||m.hooked||m.dead||m.landed||m.cd>0||m.lure||m.tame)continue;const d2=Math.hypot(m.x+m.w/2-F.x,m.y-F.y);if(d2<best){best=d2;F.lured=m}}if(F.lured){F.lured.lure=F;F.biteT=150+Math.floor(Math.random()*330);if(G.netClaim)G.netClaim(F.lured)}}
+  // depth counts for less than distance across, so fish lurking on the bottom of a deep pool still come up for the bait
+  if(!F.lured&&F.t%30===0){let best=9*TS;for(const m of G.mobs){if(!m.d.fish||m.d.fry||m.hooked||m.dead||m.landed||m.cd>0||m.lure||m.tame)continue;const d2=Math.hypot(m.x+m.w/2-F.x,(m.y-F.y)*.4);if(d2<best){best=d2;F.lured=m}}if(F.lured){F.lured.lure=F;F.biteT=150+Math.floor(Math.random()*330);if(G.netClaim)G.netClaim(F.lured)}}
   if(F.lured){const m=F.lured;if(m.dead||!G.mobs.includes(m)){F.lured=null;F.st='wait';return}
    if(F.st==='wait'&&--F.biteT<=0){F.st='bite';F.win=m.d.wary?32:55;sfx('plop');for(let i=0;i<6;i++)G.parts.push({x:F.x,y:F.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,c:'rgba(190,220,255,.9)',life:18,g:.15})}
    else if(F.st==='bite'&&--F.win<=0){m.lure=null;m.cd=420;F.lured=null;F.st='wait';msg('It got away... wait for another bite','#cfd8e8')}}}

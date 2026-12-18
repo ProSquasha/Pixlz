@@ -10,6 +10,7 @@ import {drawBackdrop} from './backdrop.js';
 import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
 import {drawFishing} from './fishing.js';
 import {drawFireOverlays} from './fire.js';
+import {bloodTick,drawBlood} from './blood.js';
 // plants and leaves are drawn every frame so they can sway in the wind
 const DYN=new Uint8Array(1024);for(const b of B)if(b.deco==='floor'||b.leaf)DYN[b.id]=1;
 const chunks=new Map();let lightCv=null,lightCx=null,lightImg=null,lightVer=-1;const LUT=new Uint8Array(256);for(let i=0;i<256;i++)LUT[i]=Math.round(255*(1-Math.pow(i/255,.75)));
@@ -70,7 +71,8 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  for(const d of G.drops){const ic=itemIcon(d.k),ch=IT[d.k]&&IT[d.k].chroma;if(ch)ctx.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12);if(ch)ctx.filter='none'}
  // a stolen snack, clutched in a gull's feet (or under it while it eats)
  for(const m of G.mobs){if(!m.loot||m.dead||!IT[m.loot])continue;const ic=itemIcon(m.loot),f=m.st==='feast';ctx.drawImage(ic,m.x+m.w/2-5+(f?m.face*4:0),m.y+m.h-(f?7:3),10,10)}
- // mobs
+ // blood on the ground and walls, then mobs
+ bloodTick();drawBlood(ctx,tx0,ty0,tx1,ty1,false);
  for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
  drawChuteFade(ctx);if(!p.dead){if(p.mount){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.mount.y+8)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
  for(const r of G.remotes||[]){if(r.dead)continue;drawPlayer(ctx,r,null);ctx.font='bold 9px sans-serif';ctx.textAlign='center';const nm=r.name||'Friend',tw=ctx.measureText(nm).width+6;ctx.fillStyle='rgba(10,8,20,.65)';ctx.fillRect(Math.round(r.x+6-tw/2),Math.round(r.y-15),tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(nm,Math.round(r.x+6),Math.round(r.y-6));ctx.textAlign='left'}
@@ -115,6 +117,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  ugGlow(ctx);
  // gunshots glow through the dark
  for(const q of G.proj)if(q.t==='ball')drawBall(ctx,q);
+ drawBlood(ctx,tx0,ty0,tx1,ty1,true);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  }catch(e){console.error(e)}finally{ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
  drawBolt(ctx);drawCaveDrips(ctx);
