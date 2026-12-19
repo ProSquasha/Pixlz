@@ -4,7 +4,7 @@ import {B,BID as K,WID,LOOT,SOLID,WETOK,DATE_CROWN} from './data.js';
 import {makeNoise,mulberry32,clamp} from './util.js';
 import {genUndergrowth,ugAt} from './ugen.js';
 import {genMineshafts} from './mgen.js';
-export const BIONAME=['Ocean','Plains','Forest','Desert','Tundra','Jungle','Mountains','Swamp'];
+export const BIONAME=['Shore','Plains','Forest','Desert','Tundra','Jungle','Mountains','Swamp'];
 export const SIZES={small:[7200,900],medium:[12000,1200],large:[18000,1600]};
 const yieldUI=()=>new Promise(r=>setTimeout(r,0));
 

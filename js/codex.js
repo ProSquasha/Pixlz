@@ -26,7 +26,7 @@ export function catOf(k){const it=IT[k];if(!it)return'materials';const t=it.type
 // a recipe unlocks once every ingredient has been held at least once
 let known=null;
 function knownSet(){if(!G.stats)G.stats={kills:0};if(!G.stats.known)return null;if(!known||known._src!==G.stats.known){known=new Set(G.stats.known);known._src=G.stats.known}return known}
-function has(k){const K=knownSet();if(!K)return false;if(k==='oak_planks')return K.has('planks');if(k==='planks')return[...K].some(x=>IT[x]&&IT[x].plank)||K.has('planks');if(k==='WATER')return[...K].some(x=>IT[x]&&IT[x].type==='bucket'&&/water/.test(x));return K.has(k)}
+function has(k){const K=knownSet();if(!K)return false;if(k==='oak_planks')return K.has('planks');if(k==='planks')return[...K].some(x=>IT[x]&&IT[x].plank)||K.has('planks');if(k==='LOGS')return[...K].some(x=>x.endsWith('_log'));if(k==='WATER')return[...K].some(x=>IT[x]&&IT[x].type==='bucket'&&/water/.test(x));return K.has(k)}
 export const isKnownItem=has;
 export function recipeUnlocked(r){for(const k in r.inp)if(!has(k))return false;return true}
 function countUnlocked(){let n=0;for(const r of R)if(recipeUnlocked(r))n++;return n}
@@ -84,7 +84,7 @@ const LORE={
  mummy:['Desert ruins and catacombs','The kings and priests of the desert, wrapped and buried with their treasure. Disturb a cursed chest and they rise to take it back.'],
  shark:['Open ocean','The ocean\'s great hunter. Sharks circle swimmers from below and strike without warning, though they are rarer than the old sailors claim.'],
  castaway:['Shipwrecks, ocean','Sailors lost with their ships, still drifting near the wrecks they went down with. Their eyes glow red in the deep water, and they guard the cargo they never delivered.'],
- jellyfish:['Ocean','Drifting bells of pink, blue or orange that rise and sink with their own slow pulse. They never chase you, but brush against one and you will feel the sting.'],
+ jellyfish:['Shore','Drifting bells of pink, blue or orange that rise and sink with their own slow pulse. They never chase you, but brush against one and you will feel the sting.'],
  sparrow:['Forests and plains','A small brown songbird that flits between the treetops in loose flocks.'],
  cardinal:['Forests','Bright red and easy to spot, the cardinal\'s whistle carries across the woods at dawn.'],
  blue_jay:['Forests','A loud, clever blue bird that scolds anything that comes near its trees.'],
@@ -96,7 +96,7 @@ const LORE={
  toucan:['Jungles','Its huge, colourful bill is lighter than it looks. Toucans hop between the jungle branches looking for fruit.'],
  macaw:['Jungles','Brilliant red, blue or green, macaws are the loudest birds in the jungle and can be tamed with patience.'],
  seagull:['Ocean coasts and beaches','Noisy white seabirds that glide over the waves and land on the beach to strut about and peck at the sand for anything edible.'],
- osprey:['Ocean','A fish hawk with a white head and dark wings. It watches from high above and plunges to snatch fish swimming near the surface. Offer it raw fish and, with patience, it will trust you and defend you in a fight.'],
+ osprey:['Shore','A fish hawk with a white head and dark wings. It watches from high above and plunges to snatch fish swimming near the surface. Offer it raw fish and, with patience, it will trust you and defend you in a fight.'],
  hawk:['Plains and deserts','A keen-eyed raptor that dives on rabbits from high above. A tamed hawk will follow you around and perch on command.'],
  cockatoo:['Jungles','A crested white parrot that raises its yellow crown when it is excited or alarmed.'],
  red_fox:['Forests and plains','A clever russet hunter. Feed one berries or meat and it may follow you home. Two tame foxes can raise kits.'],
@@ -110,10 +110,31 @@ const LORE={
  crappie:['Plains lakes','A flat, silvery panfish that gathers around sunken branches.'],
  piranha:['Jungle rivers','Small, fearless and full of teeth. Piranhas will bite a swimmer, so it is best to fish for them from the bank.'],
  catfish:['Jungle and swamp waters','A whiskered bottom-dweller that grows huge in muddy water.'],
- cod:['Ocean','A common ocean fish found in great numbers along the coasts. Kept cod feed and breed on raw meat or raw fish.'],
- seabass:['Ocean','A prized ocean fish with firm white flesh. Kept sea bass feed and breed on raw meat or raw fish.'],
+ cod:['Shore','A common ocean fish found in great numbers along the coasts. Kept cod feed and breed on raw meat or raw fish.'],
+ seabass:['Shore','A prized ocean fish with firm white flesh. Kept sea bass feed and breed on raw meat or raw fish.'],
  tuna:['Deep ocean','Fast, powerful and heavy. Landing a tuna takes a steady hand and a strong line.'],
  swordfish:['Deep ocean','The rarest catch in the sea. Its long bill can be forged into a blade.'],
+ flounder:['Sand Flats and Seagrass Meadows','A flat fish that lies on the sand, both eyes on its upper side, all but invisible until it bolts.'],
+ blue_crab:['The Shallows and Sand Flats','A quick blue crab with sharp pinchers. It scuttles off sideways when anything comes near.'],
+ hermit_crab:['Islands, the Shallows and Sand Flats','A small crab living in a borrowed shell, which it trades up for a bigger one as it grows.'],
+ conch:['Sand Flats and Seagrass Meadows','A slow sea snail in a heavy pink-lipped shell. It grazes the seagrass and never hurries.'],
+ stingray:['Sand Flats and the Shallows','A flat ray that glides low over the sand. Harmless if left alone, but step on one and its barbed tail strikes.'],
+ nurse_shark:['Sand Flats and the Shallows','A sleepy brown shark that rests on the bottom by day. Leave it in peace; provoked, it bites and holds on.'],
+ iguana:['Islands','A green lizard that basks on the warm sand and scrubby grass of the islands, and bolts for cover if disturbed.'],
+ frigatebird:['Islands','A black seabird with long, angled wings and a red throat pouch, soaring high over the islands.'],
+ tropicbird:['Islands','A white seabird with two long tail streamers, nesting on the islands far out at sea.'],
+ sardine:['The Ocean, sunlit waters','Small silver fish that travel in tight, flashing schools. Where you see one, there are a dozen more.'],
+ mackerel:['The Ocean, sunlit waters','Fast, striped and always hungry. Mackerel hunt in the open water above the kelp and the hills.'],
+ reef_wrasse:['The Shallows','A small, brightly banded fish that darts in and out of the coral.'],
+ parrotfish:['The Shallows and Seagrass Meadows','A plump, beaked reef fish that grazes the coral. Much of the white sand in the Shallows passed through a parrotfish first.'],
+ lanternfish:['The Ocean, twilight zone','Tiny fish dotted with blue lights. They rise toward the surface at night and sink back into the dim water by day.'],
+ hatchetfish:['The Ocean, twilight zone','A flat, mirror-sided fish whose glowing belly hides its shadow from the hunters below.'],
+ anglerfish:['The Ocean, midnight zone','A lure of green light dangles over a mouth full of needles. In the black water, anything that swims toward a light is food.'],
+ krill:['Open Sea','Vast clouds of tiny pink shrimp drifting in the open water. Blades pass straight through them: scoop them up with a bucket instead. Nearly everything in the sea eats them, the great whales most of all.'],
+ whale:['Open Sea and Sargasso Drift','The largest creature in the sea, often with a calf at its side. Great whales cruise far below, rise to blow at the surface, and dive again. Nothing you carry can harm one.'],
+ great_white:['Open Sea and Stone Hills','The terror of the open water. A great white hunts swimmers, and will ram the hull of a ship passing over it.'],
+ sea_turtle:['The Shallows, Seagrass Meadows and Sargasso Drift','An old, patient swimmer that grazes the seagrass and paddles up for air now and then.'],
+ crab:['Island beaches and the shallow seafloor','A small red crab that scuttles sideways and pinches if cornered. Its meat is good cooked.'],
  small_fry:['Desert oases and shallow pools','Tiny fish, caught with a jar. Release one into water and it is yours: feed it dates and two will have young, more often than other fish and often in rare colours.'],
  nibbler:['Undergrowth pools','A small orange fish that glows softly in the murky water. Nibblers gather in loose shoals and make easy prey for strikers. Wild ones glow the colour of their hall: orange, red, yellow, green or blue. Kept fish feed and breed on lumi fruit. Their young mix their parents\' colours the way paint does: red and yellow make orange, yellow and blue make green. Purple, pink and, rarest of all, white only ever come from mixing, and a few pairs of opposite colours are said to cancel out into white.'],
  longeye:['Undergrowth pools','A long, gar-like fish with a single stretched eye along its head. It sees a swimmer coming from far off and is quick to spit out a hook. Kept longeyes feed and breed on lumi fruit, and can glow in the same rare colours as nibblers.'],
@@ -177,7 +198,15 @@ const FLORA=[
  ['glowcap','Giant Glowcap','plant',['glowcap','glowcap_stem'],'The Undergrowth','A towering mushroom with a pale stem and a wide violet cap freckled with glowing spots. You can stand on the cap.'],
  ['hanging_roots','Hanging Roots','plant',['hanging_roots','root_bulb'],'The Undergrowth','Roots that dangle from the Undergrowth ceiling, some ending in a glowing bulb.'],
  ['spore_puff','Spore Puff','plant',['spore_puff'],'The Undergrowth','A cluster of glowing puffballs. The orange motes drifting through the Undergrowth air come from these.'],
- ['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
+ ['reef_corals','Reef Coral','plant',['brain_coral_block','tube_coral_block','fire_coral_block','star_coral_block','sea_fan','sea_fan_red','staghorn','tube_sponge','tube_sponge_yellow','anemone','anemone_green'],'The Shallows','The living reefs of the Shallows: mounds of brain, tube, fire and star coral, crowned with sea fans, staghorn, sponges and anemones.'],
+['giant_clam','Giant Clam','plant',['giant_clam'],'Reefs and the deep floor','A huge clam that lies open on the seafloor. Break it for the pearl inside.'],
+['vent','Hydrothermal Vent','plant',['vent','tube_worms'],'Open Sea and Stone Hills, deep floor','Hot chimneys of black rock on the deep floor, ringed with red-plumed tube worms and veins of sulphur.'],
+['island_plants','Island Plants','plant',['beach_grass','hibiscus','hibiscus_yellow','sea_grape_bush','coconut_cluster'],'Islands','Beach grass, hibiscus, sea grape bushes and coconuts hanging under the palms. Sea grapes and coconuts are good to eat.'],
+['giant_kelp','Giant Kelp','plant',['giant_kelp','giant_kelp_top','giant_kelp_red','giant_kelp_red_top','giant_kelp_yellow','giant_kelp_yellow_top'],'Kelp Forest','Towering stalks that climb from the seafloor almost to the surface. About one in thirty grows red, and as many golden.'],
+['kelp_pod','Bio-Oil Pod','plant',['kelp_pod'],'Kelp Forest','A glowing amber float on a Giant Kelp stalk, full of oil. Break it for Bio-Oil.'],
+['bleached_coral','Bleached Coral','plant',['bleached_coral','bleached_brain'],'Coral Graveyard','Coral that died long ago and turned white as bone. Whole fields of it lie in the Coral Graveyard.'],
+['sargassum','Sargassum','plant',['sargassum'],'Sargasso Drift','Mats of golden weed floating on the surface, thick enough to stand on. Ships that drift into it are often never seen again.'],
+['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
  ['thornbloom','Thornbloom','plant',['thornbloom'],'The Tangled Undergrowth','A spiny shrub with dim green-glowing buds. Walking through one tears at your legs.'],
  ['bog_lantern','Bog Lantern','plant',['bog_lantern'],'The Mire Undergrowth','A swollen pod on a short stalk, glowing a dim red over the black mud.'],
  ['frost_lily','Frost Lily','plant',['frost_lily'],'The Frozen Undergrowth','A pale blue lily that blooms on snow and ice, cold to the touch.'],
@@ -213,6 +242,8 @@ function stationName(s){return{workbench:'a Workbench',furnace:'a Furnace',anvil
 
 // ---------------- crafting stations and the pickaxe ladder ----------------
 const STATIONS=[
+ ['engineering_table','The diving bench. Makes Dive Suits in copper, iron and steel (the helmet holds your air; the whole suit sets how deep you can go), Dive Lights, Flares, the Compass, Beacons, Air Pumps and Air Hoses.'],
+ ['shipwright_table','Where ships are made. Two blocks wide. Makes nails, chain, sails, masts, hull plating, treated planks, cargo holds, the helm, anchor and capstan, and the Shipwright\'s Hammer that welds a finished hull into a ship. Planks used here repair a damaged hull.'],
  ['workbench','The heart of any camp. Turns wood into planks, tools, weapons, furniture, walls, chests and doors, and builds the other stations.'],
  ['prep_table','A kitchen counter. Cooks real meals from meat, fish, vegetables and fruit, and prepares fish straight from a bucket.'],
  ['furnace','Melts raw ore into ingots, bakes clay into bricks, sand into glass, and cooks meat over the fire. It only works while lit: right click it with fuel (logs, coal, charcoal, gel, plant matter or bio-oil).'],

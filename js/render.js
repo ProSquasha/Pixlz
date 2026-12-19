@@ -1,12 +1,13 @@
 // Pixlz — rendering: sky, parallax, chunked tiles, liquids, entities, lighting
-import {B,BID,WL,IT,TS,CHUNK,SOLID,OPAQUE,MOB,UGVAR,UGFLAV} from './data.js';
+import {B,BID,WL,IT,TS,CHUNK,SOLID,PLAT,OPAQUE,MOB,UGVAR,UGFLAV} from './data.js';
 import {drawBoats,drawOar} from './boats.js';
 import {atlas,wallAtlas,atlasXY,wallXY,VAR,itemIcon} from './textures.js';
 import {G} from './entities.js';
 import {LAVA} from './world.js';
 import {ugDraw,ugGlow,ugAt} from './undergrowth.js';
+import {drawFlares} from './diving.js';
 import {hash2,clamp,lerp,makeNoise} from './util.js';
-import {drawBackdrop} from './backdrop.js';
+import {drawBackdrop,drawUnderwater} from './backdrop.js';
 import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
 import {drawFishing} from './fishing.js';
 import {drawFireOverlays} from './fire.js';
@@ -46,6 +47,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  ctx.setTransform(dpr,0,0,dpr,0,0);const[sc0,sc1]=skyCols(t);
  const ptx=clamp(Math.floor(cam.x/TS),0,W.w-1),surfY=W.surf[ptx]*TS,under=clamp((cam.y-surfY-200)/500,0,1);
  if(under<1)drawBackdrop(ctx,W_,H_,{z,t,day:Math.min(1,day),sc0,sc1,bio:W.biome[ptx],camx:cam.x,vOff:(cam.y-surfY)*.25});
+ {const seaPx=(W.seaLevel*TS-cam.y)*z+H_/2;if((W.obio||W.biome[ptx]===0)&&seaPx<H_&&under<1)drawUnderwater(ctx,W_,H_,{z,camx:cam.x,camy:cam.y,sea:W.seaLevel,seaPx,bio:W.obio?W.obio[ptx]:0,day:Math.min(1,day),t:G.tick})}
  if(under>0){ctx.fillStyle=`rgba(14,10,8,${under})`;ctx.fillRect(0,0,W_,H_)}
  // world
  ctx.setTransform(dpr*z,0,0,dpr*z,Math.round(dpr*(W_/2-cam.x*z+cam.sx)),Math.round(dpr*(H_/2-cam.y*z+cam.sy)));ctx.imageSmoothingEnabled=false;
@@ -63,17 +65,17 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   else if(b.leaf)ctx.drawImage(atlas,sx,sy,TS,TS,X+sw,Y,TS,TS);
   else for(let k=0;k<4;k++)ctx.drawImage(atlas,sx,sy+k*4,TS,4,X+Math.round(sw*(4-k)/4),Y+k*4,TS,4)}}
  // liquids
- const UGv=(W.under||[]).filter(U=>U.x1>=tx0&&U.x0<=tx1&&U.y1>=ty0&&U.y0<=ty1);
+ const UGv=(W.under||[]).filter(U=>U.x1>=tx0&&U.x0<=tx1&&U.y1>=ty0&&U.y0<=ty1),OT=W.obio?oceanTint(W):null;
  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12),fw=ugm?((U=>U&&UGFLAV[U.fl]&&UGFLAV[U.fl].water)(UGv.find(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1))||null):null;
-  ctx.fillStyle=lava?'#ff6a1a':fw?fw[0]:murk?'rgba(62,92,44,.82)':'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':fw?fw[1]:murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
+  ctx.fillStyle=lava?'#ff6a1a':fw?fw[0]:murk?'rgba(62,92,44,.82)':OT?OT[tx]:'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':fw?fw[1]:murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
  drawFireOverlays(ctx,tx0,ty0,tx1,ty1);
  for(const d of G.drops){const ic=itemIcon(d.k),ch=IT[d.k]&&IT[d.k].chroma;if(ch)ctx.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12);if(ch)ctx.filter='none'}
  // a stolen snack, clutched in a gull's feet (or under it while it eats)
  for(const m of G.mobs){if(!m.loot||m.dead||!IT[m.loot])continue;const ic=itemIcon(m.loot),f=m.st==='feast';ctx.drawImage(ic,m.x+m.w/2-5+(f?m.face*4:0),m.y+m.h-(f?7:3),10,10)}
  // blood on the ground and walls, then mobs
- bloodTick();drawBlood(ctx,tx0,ty0,tx1,ty1,false);
- for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
+ drawShips(ctx);drawFlares(ctx);bloodTick();drawBlood(ctx,tx0,ty0,tx1,ty1,false);
+ drawShadows(ctx,tx0,tx1);for(const m of G.mobs)drawMob(ctx,m);ugDraw(ctx,tx0,ty0,tx1,ty1);
  drawChuteFade(ctx);if(!p.dead){if(p.mount){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.mount.y+8)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else if(p.riding){ctx.save();ctx.beginPath();ctx.rect(p.x-40,p.y-60,p.w+80,(p.riding.y+3)-(p.y-60));ctx.clip();drawPlayer(ctx,p,hover);ctx.restore()}else drawPlayer(ctx,p,hover)}drawBoats(ctx);if(p.riding&&!p.dead)drawOar(ctx,p);
  for(const r of G.remotes||[]){if(r.dead)continue;drawPlayer(ctx,r,null);ctx.font='bold 9px sans-serif';ctx.textAlign='center';const nm=r.name||'Friend',tw=ctx.measureText(nm).width+6;ctx.fillStyle='rgba(10,8,20,.65)';ctx.fillRect(Math.round(r.x+6-tw/2),Math.round(r.y-15),tw,11);ctx.fillStyle='#cfe8ff';ctx.fillText(nm,Math.round(r.x+6),Math.round(r.y-6));ctx.textAlign='left'}
  // projectiles
@@ -120,7 +122,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  drawBlood(ctx,tx0,ty0,tx1,ty1,true);
  for(const m of G.mobs){if(m.type!=='fairy'||m.dead)continue;const col=['#7ad0ff','#8ef09a','#ffe680','#ffa0dc'][m.var||0],X=m.x+m.w/2,Y=m.y+4;const g=ctx.createRadialGradient(X,Y,0,X,Y,14);g.addColorStop(0,col+'aa');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fillRect(X-14,Y-14,28,28)}
  }catch(e){console.error(e)}finally{ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
- drawBolt(ctx);drawCaveDrips(ctx);
+ drawBolt(ctx);drawCaveDrips(ctx);drawEdgeFog(ctx,tx0,tx1,ty0,ty1);
  // statue eyes in the ruins glow through the darkness once the urns are lit
  for(const R2 of W.ruins){if(R2.state<1)continue;const[hx,hy]=R2.head;if(W.get(hx,hy)!==BID.statue_head_lit)continue;if(hx<tx0-2||hx>tx1+2||hy<ty0-2||hy>ty1+2)continue;const X=hx*TS,Y=hy*TS,f=.6+.4*Math.sin(G.tick*.12);ctx.fillStyle='#ff3020';ctx.fillRect(X+5,Y+7,2,1);ctx.fillRect(X+9,Y+7,2,1);ctx.globalAlpha=.3*f;ctx.fillRect(X+3,Y+5,10,5);ctx.globalAlpha=1}
  // eyes that shine through the dark
@@ -159,7 +161,7 @@ function sprite(name,pal,key){const k=name+key;let cv=sprCache.get(k);if(cv)retu
  for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++){const ch=m[y][x];if(ch==='.')continue;if(pal[ch]===null)continue;c.fillStyle=pal[ch]||'#f0f';c.fillRect(x*PX2,y*PX2,PX2,PX2)}sprCache.set(k,cv);return cv}
 function tierPal(col){return{a:col,b:shade2(col,.7),c:shade2(col,1.3)}}
 // handle point (in 16px icon space) and the direction from handle to head, per tool shape
-const GRIP={grappler:{h:[3,13],a:-0.79},rod:{h:[2,13],a:-0.95},hoe:{h:[2.5,13.5],a:-1.02},pick:{h:[2.5,12.5],a:-0.9},axe:{h:[2.5,9.5],a:-0.57},sword:{h:[3,13],a:-0.79},hammer:{h:[12,11],a:-2.29}};
+const GRIP={grappler:{h:[3,13],a:-0.79},rod:{h:[2,13],a:-0.95},hoe:{h:[2.5,13.5],a:-1.02},pick:{h:[2.5,12.5],a:-0.9},axe:{h:[2.5,9.5],a:-0.57},sword:{h:[3,13],a:-0.79},hammer:{h:[12,11],a:-2.29},mallet:{h:[14.5,14.5],a:-2.36}};
 function drawCanopy(ctx,cx,cy,a,open,tilt,anchor){const w=4+18*open,h=2+9*open;
  if(anchor){ctx.strokeStyle=`rgba(232,226,210,${.85*a})`;ctx.lineWidth=.6;ctx.beginPath();for(const s of[-1,-.45,.45,1]){ctx.moveTo(cx+s*w*Math.cos(tilt),cy+2+s*w*Math.sin(tilt));ctx.lineTo(anchor.x+s*3,anchor.y)}ctx.stroke()}
  ctx.save();ctx.globalAlpha*=a;ctx.translate(cx,cy);ctx.rotate(tilt);
@@ -190,11 +192,15 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
  const ly=24;
  c.drawImage(legBack,2*PX2+(air?-2:-st*PX2),ly-(lift&&st<0?PX2:0));
  c.drawImage(legFront,3*PX2+(air?2:st*PX2),ly-(lift&&st>0?PX2:0));
+ const dv=i=>armor[i]&&IT[armor[i].k]&&IT[armor[i].k].dive;
+ if(dv(2)){for(const[lx,up]of[[2*PX2+(air?-2:-st*PX2),lift&&st<0],[3*PX2+(air?2:st*PX2),lift&&st>0]]){const by=ly+10-(up?PX2:0);c.fillStyle='#202226';c.fillRect(lx,by,10,6);c.fillStyle='#4a4e56';c.fillRect(lx+1,by+1,8,3);c.fillStyle=IT[armor[2].k].col;c.fillRect(lx+1,by+1,8,1);c.fillStyle='#16181a';c.fillRect(lx-1,by+5,12,1)}}
  // torso, head
  c.drawImage(sprite('torso',body,'t'+key),0,12);
+ if(dv(1)){const mc=IT[armor[1].k].col;c.fillStyle='#2a2a2e';c.fillRect(8,16,6,6);c.fillStyle='#4a4e56';c.fillRect(9,17,4,4);c.fillStyle='#6a6e76';c.fillRect(9,17,4,1);c.fillStyle='#2a1e14';c.fillRect(1,22,14,2);c.fillStyle=mc;c.fillRect(7,22,3,2)}
  if(pr){c.save();c.translate(8,7);c.rotate(-Math.PI/2);c.translate(-8,-7)}// head lifted to look ahead while crawling
  c.drawImage(sprite('head',body,'h'),0,0);
- if(ac(0))c.drawImage(sprite('helm',Object.assign({k:BASEPAL.k},tierPal(ac(0))),'m'+ac(0)),0,-2);
+ if(dv(0)||dv(1))diveCollar(c,IT[(dv(0)?armor[0]:armor[1]).k].col);
+ if(dv(0))diveHelmet(c,IT[armor[0].k].col);else if(ac(0))c.drawImage(sprite('helm',Object.assign({k:BASEPAL.k},tierPal(ac(0))),'m'+ac(0)),0,-2);
  if(pr)c.restore();
  if(offK){const it=IT[offK],hx=shoulder[0]-9*Math.sin(offA),hy=shoulder[1]+9*Math.cos(offA);
   if(it&&it.tool==='rod'&&!(heldK&&IT[heldK]&&IT[heldK].tool==='rod')){c.strokeStyle='#7a5230';c.lineWidth=1.5;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+6,-6);c.stroke()}
@@ -205,10 +211,17 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
   if(it&&it.type==='tool'&&it.tool==='bow'){c.save();c.translate(hx,hy+1);c.rotate(-Math.PI/2);c.drawImage(ic,-12,-12,24,24);c.restore()}
   else if(it&&it.type==='gun'){c.save();c.translate(hx,hy);c.rotate(Math.PI/2+(p.recoilT>0?-p.recoilT*.03:0));const sc=1.6;c.drawImage(ic,-it.hold[0]*sc,-it.hold[1]*sc,16*sc,16*sc);
    if(p.gun&&p.gun.mode==='reload'){const pr=1-p.gun.t/p.gun.T,o=Math.sin(pr*Math.PI*6)*4;c.fillStyle='#d8d0bc';c.fillRect(12*sc-it.hold[0]*sc+o,-1.5,10,1.2)}c.restore()}
-  else if(it&&(it.type==='tool'||it.type==='grapple')&&GRIP[it.icon.shape]){const g=GRIP[it.icon.shape];c.save();c.translate(hx,hy);c.rotate(Math.PI/2-g.a);c.drawImage(ic,-g.h[0]*1.6,-g.h[1]*1.6,16*1.6,16*1.6);c.restore()}
+  else if(it&&(it.type==='tool'||it.type==='grapple'||it.type==='shiphammer')&&GRIP[it.icon.shape]){const g=GRIP[it.icon.shape];c.save();c.translate(hx,hy);c.rotate(Math.PI/2-g.a);c.drawImage(ic,-g.h[0]*1.6,-g.h[1]*1.6,16*1.6,16*1.6);c.restore()}
   else{c.drawImage(ic,hx-5,hy-3,10,10)}}
  c.drawImage(sprite('arm',body,'f'+key),-2,-1);
  c.restore();c.restore()}
+// the old diving dress: a round metal helmet with a grated glass port at the front and a small one at the side, a
+// bolted collar over the shoulders, weights on the chest and lead-soled boots
+const DIVEH=["....vv....","..kkkkkk..",".kLLMMMMk.","kLMMMkkkkk","kMgMMkgGgk","kMMMMkGGGk","kmMMMkgGgk",".kmMMkkkk.","..kkkkkk.."];
+function diveHelmet(c,col){const P={k:'#1e1610',M:col,L:shade2(col,1.25),m:shade2(col,.7),g:'#6a9ab8',G:'#22262a',v:shade2(col,.6)};
+ for(let r=0;r<DIVEH.length;r++)for(let q=0;q<10;q++){const ch=DIVEH[r][q];if(ch==='.')continue;c.fillStyle=P[ch];c.fillRect(-2+q*2,-5+r*2,2,2)}
+ c.fillStyle='#cfe8f4';c.fillRect(11,3,1,1);c.fillStyle=P.m;c.fillRect(1,3,1,1);c.fillRect(1,9,1,1)}
+function diveCollar(c,col){c.fillStyle='#1e1610';c.fillRect(-1,11,18,4);c.fillStyle=shade2(col,.85);c.fillRect(0,12,16,2);c.fillStyle='#f0e0a8';for(const x of[1,5,10,14])c.fillRect(x,12,1,1)}
 function shade2(c,f=.72){if(c[0]!=='#')return c;const n=parseInt(c.slice(1),16);const k=v=>Math.max(0,Math.min(255,Math.round(v*f)));return`rgb(${k(n>>16)},${k(n>>8&255)},${k(n&255)})`}
 function drawPlayer(ctx,p,hover){const s=p.inv[p.sel];const it=s?IT[s.k]:null;let swing=-.15;
  if(p.blocking){const a=p.blockA;swing=(p.face>0?a:Math.PI-a)-Math.PI/2}
@@ -238,6 +251,30 @@ const MOBC=document.createElement('canvas'),MOBX=MOBC.getContext('2d'),MOBM=docu
 // gunshot: a glowing yellow teardrop pointing the way it flies (so it tips over as it drops), bright core at the head.
 // pistol balls are regular, blunderbuss shot small, matchlock rounds long
 const BALLG=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,220,90,.55)');r.addColorStop(.45,'rgba(255,190,50,.18)');r.addColorStop(1,'rgba(255,180,40,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return c})();
+// the Ocean's water takes on the colour of each biome, blending gradually across the borders: bright in the
+// Shallows, green among the kelp, murky gold-green in the Sargasso, deep blue in the Open Sea
+const OCOL=[[60,140,215,.55],[54,128,190,.6],[60,124,200,.58],[40,112,82,.68],[70,120,180,.6],[44,96,180,.64],[70,104,92,.66],[30,76,176,.66]];
+function oceanTint(W){if(W._tint)return W._tint;const n=W.w,R=70,acc=OCOL.map(()=>new Float64Array(n+1));for(let x=0;x<n;x++)for(let b=0;b<8;b++)acc[b][x+1]=acc[b][x]+(W.obio[x]===b?1:0);
+ const out=new Array(n);for(let x=0;x<n;x++){const l=Math.max(0,x-R),h=Math.min(n,x+R+1),c=[0,0,0,0];for(let b=0;b<8;b++){const wgt=(acc[b][h]-acc[b][l])/(h-l);if(!wgt)continue;for(let k=0;k<4;k++)c[k]+=OCOL[b][k]*wgt}out[x]=`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${c[3].toFixed(2)})`}
+ return W._tint=out}
+// soft shadows under every creature and player, on the ground or deck below them, fading the higher they are
+function drawShadows(ctx,tx0,tx1){const W=G.world,list=[...G.mobs,G.player,...(G.remotes||[])];ctx.fillStyle='#000';
+ for(const m of list){if(!m||m.dead||m.ghost||!isFinite(m.x))continue;const cx=m.x+m.w/2;if(cx<tx0*TS-40||cx>tx1*TS+40)continue;if(m.d&&(m.d.ai==='krill'||m.type==='spore_pod'))continue;
+  const feet=m.y+m.h,tx=Math.floor(cx/TS);let gy=null;
+  for(let k=0;k<8;k++){const ty=Math.floor(feet/TS)+k,id=W.get(tx,ty);if(SOLID[id]||PLAT[id]){gy=ty*TS;if(gy<feet-2)gy=null;else break}}
+  if(G.ships)for(const s of G.ships){if(cx<s.x||cx>s.x+s.w*TS)continue;const c=Math.floor((cx-s.x)/TS);for(let cy=0;cy<s.h;cy++){const top=s.y+cy*TS;if(top<feet-2)continue;const id=s.fg[cy*s.w+c];if(SOLID[id]||PLAT[id]){if(gy==null||top<gy)gy=top;break}}}
+  if(gy==null)continue;const d=(gy-feet)/TS,a=.3*(1-d/8);if(a<=.02)continue;const rw=Math.max(5,m.w*.55)*(1-d/16);
+  ctx.globalAlpha=a;ctx.beginPath();ctx.ellipse(cx,gy-1,rw,Math.max(1.5,rw*.22),0,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+// a sailing ship, drawn as one piece from its blocks (rebuilt only when it changes)
+function drawShips(ctx){for(const s of G.ships||[]){if(!s.cv){const cv=document.createElement('canvas');cv.width=s.w*TS;cv.height=s.h*TS;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;
+  for(let cy=0;cy<s.h;cy++)for(let cx=0;cx<s.w;cx++){const ci=cy*s.w+cx,wl=s.bg[ci],id=s.fg[ci];if(wl){const[sx,sy]=wallXY(wl,0);c.drawImage(wallAtlas,sx,sy,TS,TS,cx*TS,cy*TS,TS,TS)}
+   if(id){const[sx,sy]=atlasXY(id,0);c.drawImage(atlas,sx,sy,TS,TS,cx*TS,cy*TS,TS,TS);if(OPAQUE[id]){c.fillStyle='rgba(0,0,0,.3)';const o=(X,Y)=>X<0||Y<0||X>=s.w||Y>=s.h||!OPAQUE[s.fg[Y*s.w+X]];if(o(cx,cy-1))c.fillRect(cx*TS,cy*TS,TS,1);if(o(cx,cy+1))c.fillRect(cx*TS,cy*TS+TS-1,TS,1);if(o(cx-1,cy))c.fillRect(cx*TS,cy*TS,1,TS);if(o(cx+1,cy))c.fillRect(cx*TS+TS-1,cy*TS,1,TS)}}}
+  s.cv=cv}ctx.drawImage(s.cv,Math.round(s.x),Math.round(s.y))}}
+// dense fog hides the edges of the world: the Shore's at both ends, and the Ocean's beyond
+function drawEdgeFog(ctx,tx0,tx1,ty0,ty1){const W=G.world;if(!W)return;const F=44;const y0=(ty0-2)*TS,hh=(ty1-ty0+4)*TS;
+ for(const s of[-1,1]){const edge=s<0?0:W.w*TS,inner=edge-s*F*TS;if(s<0?tx0>F:tx1<W.w-F)continue;if(!W.dim&&W.biome[s<0?1:W.w-2]!==0)continue;
+  const g=ctx.createLinearGradient(edge,0,inner,0);g.addColorStop(0,'rgba(214,222,228,.97)');g.addColorStop(.25,'rgba(206,215,222,.8)');g.addColorStop(.6,'rgba(200,210,218,.35)');g.addColorStop(1,'rgba(200,210,218,0)');
+  ctx.fillStyle=g;ctx.fillRect(Math.min(edge,inner)-(s<0?TS*4:0),y0,F*TS+TS*4,hh)}}
 function drawBall(ctx,q){const k=(q.gun||'').replace('hyper_',''),sz=k==='blunderbuss'||q.pel>1?[4,1.2]:k==='matchlock'?[12,1.8]:[7,1.7],L=sz[0],r=sz[1],a=Math.atan2(q.vy||0,q.vx||1);
  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(a);const gs=L+10;ctx.drawImage(BALLG,-gs*.65,-gs/2,gs,gs);
  ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-L,0);ctx.quadraticCurveTo(-L*.35,-r,0,-r);ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);ctx.quadraticCurveTo(-L*.35,r,-L,0);ctx.fill();
@@ -252,7 +289,7 @@ function drawMobRaw(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash
  // kneeling (a zombie eating): the body drops onto its knees, shins folded back behind it
  if(m.baby>0&&!d.fox&&!d.fish){const s=.55+.45*(1-m.baby/(m.babyMax||9000));ctx.translate(0,h*(1-s));ctx.scale(s,s)}
  const kn=m.kneel&&m.h>30;if(kn){R(ctx,c('#3a3a4a'),-9,h-4,8,4);ctx.save();ctx.beginPath();ctx.rect(-30,-30,60,h+30);ctx.clip();ctx.translate(0,10+Math.round(Math.sin(G.tick*.25))*.5)}
- if(G.ugMob&&G.ugMob(ctx,m,c,w,h,X)){}else switch(m.type){
+ if(G.ugMob&&G.ugMob(ctx,m,c,w,h,X)){}else if(G.oceanMob&&G.oceanMob(ctx,m,c,w,h,X)){}else switch(m.type){
  case'slime':case'lava_slime':case'ice_slime':case'desert_slime':{if(m.quiver)ctx.translate(Math.round(Math.sin(G.tick*1.9)*.7),0);const fd=m.dissolve?Math.max(0,1-m.dissolve/70):1,sq=(m.ground?1:clamp(1+m.vy*.05,.8,1.25))*(m.dissolve?Math.max(.25,1-m.dissolve/90):1),hh=h*sq,ww=w/sq;ctx.fillStyle=c(d.col);ctx.globalAlpha=(m.type==='lava_slime'?1:.85)*fd;ctx.fillRect(-ww/2,h-hh,ww,hh);ctx.fillRect(-ww/2+2,h-hh-2,ww-4,2);ctx.globalAlpha=fd;R(ctx,'rgba(255,255,255,.5)',-ww/2+2,h-hh+1,3,2);R(ctx,'#102010',1,h-hh+4,2,2);R(ctx,'#102010',4,h-hh+4,2,2);ctx.globalAlpha=1;break}
  case'sentinel':{const wf=Math.sin(m.t*.22),cw=c('#f6f9ff'),cs=c('#d6e2f2'),cd2=c('#b6c6de');
   // angel wings: layered feathers that sweep with each beat
@@ -312,14 +349,14 @@ function drawMobRaw(ctx,m){const d=m.d,x=m.x,y=m.y+(m.so||0),f=m.face,fl=m.flash
  case'mummy':{const b='#d8ccb0',d='#a89c80',lg=Math.sin(m.t*.09)*2.5;R(ctx,c(d),-3+lg*.4,26,3,12);R(ctx,c(d),0-lg*.4,26,3,12);R(ctx,c(b),-4,11,8,15);for(let k=0;k<5;k++)R(ctx,c(d),-4,13+k*3,8,1);
   R(ctx,c(b),-4,1,9,9);R(ctx,c(d),-4,3,9,1);R(ctx,c(d),-4,7,9,1);R(ctx,'#1a0a08',0,4,5,2);R(ctx,'#ff2a1a',1,4,1,1);R(ctx,'#ff2a1a',3,4,1,1);R(ctx,c(b),1,12,10,3);R(ctx,c(d),5,12,1,3);R(ctx,c(d),8,12,1,3);if(m.t%40<20)R(ctx,c(d),9,15,1,3);break}
  case'rabbit':{const[bc,ec]=m.col||['#d8c8b0','#c8b090'],el=m.hare?6:4;R(ctx,c(bc),X,4,w,6);R(ctx,c(bc),2,0,4,5);R(ctx,c(ec),3,-el,1,el);R(ctx,c(ec),5,-el,1,el);R(ctx,m.col&&m.col[0]==='#2e2a2a'?'#c8b040':'#200',5,2,1,1);R(ctx,c(m.col&&m.col[0]==='#f2f2ee'?'#ffffff':'#f4f0e8'),X,5,2,2);break}
- case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':{const P=m.v?(d.glow?(UGVAR[m.v]&&UGVAR[m.v].pal)||d.pal:FISHVAR[m.v]||d.pal):d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
+ case'bluegill':case'bass':case'perch':case'gar':case'trout':case'crappie':case'piranha':case'catfish':case'cod':case'seabass':case'tuna':case'swordfish':case'small_fry':case'nibbler':case'longeye':case'striker':case'sardine':case'mackerel':case'reef_wrasse':case'parrotfish':case'lanternfish':case'hatchetfish':case'anglerfish':case'flounder':{const P=m.v?(d.glow?(UGVAR[m.v]&&UGVAR[m.v].pal)||d.pal:FISHVAR[m.v]||d.pal):d.pal,sc=m.size||1;if(m.flee)ctx.globalAlpha=Math.max(0,m.fade);if(m.dark)ctx.globalAlpha=.45;ctx.translate(0,h/2);ctx.scale(sc,sc);ctx.translate(0,-h/2);
   const wig=Math.sin(m.t*(m.landed?.5:.25))*(m.landed?2:1);R(ctx,c(P[0]),X+2,1,w-6,h-2);R(ctx,c(P[0]),X+4,0,w-10,h);R(ctx,c(P[1]),X+3,h-3,w-8,2);R(ctx,c(P[2]),X-1,1+wig*.5,3,h-2);R(ctx,c(P[2]),X+w*.4,-1,w*.3,2);
   R(ctx,c(P[0]),X+w-5,1,3,h-2);R(ctx,'#101010',X+w-5,Math.floor(h/3),1,1);
   if(m.type==='gar'){R(ctx,c(P[0]),X+w-3,h/2-1,5,1.5)}if(m.type==='catfish'){R(ctx,c(P[2]),X+w-3,h-2,4,1);R(ctx,c(P[2]),X+w-3,h-3,3,1)}
   if(m.type==='swordfish'){R(ctx,c('#c8ccd4'),X+w-3,h/2-1,12,1.5);R(ctx,c(P[2]),X+w*.3,-4,w*.25,4)}if(m.type==='tuna'){for(let i=0;i<4;i++)R(ctx,c('#e8c040'),X+4+i*3,h-1,1,1)}
   if(m.type==='piranha'){R(ctx,'#f4f4f0',X+w-4,h-3,1,1);R(ctx,'#f4f4f0',X+w-3,h-3,1,1)}if(m.type==='trout'){R(ctx,c('#d87868'),X+4,h/2,w-10,1)}
   if(m.type==='longeye'){R(ctx,c(P[0]),X+w-3,h/2-1,6,1.5);R(ctx,c(P[1]),X+w-9,-2,5,2);R(ctx,'#101010',X+w-7,-2,2,1)}if(m.type==='striker'){R(ctx,c(P[2]),X+w-5,h-3,6,2);R(ctx,'#f4f4f0',X+w-4,h-4,1,1);R(ctx,'#f4f4f0',X+w-2,h-4,1,1);R(ctx,c(P[2]),X+w*.25,-3,w*.35,3)}if(d.glow&&!m.dark){const gv=m.v&&UGVAR[m.v]?UGVAR[m.v].g:'#ffe0a0';R(ctx,gv,X+3,h/2,w-9,1);R(ctx,'#fff2c0',X+w-6,1,1,1)}break}
- case'sparrow':case'cardinal':case'blue_jay':case'crow':case'vulture':case'hawk':case'eagle':case'snowy_owl':case'barn_owl':case'toucan':case'macaw':case'cockatoo':case'seagull':case'osprey':{
+ case'sparrow':case'cardinal':case'blue_jay':case'crow':case'vulture':case'hawk':case'eagle':case'snowy_owl':case'barn_owl':case'toucan':case'macaw':case'cockatoo':case'seagull':case'osprey':case'frigatebird':case'tropicbird':{
   if(m.peck>0){const k=m.peck>12?(24-m.peck)/12:m.peck/12;ctx.translate(0,h);ctx.rotate(.55*k);ctx.translate(0,-h)}
   let P=d.pal;if(m.type==='macaw'){P={red:['#d82a2a','#2a5ad0','#f0c020','#d82a2a','#e8e0d0'],yellow:['#f0c020','#2a8ad0','#f8e070','#f0c020','#3a3a3a'],blue:['#2a6ad8','#2a3a8a','#f0c020','#2a6ad8','#2a2a2a'],green:['#3aa040','#d82a2a','#a8d850','#3aa040','#2a2a2a']}[m.v||'red']}
   const sc=m.baby>0?.65:1,fl=m.flap||(!m.ground&&!m.carried);ctx.translate(0,h*(1-sc));ctx.scale(sc,sc);const ww=w,up=fl?Math.sin(m.t*(d.kind==='scav'?.15:.6))>0:false,owl=d.owl;

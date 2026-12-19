@@ -3,6 +3,11 @@ import {B,BID,IT,TS,BLOCK_KEYS,LEGACY_ORDERS,ITEM_ALIAS,SOLID} from './data.js';
 import {buildAtlases} from './textures.js';
 import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
 import {generate,SIZES,BIONAME} from './worldgen.js';
+import {generateOcean,OBIO} from './ogen.js';
+import {oceanTick} from './ocean.js';
+import {diveTick,diveLights,useFlare} from './diving.js';
+import {startArrival,startReturn,cineTick,drawCine,cineActive,skipCine} from './voyage.js';
+import {shipsTick,shipClick,weldAt,anchoredRepair,shipsSave,shipsLoad,takeShip,putShip,shipLights} from './ships.js';
 import {goatPressTick} from './entities.js';
 import {G,exOf,placeOff,addItem,makePlayer,updatePlayer,updateUse,interact,updateDrops,updateMobs,updateProj,trySpawn,msg,dropItem,dropsFor,zoneAt,isNight,spawnMob,startReloadGun,regrowPlants,updateRuins,checkChestClose,setCrawl,interactMob,killPlayer,jarCatch,jarPlace,jarRelease,spawnMob as spawnMob2} from './entities.js';
 import {draw,cam,resetChunks,dayLight} from './render.js';
@@ -65,7 +70,7 @@ menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return
  else if(a==='shirt'){setShirt(b.dataset.c);for(const s of menu.querySelectorAll('.sw')){const on=s.dataset.c===b.dataset.c;s.classList.toggle('on',on);s.setAttribute('aria-checked',on)}return}
  else if(a==='dohost'){const nm=(menu.querySelector('#hname').value||'').trim()||'Host';try{localStorage.setItem('pixlz-name',nm)}catch(e){}NET.myName=nm;G.player.shirt=getShirt();await startHost();setPause(true);return}
  else if(a==='stophost'){stopNet();setPause(true);return}
- else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Click again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete'}},3000);return}try{await dbDel(KEY(n,'world'));await dbDel(KEY(n,'meta'))}catch(err){}showTitle()}
+ else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Click again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Delete'}},3000);return}try{await dbDel(KEY(n,'world'));await dbDel(KEY(n,'ocean'));await dbDel(KEY(n,'meta'))}catch(err){}showTitle()}
  else if(a==='play'||a==='cont')await loadGame(n);
  else if(a==='resume')setPause(false);
  else if(a==='save'){await saveGame();b.textContent='Saved'}
@@ -122,10 +127,54 @@ function showJoin(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catc
 function progress(f,t){menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><p class=tag>${t}…</p><div class=bar><i style="width:${Math.round(f*100)}%"></i></div><p class=mut>${Math.round(f*100)}%</p></div>`}
 async function newWorld(sz,seed,slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;const[w,h]=SIZES[sz];state='loading';progress(0,'Preparing');const world=await generate(seed,w,h,progress);G.world=world;G.size=sz;G.stats={kills:0,known:[],seen:[]};G._unlCount=null;G.boats=[];G.worldName=null;
  G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.time=.06;loadWeather({type:0,timer:60*60*6,dir:1});G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome to Pixlz. Punch a tree with your axe, then press E to craft.','#ffe08a');await saveGame()}
-async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{const o=await dbGet(KEY(G.slot,'world'));if(!o)throw 0;let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);p.shirt=getShirt();Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);for(const q of o.pets||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.owner=q.owner||'host';if(q.size){m.size=q.size;m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*q.size))}if(q.lead)m.lead=1;if(q.male!=null)m.male=!!q.male;if(q.saddle)m.saddle=1;if(q.milkN!=null)m.milkN=q.milkN;if(q.home!=null)m.home=q.home;if(q.maxHp){m.maxHp=q.maxHp;m.hp=Math.min(q.maxHp,q.hp||q.maxHp)}if(q.babyMax)m.babyMax=q.babyMax;if(q.fl){m.fl=q.fl;m._ugt=1;m.gc=['#ff9a3a','#3ad84a','#c8301e','#3aa8ff','#ff6ad8','#ffd23a'][q.fl]}m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
+async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const o=await dbGet(KEY(G.slot,meta&&meta.dim==='ocean'?'ocean':'world'));if(!o)throw 0;const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);p.shirt=getShirt();Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);shipsLoad(o.ships);loadPets(o.pets);G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
+function loadPets(list){for(const q of list||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.owner=q.owner||'host';if(q.size){m.size=q.size;m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*q.size))}if(q.lead)m.lead=1;if(q.male!=null)m.male=!!q.male;if(q.saddle)m.saddle=1;if(q.milkN!=null)m.milkN=q.milkN;if(q.home!=null)m.home=q.home;if(q.maxHp){m.maxHp=q.maxHp;m.hp=Math.min(q.maxHp,q.hp||q.maxHp)}if(q.babyMax)m.babyMax=q.babyMax;if(q.fl){m.fl=q.fl;m._ugt=1;m.gc=['#ff9a3a','#3ad84a','#c8301e','#3aa8ff','#ff6ad8','#ffd23a'][q.fl]}m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}}
 let saving=false;
-async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null,owner:m.owner||null,size:m.size||null,lead:m.lead||0,male:m.male?1:0,saddle:m.saddle||0,milkN:m.milkN??null,home:m.home??null,hp:m.hp,maxHp:m.maxHp,babyMax:m.babyMax||0,fl:m.fl||0}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1;const ok=await saveAsync([[KEY(sl,'world'),o],[KEY(sl,'meta'),{size:G.size,seed:G.world.seed,t:Date.now(),name:G.worldName||undefined}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
-function startGame(){resetChunks();menu.className='';menu.innerHTML='';state='play';paused=false;if(!document.getElementById('hud'))buildUI();document.getElementById('hud').style.display='';cam.x=G.player.x;cam.y=G.player.y;G.world.onBreak=(x,y,id)=>{if(G.noDrops)return;for(const[k,n]of dropsFor(id))dropItem(x*TS+8,y*TS+8,k,n)};G.world.onSet=noteCell;lightRegion(true);updateHUD(true)}
+async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.ships=shipsSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null,owner:m.owner||null,size:m.size||null,lead:m.lead||0,male:m.male?1:0,saddle:m.saddle||0,milkN:m.milkN??null,home:m.home??null,hp:m.hp,maxHp:m.maxHp,babyMax:m.babyMax||0,fl:m.fl||0}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1,dim=G.world.dim==='ocean'?'ocean':'overworld';o.dim=G.world.dim||undefined;const ok=await saveAsync([[KEY(sl,dim==='ocean'?'ocean':'world'),o],[KEY(sl,'meta'),{size:G.size,seed:dim==='ocean'?G.oSeedBase??G.world.seed:G.world.seed,t:Date.now(),name:G.worldName||undefined,dim}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
+// ---- dimensions: fog at the edges of the world, the crossing to the Ocean and the way back ----
+// ships come with ship building; until then nothing counts as one, so the fog turns everyone back
+function inShip(p){return !!p.ship}
+// right click on ship blocks set in the world: weld at the helm with the hammer, weigh anchor at the capstan, repair at the table
+function shipBlockClick(p){const ht=hoverTile();if(!ht.ok)return false;const W=G.world,id=W.get(ht.x,ht.y),k=B[id]&&B[id].k,sl=p.inv[p.sel];
+ if(k==='helm'&&sl&&IT[sl.k]&&IT[sl.k].type==='shiphammer')return weldAt(p,ht.x,ht.y,false);
+ if(k==='capstan'){if((W.anchored||[]).some(a=>ht.x>=a.x0&&ht.x<a.x0+a.w&&ht.y>=a.y0&&ht.y<a.y0+a.h))return weldAt(p,ht.x,ht.y,true);msg("Weld the ship first: right click its helm with a Shipwright's Hammer",'#ccc');return true}
+ if((k==='shipwright_table'||k==='shipwright_table_r')&&sl&&/planks$|plate_hull/.test(sl.k))return anchoredRepair(p,ht.x,ht.y);
+ if(k==='helm'){msg("Weld the ship with a Shipwright's Hammer to take the helm",'#ccc');return true}
+ if(k&&k.startsWith('lantern_mount')&&!k.endsWith('_lit')&&sl&&sl.k==='lantern'){W.set(ht.x,ht.y,BID[k+'_lit']);sl.n--;if(!sl.n)p.inv[p.sel]=null;sfx('click');return true}return false}
+let edgeCD=0,edgeAsked=false;
+function edgeTick(){const p=G.player,W=G.world;if(!p||p.dead||!W)return;if(edgeCD>0)edgeCD--;const tx=(p.x+p.w/2)/TS,s=p.ship,side=s?(s.x<3*TS?-1:s.x+s.w*TS>(W.w-3)*TS?1:0):(tx<7?-1:tx>W.w-7?1:0);
+ if(!side){edgeAsked=false;return}const ocean=W.dim==='ocean';if(!ocean&&W.biome[Math.floor(Math.max(0,Math.min(W.w-1,tx)))]!==0)return;
+ if(inShip(p)&&!(ocean&&side>0)){if(!edgeAsked){edgeAsked=true;crossPrompt(ocean?'overworld':'ocean',side)}return}
+ if(edgeCD<=0){msg('The Fog is too dense.','#cfd8e0');edgeCD=200}
+ if(p.riding){p.riding.vx=-side*1.4}else p.vx=-side*1.2}
+G.dimAsk=(...a)=>dimAsk(...a);
+function dimAsk(text,yes,no,onYes){const d=document.createElement('div');d.id='dimask';d.innerHTML=`<div class=card style="max-width:420px;text-align:center"><p style="font-size:15px;line-height:1.5;margin:0 0 16px">${text}</p><div class=row style="justify-content:center;gap:10px"><button class=btn data-a=y>${yes}</button><button class="btn ghost" data-a=n>${no}</button></div></div>`;
+ Object.assign(d.style,{position:'fixed',inset:'0',display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(6,8,12,.55)',zIndex:60});document.body.appendChild(d);paused=true;
+ d.addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;d.remove();paused=false;if(a==='y')onYes()})}
+function crossPrompt(to,side){if(G.net){msg('Crossing to another world is not possible in co-op yet','#f88');return}
+ if(to==='ocean')dimAsk('Sail out to sea?','Yes','Not yet',()=>dimAsk('Beware; the journey is perilous, there may be no turning back.',"I'm ready",'Not yet',()=>travel('ocean',side)));
+ else dimAsk('Return to the Shore?','Yes','Not yet',()=>travel('overworld',side))}
+// save the world you're in, then load (or, the first time, generate) the other one and carry the player across
+// waking up in the other world: where your bed is, or that world's spawn
+G.respawnIn=to=>travel(to,-1,{respawn:true});
+async function travel(to,side,opt){if(G.net){msg('Crossing to another world is not possible in co-op yet','#f88');return}if(!G.world)return;
+ const p=G.player,from=G.world.dim==='ocean'?'ocean':'overworld';if(from===to)return;
+ const ship=p.ship?takeShip(p.ship):null,helm=p.atHelm===ship,rel=ship?{dx:p.x-ship.x,dy:p.y-ship.y,yo:ship.y-G.world.seaLevel*TS}:null;
+ if(from==='overworld'){G.stats.shoreSide=side;G.oSeedBase=G.world.seed;const tx=side<0?40:G.world.w-41;p.x=tx*TS;p.y=(G.world.seaLevel-3)*TS;p.riding=null;p.ship=null}
+ else{p.x=(G.world.spawn.x);p.y=G.world.spawn.y;p.riding=null;p.ship=null}
+ await saveGame();state='loading';progress(.05,to==='ocean'?'Charting the open sea':'Returning to the Shore');
+ const sl=G.slot||1;let o=null;try{o=await dbGet(KEY(sl,to==='ocean'?'ocean':'world'))}catch(e){}
+ let world;try{if(o)world=World.fromSave(o);else{const base=G.oSeedBase??G.world.seed,[w,h]=SIZES[G.size==='small'?'medium':G.size]||[G.world.w,G.world.h];world=await generateOcean((base^0x0cea7)>>>0,w,h,progress)}}catch(e){console.error(e);msg('Could not reach the other world','#f88');state='play';return}
+ if(to==='ocean')world.dim='ocean';else delete world.dim;
+ G.world=world;G.mobs=[];G.drops=[];G.proj=[];G.parts=[];boatLoad(o?o.boats:[]);shipsLoad(o?o.ships:[]);if(o)loadPets(o.pets);
+ if(to==='ocean'){p.x=world.spawn.x;p.y=world.spawn.y}else{const s=G.stats.shoreSide||-1,tx=s<0?32:world.w-33;p.x=tx*TS;p.y=(world.seaLevel-3)*TS}
+ p.vx=p.vy=0;p.riding=null;p.fallStart=p.y;edgeAsked=true;
+ if(opt&&opt.respawn){const b=p.spawnBed,bp=b&&b.ship?(G.shipBedPos&&G.shipBedPos(b)):b&&world.get(b.x,b.y)===BID.bed?{x:b.x*TS+2,y:b.y*TS-24}:null;if(!bp&&b){p.spawnBed=null;msg('Your bed was missing, so you woke at the world spawn','#ffb070')}p.spawn=bp||{...world.spawn};p.x=p.spawn.x;p.y=p.spawn.y;p.fallStart=p.y;startGame();startReturn();await saveGame();return}
+ if(ship){ship.vx=0;ship.y=world.seaLevel*TS+rel.yo;ship.x=to==='ocean'?40*TS:((G.stats.shoreSide||-1)<0?40*TS:(world.w-40-ship.w)*TS);putShip(ship);p.x=ship.x+rel.dx;p.y=ship.y+rel.dy;p.onShip=ship;p.atHelm=helm?ship:null;p.ship=ship}
+ // a canoe to paddle with if you came without a ship
+ const bx=p.x-16;if(!ship&&!G.boats.some(b=>Math.abs(b.x-bx)<80&&Math.abs(b.y-p.y)<80))G.boats.push({x:bx,y:world.seaLevel*TS-12+8,dir:1,vx:0,vy:0,light:null,mine:0});
+ startGame();if(to==='ocean')startArrival(ship);else startReturn();await saveGame()}
+function startGame(){resetChunks();menu.className='';menu.innerHTML='';state='play';paused=false;if(!document.getElementById('hud'))buildUI();document.getElementById('hud').style.display='';document.getElementById('hud').style.visibility='';G.cine=null;G.fade=null;cam.x=G.player.x;cam.y=G.player.y;G.world.onBreak=(x,y,id)=>{if(G.noDrops)return;for(const[k,n]of dropsFor(id))dropItem(x*TS+8,y*TS+8,k,n)};G.world.onSet=noteCell;lightRegion(true);updateHUD(true)}
 function setPause(v){paused=v;if(v){if(UI.open)toggleInv(false);const vol=getVol();menu.className='on dim';menu.innerHTML=`<div class=card><h2>Paused</h2><button class=big data-a=resume>Resume</button><button data-a=save>Save world</button>
  <button data-a=exportchar>Export character</button>
  <label class=vol>Music <input id=mv type=range min=0 max=100 value=${Math.round(vol.music*100)}></label><label class=vol>Sound effects <input id=sv type=range min=0 max=100 value=${Math.round(vol.sfx*100)}></label>
@@ -169,6 +218,7 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
  else if(c==='noclip'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!p.noclip);p.noclip=on;p.fly=on?true:p.fly;if(!on){p.fly=false;p.vy=0;p.fallStart=p.y}msg(on?'Noclip on: fly through blocks (WASD/Space, Shift for speed)':'Noclip off','#9fe0ff')}
  else if(c==='fullbright'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!G.fullbright);G.fullbright=on;msg(on?'Fullbright on: everything is lit':'Fullbright off','#9fe0ff')}
  else if(c==='find')findBiome(parts.join(' '));
+ else if(c==='dimension'||c==='dim'){const t=(parts[0]||'').toLowerCase();if(t!=='ocean'&&t!=='overworld'&&t!=='shore'){msg('Usage: /dimension <ocean|overworld>','#f88');return}const to=t==='ocean'?'ocean':'overworld';if((G.world.dim||'overworld')===to){msg('You are already there','#9fe0ff');return}travel(to,-1)}
  else if(c==='day'||c==='night'){G.time=c==='day'?.25:.75;msg(c==='day'?'Time set to midday':'Time set to midnight','#9fe0ff')}
  else if(c==='weather'){const a=parts.join(' ').toLowerCase().replace(/\s+/g,'');const T={clear:0,sunny:0,none:0,off:0,light:1,lightrain:1,rain:1,lightsnow:1,snow:1,drizzle:1,heavy:2,heavyrain:2,downpour:2,snowstorm:2,heavysnow:2,storm:3,thunder:3,thunderstorm:3,blizzard:3}[a];
   if(T===undefined){msg('Weather: clear, rain, heavy rain, storm (snow, snowstorm and blizzard in cold places)','#f88');return}loadWeather({type:T,timer:60*60*6,dir:WX.dir});const cold=isCold(G.world.biome[Math.floor((p.x+6)/16)]),nm=T?['','Light rain','Heavy rain','Thunderstorm'][T]+(cold?` (${['','light snow','a snowstorm','a blizzard'][T]} here)`:''):'Clear skies';msg(`Weather set: ${nm}`,'#9fe0ff')}
@@ -177,6 +227,11 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
 // /find <biome>: off to the nearest stretch of that biome; already in one, the next nearest. /find shore swaps between the two coasts
 function findBiome(q){const p=G.player,W=G.world,n=(q||'').toLowerCase().trim();if(!n){msg('Usage: /find <biome>','#f88');return}const px=Math.floor((p.x+p.w/2)/16);
  const go=(x,label)=>{x=Math.max(2,Math.min(W.w-3,Math.round(x)));let y=2;while(y<W.h-2&&!SOLID[W.get(x,y)]&&!(W.liq(x,y)&15))y++;p.x=x*16+2;p.y=(y-3)*16;p.vx=p.vy=0;p.fallStart=p.y;p.grap=null;p.trapped=null;if(p.boat)p.boat=null;sfx('essence');msg(`Found ${label}`,'#cfe8ff')};
+ // in the Ocean: its own biomes, and islands, derelicts, whale falls and brine pools
+ if(W.obio){const pick=(xs,label)=>{xs=xs.filter(x=>Math.abs(x-px)>30).sort((a,b)=>Math.abs(a-px)-Math.abs(b-px));if(!xs.length){msg('None Found','#f88');return}go(xs[0],label)};
+  if(/island/.test(n))return pick((W.islands||[]).map(o=>o.x),'an island');if(/derelict|ship|wreck/.test(n))return pick((W.derelicts||[]).map(o=>o.x+(o.w>>1)),'a derelict');if(/whale/.test(n))return pick((W.whaleFalls||[]).map(o=>o.x),'a whale fall');if(/brine/.test(n))return pick((W.brinePools||[]).map(o=>o.x),'a brine pool');
+  const bi=OBIO.findIndex(b=>b.n.toLowerCase().replace(/^the /,'').startsWith(n.replace(/^the /,'')));if(bi<0){msg('None Found','#f88');return}
+  return pick((W.oseg||[]).filter(s=>s[0]===bi&&!(px>=s[1]&&px<s[2])).map(s=>Math.min(s[2]-20,Math.max(s[1]+20,px<s[1]?s[1]+40:s[2]-40))),OBIO[bi].n)}
  if(/^(shore|shores|beach|beaches|coast)$/.test(n)){const sh=[];for(let x=1;x<W.w;x++){const a=W.biome[x-1]===0,b=W.biome[x]===0;if(a!==b){let k=a?x-1:x,step=a?-1:1;while(k>0&&k<W.w-1&&W.biome[k]===0&&(W.liq(k,W.surf[k]-1)&15))k+=step;if(W.biome[k]===0)sh.push(k)}}
   if(!sh.length){msg('None Found','#f88');return}sh.sort((a,b)=>Math.abs(a-px)-Math.abs(b-px));go(Math.abs(sh[0]-px)<40&&sh.length>1?sh[1]:sh[0],'the shore');return}
  const bi=BIONAME.findIndex(b=>b.toLowerCase()===n||b.toLowerCase().startsWith(n)||(n.endsWith('s')&&b.toLowerCase()===n.slice(0,-1))||(b.toLowerCase().endsWith('s')&&b.toLowerCase().slice(0,-1)===n));
@@ -186,7 +241,7 @@ function findBiome(q){const p=G.player,W=G.world,n=(q||'').toLowerCase().trim();
 addEventListener('keydown',e=>{if(state!=='play'||e.target===cmdIn)return;
  if(e.code===CODE[codePos]){codePos++;if(codePos===CODE.length){codePos=0;if(!G.cheats){G.cheats=true;sfx('craft');msg('Playtest cheats enabled. Press / to open the command box','#9fe0ff')}}}else codePos=e.code===CODE[0]?1:0;
  if((e.key==='/'||e.code==='Slash')&&!UI.open){e.preventDefault();openCmd('/')}},true);
-addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;
+addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.tagName==='INPUT')return;const k=e.code;if(G.cine){skipCine();return}
  if(['Space','KeyW','KeyA','KeyS','KeyD','Tab'].includes(k))e.preventDefault();initAudio();
  if(k==='Escape'){if(journalOpen()){toggleJournal(false);return}if(mapOpen()){toggleMap(false);return}if(plistOpen){plistToggle(false);return}if(warpsOpen())closeWarps();else if(indexOpen())closeIndex();else if(UI.open)toggleInv(false);else setPause(!paused);return}if(paused)return;
  if(!input.keys[k]){if(k==='KeyW'||k==='Space')input.jump=true;if(k==='Space')input.space=true;if(k==='KeyS')input.dropTap=true}
@@ -195,7 +250,7 @@ addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.ta
  if(k==='KeyY'&&!e.repeat)plistToggle();
  if(k==='KeyM'&&!e.repeat)toggleMap();
  if(k==='KeyJ'&&!e.repeat)toggleJournal();
- if(k==='KeyC'&&!e.repeat&&!G.player.fly)setCrawl(G.player,!G.player.crawl);
+ if(k==='KeyC'&&!e.repeat){if(G.player.atHelm){G.player.atHelm=null;msg('You step away from the helm','#cfe8ff')}else if(!G.player.fly)setCrawl(G.player,!G.player.crawl)}
  if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
  if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
  if(k==='KeyQ'&&!UI.open){const p=G.player,s=p.inv[p.sel];if(s){const d=dropItem(p.x+6+p.face*14,p.y+12,s.k,1,exOf(s));if(d){d.vx=p.face*3;d.age=-90}s.n--;if(!s.n)p.inv[p.sel]=null;updateHUD(true)}}
@@ -205,7 +260,7 @@ addEventListener('blur',()=>{input.keys={};input.mouseL=input.mouseR=false});
 C.addEventListener('mousemove',e=>{input.mx=e.clientX;input.my=e.clientY});
 C.addEventListener('mousedown',e=>{initAudio();if(state!=='play'||paused)return;
  if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;const d=dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n,exOf(c));if(d){d.vx=p.face*3.5;d.age=-90}UI.cursor=null;refreshAll();return}
- if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(G.hyperEmpty&&G.hyperEmpty(G.player)){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}
+ if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(G.hyperEmpty&&G.hyperEmpty(G.player)){input.rUsed=true;return}if(useFlare(G.player,mouseWorld())||shipClick(G.player,mouseWorld())||shipBlockClick(G.player)){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}
   else{const s=G.player.inv[G.player.sel],it=s&&IT[s.k];if(it&&it.type==='grapple'&&!UI.hoverPanel&&G.ugGrapple){G.ugGrapple(G.player,it,mouseWorld());input.rUsed=true;return}}if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
 addEventListener('mouseup',e=>{if(e.button===0)input.mouseL=false;if(e.button===2){input.mouseR=false;input.rUsed=false;if(state==='play')goatPressTick(false);const p=G.player;if(p&&p.jarHold>0&&p.jarHold<20&&state==='play'){const t=hoverTile();if(t)jarPlace(p,t.x,t.y)}if(p)p.jarHold=0}});
 const isJar=p=>{const s=p&&p.inv[p.sel];return!!(s&&IT[s.k]&&B[IT[s.k].place]&&B[IT[s.k].place].jar)};
@@ -217,14 +272,14 @@ function mouseWorld(){return{x:(input.mx-VW/2)/cam.z+cam.x,y:(input.my-VH/2)/cam
 function hoverTile(){const m=mouseWorld();const tx=Math.floor(m.x/TS),ty=Math.floor(m.y/TS);const p=G.player;const cx=p.x+p.w/2,cy=p.y+p.h/2;return{x:tx,y:ty,ok:Math.hypot(tx*TS+8-cx,ty*TS+8-cy)<=5.5*TS}}
 // ---------- loop ----------
 function lightRegion(){const W=G.world,z=cam.z,vw=VW/z,vh=VH/z;const rx=Math.floor((cam.x-vw/2)/TS)-4,ry=Math.floor((cam.y-vh/2)/TS)-4,rw=Math.ceil(vw/TS)+9,rh=Math.ceil(vh/TS)+9;
- const p=G.player;W.computeLight(rx,ry,rw,rh,dayLight());const L=W.light;
+ const p=G.player;W.computeLight(rx,ry,rw,rh,dayLight());const L=W.light;shipLights(L,rx,ry,rw,rh);
  const px=Math.floor((p.x+6)/TS)-rx,py=Math.floor((p.y+16)/TS)-ry;const held=p.inv[p.sel],off=p.armor[4];const wet=p.headWater,isFlame=s=>s&&(s.k==='torch'||s.k==='blue_torch'||s.k==='flame_torch'),flame=isFlame(held)||isFlame(off);if(flame&&wet&&!p._fizz){p._fizz=1;msg('Your torch sputters out underwater. A lantern keeps burning','#9ac8e8');sfx('plop')}if(!wet||!flame)p._fizz=0;
  // light from the main hand and the off-hand: whichever is brighter
- const lightOf=s=>!s?0:isFlame(s)?(wet?0:s.k==='flame_torch'?1.7:s.k==='blue_torch'?.7:1):s.k==='lantern'?(wet?1:.8):s.k==='glowshroom'?(wet?.5:.8):s.k.startsWith('fairy_jar_')?.75:0;const torch=Math.max(lightOf(held),lightOf(off));
+ const lightOf=s=>!s?0:s.k==='dive_light'?(wet?1.9:.4):isFlame(s)?(wet?0:s.k==='flame_torch'?1.7:s.k==='blue_torch'?.7:1):s.k==='lantern'?(wet?1:.8):s.k==='glowshroom'?(wet?.5:.8):s.k.startsWith('fairy_jar_')?.75:0;const torch=Math.max(lightOf(held),lightOf(off));
  const TR=8.5*Math.max(1,torch),TI=Math.ceil(TR);for(let dy=-TI;dy<=TI;dy++)for(let dx=-TI;dx<=TI;dx++){const x=px+dx,y=py+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const d=Math.hypot(dx,dy);const v=Math.max(.16*(1-d/3.5),torch*(1-d/TR));if(v>L[y*rw+x])L[y*rw+x]=v}
  boatLights(L,rx,ry,rw,rh);
  for(const r of G.remotes||[]){if(r.dead)continue;const lv=k=>!k?0:k==='flame_torch'?1.7:k==='blue_torch'?.7:k==='torch'?1:k==='lantern'?.8:k==='glowshroom'?.8:k.startsWith('fairy_jar_')?.75:0;const k=[r.inv[0]&&r.inv[0].k,r.armor&&r.armor[4]&&r.armor[4].k].sort((a,b)=>lv(b)-lv(a))[0],tv=!k?0:k==='flame_torch'?1.7:k==='blue_torch'?.7:k==='torch'?1:k==='lantern'?.8:k==='glowshroom'?.8:0;if(!tv)continue;const qx=Math.floor((r.x+6)/TS)-rx,qy=Math.floor((r.y+16)/TS)-ry,TR=8.5*Math.max(1,tv),TI=Math.ceil(TR);for(let dy=-TI;dy<=TI;dy++)for(let dx=-TI;dx<=TI;dx++){const x=qx+dx,y=qy+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const v=tv*(1-Math.hypot(dx,dy)/TR);if(v>L[y*rw+x])L[y*rw+x]=v}}if(px>=0&&py>=0&&px<rw&&py<rh)G.playerLight=Math.max(L[py*rw+px],L[Math.max(0,py-1)*rw+px]);
- ugLights(L,rx,ry,rw,rh);fireLights(L,rx,ry,rw,rh);
+ ugLights(L,rx,ry,rw,rh);fireLights(L,rx,ry,rw,rh);diveLights(L,rx,ry,rw,rh);
  // sight from the Missing's essence, and for a while after eating a lumi fruit, four levels more
  const fl=Math.min(1,((p.vision||0)+(p.fx&&p.fx.lumi>0?4:0))/10);if(fl>0){const n=rw*rh;for(let i=0;i<n;i++)if(L[i]<fl)L[i]=fl}
  G._lightRegion={rx,ry,rw,rh}}
@@ -238,6 +293,11 @@ function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx
  // the Missing hunting someone nearby drowns out everything else
  const hunt=G.mobs.some(o=>o.type==='missing'&&!o.dead&&(o.state==='chase'||o.state==='scream')&&Math.hypot(o.x-p.x,o.y-p.y)<80*TS);
  if(hunt)m='missing';
+ else if(W.obio){const d=ty-W.seaLevel,ob=W.obio[Math.max(0,Math.min(W.w-1,tx))];
+  if(G.combatT>0)m=d>60?'combat_deep_sea':'combat_ocean';
+  else if(z!=='surface')m='cave';
+  else if(p.headWater)m=d<60?(ob===3?'ocean_kelp':'under_sunlit'):d<160?'under_twilight':'under_midnight';
+  else if(storm)m='none';else if(isNight())m='ocean_night';else m=ob===3?'ocean_kelp':ob===6?'ocean_sargasso':ob===5||ob===7?'ocean_open':'ocean_shallows'}
  else if(G.combatT>0){m=z==='hell'?'combat_hell':(z==='abyss'||z==='basalt')?'combat_deep':(z==='cave'||z==='slate')?'combat_cave':z==='sky'?'combat_sky':b===3?'combat_desert':(b===4||b===6)?'combat_frost':(b===5||b===7)?'combat_wild':isNight()?'combat_night':'combat'}
  else if(storm)m='none';else if(p.headWater)m='water';else if(z==='hell')m='hell';else if(z==='sky')m='sky';else if(z==='surface')m=isNight()?(dayKey%2?'night_b':'night_a'):(dayKey%2?'day_b':'day_a');else m='cave';
  setMusic(m,p.headWater)}
@@ -247,7 +307,7 @@ function update(){G.tick++;const p=G.player,W=G.world;
  G.time=(G.time+1/(60*60*14))%1;const nk=Math.floor(G.time*2+G.tick/(60*60*14)*2);dayKey=Math.floor(G.tick/(60*60*7));
  const mw=mouseWorld();G.mouseW=mw;const ht=hoverTile();
  const blockInput=UI.open&&UI.hoverPanel;
- const idle=paused||G._bg,inp=idle?IDLE:input;updatePlayer(inp);updateBoats(inp,mw);if(!p.dead&&!idle)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
+ const idle=paused||G._bg||cineActive(),inp=idle?IDLE:input;updatePlayer(inp);updateBoats(inp,mw);if(!p.dead&&!idle)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
  input.jump=false;input.space=false;input.dropTap=false;
  {const p=G.player;if(p.jarHold>0){if(!input.mouseR||!isJar(p))p.jarHold=0;else if(++p.jarHold>=180){p.jarHold=0;jarRelease(p,mouseWorld())}}}
  const host=!G.net||G.net.host;
@@ -265,8 +325,8 @@ function update(){G.tick++;const p=G.player,W=G.world;
  if(G.openChest){const c=G.openChest;if(Math.hypot(c.x*TS-p.x,c.y*TS-p.y)>7*TS||!B[W.get(c.x,c.y)].chest){G.openChest=null;if(UI.open)refreshAll()}}
  if(G.tick-lastSave>60*120)saveGame();
  // camera
- const tx=p.x+p.w/2,ty=p.y+p.h/2;cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;const hw=VW/2/cam.z,hh=VH/2/cam.z;cam.x=Math.max(hw,Math.min(W.w*TS-hw,cam.x));cam.y=Math.max(hh,Math.min(W.h*TS-hh,cam.y));
- netTick();wildAmbience();mapTick();fireTick();goatPressTick(input.mouseR);if(G.tick%30===0)setBadge();if(plistOpen&&G.tick%20===0)renderPlist();
+ const tx=p.x+p.w/2,ty=p.y+p.h/2;cam.x+=(tx-cam.x)*.15;cam.y+=(ty-cam.y)*.15;const hw=VW/2/cam.z,hh=VH/2/cam.z;cineTick();cam.x=Math.max(hw,Math.min(W.w*TS-hw,cam.x));cam.y=Math.max(hh,Math.min(W.h*TS-hh,cam.y));
+ netTick();wildAmbience();mapTick();fireTick();edgeTick();shipsTick(input);oceanTick();diveTick();goatPressTick(input.mouseR);if(G.tick%30===0)setBadge();if(plistOpen&&G.tick%20===0)renderPlist();
  G.shake=(G.shake||0)*.85;cam.sx=(Math.random()-.5)*G.shake;cam.sy=(Math.random()-.5)*G.shake}
 // ---------- sleeping: fade to black, "sweet dreams...", wake at dawn ----------
 const sleepEl=document.createElement('div');sleepEl.id='sleepFx';sleepEl.innerHTML='<span>sweet dreams...</span>';document.body.appendChild(sleepEl);
@@ -279,7 +339,7 @@ function sleepStep(p,W){const s=G.sleep;s.t++;p.vx=0;
 let last=performance.now(),acc=0,fpsT=0,frames=0;const PERF=[];
 let lastFrameAt=0,bgDrove=false;
 function frame(t){lastFrameAt=performance.now();if(bgDrove){bgDrove=false;acc=0;last=t}acc+=Math.min(100,t-last);last=t;
- if(state==='play'){const t0=performance.now();let n=0;while(acc>=1000/60){acc-=1000/60;if(!paused||hostLive()){update();n++}}const t1=performance.now();try{draw(ctx,VW,VH,DPR,UI.hoverPanel?null:hoverTile(),!G.fullbright)}catch(e){console.error(e)}const t2=performance.now();PERF.push([t1-t0,t2-t1,n]);if(PERF.length>600)PERF.shift()}
+ if(state==='play'){const t0=performance.now();let n=0;while(acc>=1000/60){acc-=1000/60;if(!paused||hostLive()){update();n++}}const t1=performance.now();try{draw(ctx,VW,VH,DPR,UI.hoverPanel?null:hoverTile(),!G.fullbright);if(G.cine||G.fade){ctx.setTransform(DPR,0,0,DPR,0,0);drawCine(ctx,VW,VH)}}catch(e){console.error(e)}const t2=performance.now();PERF.push([t1-t0,t2-t1,n]);if(PERF.length>600)PERF.shift()}
  else if(state!=='cine'&&!introRunning()){acc=0;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0e0b14';ctx.fillRect(0,0,C.width,C.height)}else acc=0;
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);

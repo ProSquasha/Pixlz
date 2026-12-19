@@ -102,3 +102,32 @@ export function drawBackdrop(ctx,W_,H_,o){const z=o.z,ps=Math.max(2,Math.round(2
   if(fade<1&&prev>=0){const e=LY[1][L],[fx,fy]=drawLayer(e.g,prev,L,bw,bh,ps,z,o.camx,vOff,k,day,low);ctx.globalAlpha=1-fade;ctx.drawImage(e.cv,-fx*ps,fy*ps,(bw+2)*ps,(bh+2)*ps)}
   const e=LY[0][L],[fx,fy]=drawLayer(e.g,cur,L,bw,bh,ps,z,o.camx,vOff,k,day,low);ctx.globalAlpha=fade<1&&prev>=0?fade:1;ctx.drawImage(e.cv,-fx*ps,fy*ps,(bw+2)*ps,(bh+2)*ps)}
  ctx.globalAlpha=1}
+
+// ---- under the sea: the sky gives way to deepening water, with the shapes of each biome far off in the blue ----
+// drawn at a quarter of screen size and scaled up, so it stays chunky like the rest of the backdrop
+let ucv=null,uc=null;
+const UWC=[['#5ab4e0','#2a6ab0'],['#4aa4cc','#24609c'],['#5aacd8','#2a64a8'],['#3a9a74','#1c4a3a'],['#7aa8c4','#3a5a80'],['#3a84c0','#1a3a70'],['#5a8a7a','#2a4040'],['#2a70c0','#0e2a60']];
+export function drawUnderwater(ctx,W_,H_,o){const S=4,w=Math.ceil(W_/S),h=Math.ceil(H_/S);
+ if(!ucv||ucv.width!==w||ucv.height!==h){ucv=document.createElement('canvas');ucv.width=w;ucv.height=h;uc=ucv.getContext('2d')}
+ const c=uc,top=Math.max(0,Math.floor(o.seaPx/S));c.clearRect(0,0,w,h);if(top>=h)return;
+ const pal=UWC[o.bio]||UWC[0],A=hex(pal[0]),B=hex(pal[1]),DARK=[4,8,18],day=.35+.65*o.day;
+ // depth (in blocks below the surface) of each row of the view
+ const depthAt=py=>((py*S-H_/2)/o.z+o.camy)/16-o.sea;
+ for(let py=top;py<h;py++){const d=Math.max(0,depthAt(py));let col=d<60?mixA(A,B,d/60):d<160?mixA(B,DARK,(d-60)/100*.75):mixA(mixA(B,DARK,.75),DARK,Math.min(1,(d-160)/120));col=col.map(v=>v*day);c.fillStyle=css(col);c.fillRect(0,py,w,1)}
+ // far-off shapes, drifting slowly with the view
+ const par=o.camx*.15/S,silC=d=>css(mixA(B,DARK,Math.min(1,.35+d/200)).map(v=>v*day*.85));
+ const floorRow=h-1,room=Math.max(0,h-top-6),clipTop=top+6;c.save();c.beginPath();c.rect(0,clipTop,w,h-clipTop);c.clip();
+ if(o.bio===3){// kelp stalks reaching up out of the gloom
+  for(let i=0;i<40;i++){const x=((i*53-par)%(w+40)+w+40)%(w+40)-20,ht=room*(.5+((i*37)%50)/100);c.fillStyle=silC(40+(i%3)*20);for(let y=0;y<ht;y++){const sw=Math.round(Math.sin((y+o.t*.03+i)*.12)*1.5);c.fillRect(x+sw,floorRow-y,i%4?1:2,1)}}}
+ else if(o.bio===5){// stone spires
+  for(let i=0;i<14;i++){const x=((i*97-par*.8)%(w+80)+w+80)%(w+80)-40,ht=room*(.3+((i*41)%60)/100),bw=8+(i*13)%14;c.fillStyle=silC(80);for(let y=0;y<ht;y++){const ww=Math.max(1,Math.round(bw*(1-y/ht)));c.fillRect(x-ww/2,floorRow-y,ww,1)}}}
+ else if(o.bio===6){// sargasso hanging from the surface
+  if(top>0||o.seaPx>-200)for(let i=0;i<60;i++){const x=((i*29-par)%(w+20)+w+20)%(w+20)-10,len=4+(i*17)%14;c.fillStyle=css(mixA(hex('#6a6a3a'),B,.5).map(v=>v*day));for(let y=0;y<len;y++)c.fillRect(x+Math.round(Math.sin((y+i)*.6)),top+y,1,1)}}
+ else if(o.bio!==7){// reef mounds along the bottom, with coral fans on top
+  for(let i=0;i<24;i++){const x=((i*61-par)%(w+60)+w+60)%(w+60)-30,ht=Math.min(room*.5,6+(i*23)%14),bw=10+(i*31)%20;c.fillStyle=silC(30);for(let y=0;y<ht;y++){const ww=Math.round(bw*Math.sqrt(1-y/ht));c.fillRect(x-ww/2,floorRow-y,ww,1)}if(o.bio!==4){c.fillStyle=silC(10);c.fillRect(x-1,floorRow-ht-3,1,3);c.fillRect(x+2,floorRow-ht-2,1,2)}}}
+ c.restore();
+ // shafts of sunlight near the surface
+ if(o.day>.4){for(let i=0;i<7;i++){const x0=((i*71+o.t*.05-par*.3)%(w+60)+w+60)%(w+60)-30,len=Math.min(h-top,90);c.globalAlpha=.07*o.day;c.fillStyle='#ffffff';for(let y=0;y<len;y++){const d=depthAt(top+y);if(d>70)break;c.fillRect(x0+y*.35,top+y,3+(i%3),1)}c.globalAlpha=1}}
+ // drifting specks: bubbles near the top, marine snow in the deep
+ for(let i=0;i<70;i++){const x=((i*37+Math.sin(o.t*.01+i)*4-par*1.4)%w+w)%w,y=top+((i*53+o.t*(.05+(i%5)*.02))%(h-top+1));const d=depthAt(y);c.fillStyle=d>60?'rgba(200,210,220,.35)':'rgba(220,240,255,.4)';c.fillRect(x|0,y|0,1,1)}
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(ucv,0,0,w*S,h*S);ctx.restore()}

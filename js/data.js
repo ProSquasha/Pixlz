@@ -250,6 +250,64 @@ for(const f of UGFLAV){if(f.mono&&!f.grow)f.grow=f.mono;if(f.mono&&!f.mob)f.mob=
 D('thornbloom',{n:'Thornbloom',solid:false,h:.05,deco:'floor',light:.2,tint:'#3ad84a',thorn:6,noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['thornbloom']});
 D('bog_lantern',{n:'Bog Lantern',solid:false,h:.05,deco:'floor',light:.28,tint:'#c8301e',tx:['boglantern']});
 D('frost_lily',{n:'Frost Lily',solid:false,h:.03,deco:'floor',light:.4,tint:'#3aa8ff',tx:['frostlily']});
+// ---- ship building ----
+// ---- the Ocean's own blocks ----
+for(const[k,n,hue]of[['giant_kelp','Giant Kelp',0],['giant_kelp_red','Red Giant Kelp',-78],['giant_kelp_yellow','Golden Giant Kelp',-42]]){D(k,{aqua:1,n,solid:false,h:.08,kelp:1,noItem:1,drop:'seaweed',hue:hue||undefined,tx:['gkelp',0]});D(k+'_top',{aqua:1,n,solid:false,h:.08,kelp:1,noItem:1,drop:'seaweed',hue:hue||undefined,tx:['gkelp',1]})}
+for(const sd of['l','r']){D('giant_kelp_'+sd,{aqua:1,n:'Thick Giant Kelp',solid:false,h:.12,kelp:1,noItem:1,drop:'seaweed',tx:['gkelp2',sd,0]});D('giant_kelp_'+sd+'_top',{aqua:1,n:'Thick Giant Kelp',solid:false,h:.12,kelp:1,noItem:1,drop:'seaweed',tx:['gkelp2',sd,1]})}
+D('kelp_pod',{aqua:1,n:'Bio-Oil Pod',solid:false,h:.05,light:.22,tint:'#f0b850',noItem:1,drop:'bio_oil',tx:['kpod']});
+D('reef_rock',{n:'Reef Rock',h:.9,p:1,tx:['stone','#c9b49a','#a99680','#ddcbb2']});
+D('bleached_coral',{aqua:1,n:'Bleached Coral',solid:false,h:.2,deco:'floor',filt:'saturate(0) brightness(1.5) contrast(.8)',drop:null,noItem:1,tx:['coral','red']});
+D('bleached_brain',{aqua:1,n:'Bleached Brain Coral',solid:false,h:.2,deco:'floor',filt:'saturate(0) brightness(1.4) contrast(.8)',drop:null,noItem:1,tx:['coral','pink']});
+D('sargassum',{aqua:1,n:'Sargassum Mat',solid:false,plat:1,h:.1,noItem:1,drop:'seaweed',tx:['sargassum']});
+D('sargassum_weed',{aqua:1,n:'Sargassum',solid:false,h:.05,noItem:1,drop:'seaweed',tx:['sargweed']});
+D('salt_crust',{n:'Salt Crust',h:.5,tx:['noise','#e6e1d4','#cfc9ba','#f4f1ea']});
+D('brine',{aqua:1,n:'Brine',solid:false,h:.05,light:.14,tint:'#6ac0a8',noItem:1,drop:null,tx:['brine']});
+D('whale_bone',{n:'Whale Bone',h:1.2,p:1,drop:'bone',noItem:1,tx:['wbone']});
+D('weathered_planks',{n:'Weathered Planks',h:.6,tool:'axe',tx:['wplank']});
+D('crew_remains',{n:'Crew Remains',solid:false,h:.15,deco:'floor',noItem:1,drop:'bone',tx:['remains']});
+D('torn_sail',{n:'Torn Sail',solid:false,h:.15,ship:1,tx:['tsail']});
+D('anchor_chain',{n:'Anchor Chain',solid:false,aqua:1,h:99,noItem:1,drop:null,tx:['achain']});
+// ---- the Ocean's floors, reefs, islands and deeps ----
+for(const[k,n,c]of[['reef_sand','Reef Sand',['#efe4cf','#e2d4ba','#f8f0e0']],['silt_sand','Silty Sand',['#b8a878','#a49464','#c8ba8c']],['dark_sand','Dark Sand',['#a08e66','#8c7a56','#b09e76']],['kelp_silt','Kelp Silt',['#86866a','#727258','#96967a']],['coral_rubble','Coral Rubble',['#d8d0c4','#beb6a8','#ece6dc']],['deep_ooze','Deep Ooze',['#4a4e58','#3c4048','#585c66']],['drift_mud','Drift Mud',['#6a5e46','#5a4e3a','#7a6e54']]])D(k,{n,h:.32,grav:1,tx:['noise',...c]});
+for(const[k,n,c]of[['brain_coral_block','Brain Coral Block',['#e88ab8','#b0587e','#ffc0dc']],['tube_coral_block','Tube Coral Block',['#8a5ad8','#5a3aa0','#b890f0']],['fire_coral_block','Fire Coral Block',['#e8603a','#a83a20','#ffa070']],['star_coral_block','Star Coral Block',['#e8c040','#a8862a','#fff0a0']],['dead_coral_block','Dead Coral Block',['#a8a49c','#86827a','#c4c0b8']]])D(k,{n,h:.8,p:1,tx:['cblock',...c]});
+D('sea_fan',{aqua:1,n:'Sea Fan',solid:false,h:.1,deco:'floor',tx:['seafan','#a050d0','#e0a0ff']});
+D('sea_fan_red',{aqua:1,n:'Red Sea Fan',solid:false,h:.1,deco:'floor',tx:['seafan','#d04a4a','#ffa090']});
+D('staghorn',{aqua:1,n:'Staghorn Coral',solid:false,h:.1,deco:'floor',tx:['stag']});
+D('tube_sponge',{aqua:1,n:'Tube Sponge',solid:false,h:.1,deco:'floor',tx:['sponge','#e8862a','#ffc070']});
+D('tube_sponge_yellow',{aqua:1,n:'Yellow Tube Sponge',solid:false,h:.1,deco:'floor',tx:['sponge','#e0c030','#fff090']});
+D('anemone',{aqua:1,n:'Anemone',solid:false,h:.1,deco:'floor',light:.12,tint:'#ff9ad0',tx:['anem','#f070b0','#ffd0e8']});
+D('anemone_green',{aqua:1,n:'Green Anemone',solid:false,h:.1,deco:'floor',light:.12,tint:'#9aff9a',tx:['anem','#50c060','#c0ffc0']});
+D('tall_seagrass',{aqua:1,n:'Tall Seagrass',solid:false,h:.03,kelp:1,noItem:1,drop:null,tx:['tsgrass',0]});D('tall_seagrass_top',{aqua:1,n:'Tall Seagrass',solid:false,h:.03,kelp:1,noItem:1,drop:null,tx:['tsgrass',1]});
+D('short_seagrass',{aqua:1,n:'Short Seagrass',solid:false,h:.02,deco:'floor',noItem:1,drop:null,tx:['sgrass']});
+D('giant_clam',{aqua:1,n:'Giant Clam',solid:false,h:.8,deco:'floor',noItem:1,drop:'pearl',tx:['clam']});
+D('tube_worms',{aqua:1,n:'Tube Worms',solid:false,h:.1,deco:'floor',tx:['tworm']});
+D('vent',{n:'Hydrothermal Vent',h:1.4,p:1,light:.7,tint:'#ff8a3a',tx:['vent']});
+D('island_grass',{n:'Island Grass',h:.4,drop:'sand',noItem:1,tx:['grass','#d8c088','#c4ac74','#e4cc94','#7ac83c','#5aa82e']});
+D('beach_grass',{n:'Beach Grass',solid:false,h:.03,deco:'floor',noItem:1,drop:'plant_fiber',dropCh:.5,tx:['bgrass']});
+D('hibiscus',{n:'Hibiscus',solid:false,h:.03,deco:'floor',tx:['hibis','#e8304a']});
+D('hibiscus_yellow',{n:'Yellow Hibiscus',solid:false,h:.03,deco:'floor',tx:['hibis','#f0c020']});
+D('sea_grape_bush',{n:'Sea Grape Bush',solid:false,h:.1,deco:'floor',noItem:1,drop:'sea_grapes',tx:['sgrape']});
+D('coconut_cluster',{n:'Coconuts',solid:false,h:.1,deco:'ceil',noItem:1,drop:'coconut',tx:['coco']});
+// ---- diving: the Engineering Table, dive suits, air pumps and hoses, lights, flares, beacons and the compass ----
+D('engineering_table',{n:'Engineering Table',solid:false,h:.6,tool:'pickaxe',station:1,tx:['engtable']});
+D('air_pump',{n:'Air Pump',solid:false,h:.6,tool:'pickaxe',aqua:1,tx:['airpump']});
+D('air_hose',{n:'Air Hose',solid:false,h:.1,aqua:1,tx:['airhose']});
+D('beacon',{n:'Beacon',solid:false,h:.5,tool:'pickaxe',aqua:1,light:.95,tint:'#ff5a4a',tx:['beacon']});
+export const DIVE=[{k:'copper',n:'Copper',m:'copper_ingot',c:'#c87a48',air:1800,depth:60},{k:'iron',n:'Iron',m:'iron_ingot',c:'#a8acb4',air:3600,depth:160},{k:'steel',n:'Steel',m:'steel_ingot',c:'#6a7890',air:7200,depth:320}];
+D('shipwright_table',{n:"Shipwright's Table",solid:false,h:.5,tool:'axe',station:1,ship:1,tx:['swtable',0]});
+D('shipwright_table_r',{n:"Shipwright's Table",solid:false,h:.5,tool:'axe',ship:1,noItem:1,drop:'shipwright_table',tx:['swtable',1]});
+D('treated_planks',{n:'Treated Planks',h:1.6,tool:'axe',ship:1,tx:['treated']});
+D('plate_hull',{n:'Plate Hull',h:2.6,p:2,tool:'pick',ship:1,tx:['platehull']});
+D('sail_block',{n:'Sail',solid:false,h:.3,ship:1,tx:['sail']});
+D('mast',{n:'Oak Mast',solid:false,h:1,tool:'axe',ship:1,tx:['mast','#8a5e30','#6a4422','#a8743c']});
+for(const w of WOODS.concat(WOODS2,[['weathered','Weathered','#8a8070','#625a4c','#a29a88']]))D(w[0]==='weathered'?'weathered_mast':'mast_'+w[0],{n:w[1]+' Mast',solid:false,h:1,tool:'axe',ship:1,tx:['mast',w[2],w[3],w[4]]});
+D('cargo_hold',{n:'Cargo Hold',solid:false,h:.8,tool:'axe',chest:1,ship:1,tx:['cargo']});
+D('lantern_mount',{n:'Lantern Mount',solid:false,h:.3,p:1,ship:1,tx:['lmount',0,0]});
+D('lantern_mount_lit',{n:'Lantern Mount',solid:false,h:.3,p:1,ship:1,light:.95,noItem:1,drop:'lantern_mount',tx:['lmount',1,0]});
+for(const[s,o]of[['l',-1],['r',1]]){D('lantern_mount_'+s,{n:'Lantern Mount',solid:false,h:.3,p:1,ship:1,noItem:1,drop:'lantern_mount',tx:['lmount',0,o]});D('lantern_mount_'+s+'_lit',{n:'Lantern Mount',solid:false,h:.3,p:1,ship:1,light:.95,noItem:1,drop:'lantern_mount',tx:['lmount',1,o]})}
+D('helm',{n:'Helm',solid:false,h:.8,tool:'axe',ship:1,tx:['helm']});
+D('anchor',{n:'Anchor',solid:false,h:1.2,p:1,ship:1,tx:['anchor']});
+D('capstan',{n:'Capstan',solid:false,h:.8,tool:'axe',ship:1,tx:['capstan']});
 D('moth_lamp',{n:'Moth Lamp',solid:false,h:.2,light:.85,tint:'#ffd0a0',tx:['mothlamp']});
 // the Frozen Undergrowth's own cold growth: moss, vines, roots, ferns and water plants in shades of ice blue
 export const FROSTED={moss_block:'Frost Moss',moss_carpet:'Frost Moss',vine:'Frost Vine',hanging_roots:'Frost Roots',fern:'Frost Fern',fern_low:'Frost Fern',fern_top:'Frost Fern',seagrass:'Frost Seagrass',glow_coral:'Frost Coral',lily_pad:'Frost Lily Pad',duckweed:'Frost Duckweed'};
@@ -387,7 +445,9 @@ F('alligator_jerky','Alligator Jerky','jwavy','#7e5232',50,10,{icon:{shape:'jwav
 export const FISH={bluegill:['Bluegill','#5a8aa8','#e8b040','#3a5a78',10,6,.8,5],bass:['Bass','#5a7a3a','#d8d8a8','#3a5a2a',14,7,1.6,7],perch:['Perch','#b8a840','#f0e8c0','#3a5a2a',12,6,.9,5],gar:['Gar','#7a8a5a','#d8dcc0','#4a5a3a',22,5,2,7],
  trout:['Trout','#8a9a8a','#e8a8a0','#5a6a5a',14,6,1.4,6],crappie:['Crappie','#a8b0a8','#e8ece0','#3a4a3a',11,7,.9,5],piranha:['Piranha','#6a7480','#d84030','#3a4048',10,7,1.2,4],catfish:['Catfish','#6a5a4a','#c8b898','#3e3428',18,7,1.8,8],
  cod:['Cod','#a89a7a','#ece4d0','#6a5e48',16,7,1.6,7],seabass:['Sea Bass','#4a5a6a','#e0e4e8','#2e3a48',18,8,1.9,8],tuna:['Tuna','#2a3a5a','#c8d0d8','#e8c040',26,10,3,12],swordfish:['Swordfish','#3a4a6a','#d8dde4','#2a3448',32,9,3.6,14],
- nibbler:['Nibbler','#e8862a','#ffd890','#8a4416',8,5,.7,4],longeye:['Longeye','#c8743a','#ffe2b0','#6a3418',26,5,2.4,9],striker:['Striker','#a85a2a','#f0c080','#4e2812',22,11,3,11],small_fry:['Small Fry','#a8b8b0','#e0e8e0','#7a8a80',5,3,0,0]};
+ nibbler:['Nibbler','#e8862a','#ffd890','#8a4416',8,5,.7,4],longeye:['Longeye','#c8743a','#ffe2b0','#6a3418',26,5,2.4,9],striker:['Striker','#a85a2a','#f0c080','#4e2812',22,11,3,11],flounder:['Flounder','#8a7a5a','#d8ccb0','#5a4e38',16,5,1.3,6],
+ sardine:['Sardine','#6a8eb0','#e8eef4','#3e5e80',8,4,.5,3],mackerel:['Mackerel','#2e7a6a','#e0e8e0','#1a3a36',14,5,1.2,6],reef_wrasse:['Reef Wrasse','#2ab0c8','#f0d040','#d04a8a',10,6,.8,4],parrotfish:['Parrotfish','#3ac890','#f08ab0','#2a6a8a',16,8,1.5,7],
+ lanternfish:['Lanternfish','#2a3a5a','#9ad8ff','#101828',9,4,.8,4],hatchetfish:['Hatchetfish','#a8b4c4','#e8f0ff','#4a5868',8,7,.7,4],anglerfish:['Anglerfish','#3a2e34','#6a5a60','#1a1418',18,12,2.4,9],small_fry:['Small Fry','#a8b8b0','#e0e8e0','#7a8a80',5,3,0,0]};
 for(const k in FISH){const[n,a,b,c,w,h,str,food]=FISH[k];if(k!=='small_fry')F('raw_'+k,'Raw '+n,'fish',a,food,0,{stack:99,icon:{shape:'fish',cols:[a,c,b],pal:{w:'#ffffff'}}})}
 // fillets: every fish cuts into its own fillets, more of them the bigger the fish
 const FLESH={tuna:'#c84a4a',trout:'#f0a080',swordfish:'#e8b0a0',gar:'#e8d8c0',catfish:'#ecdcc8',piranha:'#e8a0a0'};
@@ -472,7 +532,7 @@ I('saddle',{n:'Saddle',type:'saddle',stack:1,icon:{shape:'saddle',cols:['#9a6234
 for(const[k,n,c]of BUCKETS){I(k+'_bucket_milk',{n:n+' Bucket of Milk',type:'milk',mat:k,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#f4f2ec'}}});I(k+'_bucket',{n:n+' Bucket',type:'bucket',mat:k,stack:16,icon:{shape:'bucket',cols:tri(c),pal:{s:'#26222a'}}});I(k+'_bucket_water',{n:n+' Bucket of Water',type:'bucket',mat:k,water:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#3a7ad8'}}})}
 
 // ---------------- RECIPES ----------------
-export const STATIONS=['workbench','furnace','anvil','forge','star_altar'];
+export const STATIONS=['workbench','furnace','anvil','forge','star_altar','shipwright_table','engineering_table'];
 export const R=[];
 const rc=(out,n,inp,st='none')=>R.push({out,n,inp,st});
 rc('campfire',1,{LOGS:3,coal:2});rc('campfire',1,{LOGS:3,charcoal:2});rc('campfire',1,{LOGS:3,gel:5});rc('flint_and_steel',1,{flint:1,iron_ingot:1});rc('saddle',1,{leather:4,rope:2,copper_ingot:2,iron_ingot:1},'anvil');rc('planks',4,{oak_log:1});rc('mangrove_planks',4,{mangrove_log:1});rc('charcoal',1,{mangrove_log:1},'furnace');for(const w of['birch','pine','palm','jungle'])rc(w+'_planks',4,{[w+'_log']:1});rc('fence',3,{oak_planks:4,stick:2},'workbench');
@@ -500,11 +560,30 @@ rc('hearty_meal',1,{cooked_goat:1,cooked_rabbit:1,carrot:1,onion:1,wooden_bowl:1
 rc('cooked_rabbit',1,{raw_rabbit:1},'furnace');
 rc('leather_cap',1,{leather:4,rope:2},'workbench');rc('leather_tunic',1,{leather:7,rope:3},'workbench');rc('leather_pants',1,{leather:5,rope:2},'workbench');
 rc('buffalo_hood',1,{buffalo_hide:3,leather:2,rope:2},'workbench');rc('buffalo_cloak',1,{buffalo_hide:5,leather:3,rope:3},'workbench');rc('buffalo_leggings',1,{buffalo_hide:4,leather:2,rope:2},'workbench');
-rc('salt',2,{saltpeter:1},'workbench');rc('cooked_venison',1,{venison:1},'furnace');rc('venison_jerky',1,{venison:1,salt:1},'prep_table');rc('cooked_wolf',1,{raw_wolf:1},'furnace');rc('wolf_jerky',1,{raw_wolf:1,salt:1},'prep_table');rc('cooked_shark',1,{raw_shark:1},'furnace');rc('shark_jerky',1,{raw_shark:1,salt:1},'prep_table');rc('boomerang',1,{antler:2,copper_ingot:2,rope:2,planks:2},'workbench');rc('fishing_rod',1,{planks:3,rope:3,copper_ingot:1,iron_ingot:1,feather:1},'workbench');rc('grappler',1,{trap_jaw_vine:2,stick:3,string:4,iron_ingot:2},'workbench');rc('bio_oil',1,{glow_pod:3,jar:1},'workbench');rc('molotov',1,{bio_oil:1,cloth:1});rc('fishsword',1,{planks:2,rope:2,iron_ingot:3,swordfish_sword:1},'anvil');
+rc('salt',2,{saltpeter:1},'workbench');rc('cooked_venison',1,{venison:1},'furnace');rc('venison_jerky',1,{venison:1,salt:1},'prep_table');rc('cooked_wolf',1,{raw_wolf:1},'furnace');rc('wolf_jerky',1,{raw_wolf:1,salt:1},'prep_table');rc('cooked_shark',1,{raw_shark:1},'furnace');rc('shark_jerky',1,{raw_shark:1,salt:1},'prep_table');rc('boomerang',1,{antler:2,copper_ingot:2,rope:2,planks:2},'workbench');rc('fishing_rod',1,{planks:3,rope:3,copper_ingot:1,iron_ingot:1,feather:1},'workbench');rc('grappler',1,{trap_jaw_vine:2,stick:3,string:4,iron_ingot:2},'workbench');rc('bio_oil',1,{glow_pod:3,jar:1},'workbench');rc('cooked_crab',1,{crab_meat:1},'furnace');F('cooked_sardine','Cooked Sardine','fish',['#c8884a','#8a5a2a','#e8b070'],10,4,{icon:{shape:'fish',cols:['#b89060','#7a5a30','#e0c080'],pal:{w:'#2a1a10'}}});F('dried_sardine','Dried Sardine','fish',['#a89068','#6e5838','#d0bc90'],14,3,{icon:{shape:'fish',cols:['#a89068','#6e5838','#d0bc90'],pal:{w:'#3a2a18'}}});rc('cooked_sardine',1,{raw_sardine:1},'furnace');rc('dried_sardine',2,{raw_sardine:2,salt:1},'prep_table');if(IT.weathered_planks)IT.weathered_planks.plank=1;rc('molotov',1,{bio_oil:1,cloth:1});rc('fishsword',1,{planks:2,rope:2,iron_ingot:3,swordfish_sword:1},'anvil');
 for(const k in FISH){if(k==='small_fry')continue;rc('cooked_'+k+'_fillet',1,{[k+'_fillet']:1},'furnace');rc('fish_jerky',1,{[k+'_fillet']:1,salt:1},'prep_table');rc('cooked_fish',FISH[k][4]>=24?2:1,{['raw_'+k]:1},'furnace');rc('fish_jerky',1,{['raw_'+k]:1,salt:1},'prep_table')}rc('cooked_buffalo',1,{buffalo_meat:1},'furnace');rc('buffalo_jerky',1,{buffalo_meat:1,salt:1},'prep_table');rc('cooked_alligator',1,{alligator_meat:1},'furnace');rc('alligator_jerky',1,{alligator_meat:1,salt:1},'prep_table');rc('jerky',1,{raw_meat:1,salt:1},'prep_table');rc('goat_jerky',1,{goat_meat:1,salt:1},'prep_table');rc('rabbit_jerky',1,{raw_rabbit:1,salt:1},'prep_table');
 rc('fire_res_potion',1,{glass:1,aloe:2,sulfur:1},'workbench');rc('adobe_bricks',4,{sand:2,clay:1,wheat:1},'workbench');rc('adobe_wall',4,{adobe_bricks:1},'workbench');
 rc('regen_potion',1,{glass:1,mushroom:1,blue_gel:2},'workbench');
-rc('crystal_lamp',1,{amethyst:2,glass:1},'workbench');rc('moth_lamp',1,{moth_dust:3,glass:1},'workbench');
+rc('crystal_lamp',1,{amethyst:2,glass:1},'workbench');
+rc('pearl_charm',1,{pearl:4,gold_ingot:2,string:1},'engineering_table');
+rc('engineering_table',1,{iron_ingot:8,steel_ingot:3,cloth:4,glass:4},'workbench');
+DIVE.forEach((t,ti)=>{const cols=[t.c,shade(t.c,.7),'#cfe8f4'];
+ I(t.k+'_dive_helmet',{n:t.n+' Dive Helmet',type:'armor',slot:0,def:ti+1,stack:1,tier:ti,col:t.c,dive:{t:ti,air:t.air,depth:t.depth},icon:{shape:'helmet',cols}});
+ I(t.k+'_dive_suit',{n:t.n+' Dive Suit',type:'armor',slot:1,def:ti+2,stack:1,tier:ti,col:'#8a7a5a',dive:{t:ti,depth:t.depth},icon:{shape:'chestplate',cols:['#8a7a5a','#5e5238',t.c]}});
+ I(t.k+'_dive_leggings',{n:t.n+' Dive Leggings',type:'armor',slot:2,def:ti+1,stack:1,tier:ti,col:'#8a7a5a',dive:{t:ti,depth:t.depth},icon:{shape:'leggings',cols:['#8a7a5a','#5e5238',t.c]}});
+ rc(t.k+'_dive_helmet',1,{[t.m]:6,glass:3,rope:2},'engineering_table');rc(t.k+'_dive_suit',1,{[t.m]:5,cloth:8,rope:4},'engineering_table');rc(t.k+'_dive_leggings',1,{[t.m]:4,cloth:5,rope:2},'engineering_table')});
+I('dive_light',{n:'Dive Light',type:'mat',stack:1,offhand:1,icon:{shape:'orb',cols:['#ffe680','#c8a030','#ffffff']}});
+I('flare',{n:'Flare',type:'flare',stack:30,icon:{shape:'stick',cols:['#e83a2a','#a01a10','#ffb080']}});
+I('dive_weight',{n:'Dive Weight',type:'mat',stack:1,offhand:1,icon:{shape:'lump',cols:['#5a5e66','#3a3e44','#8a8e96']}});rc('dive_weight',1,{lead_ingot:6,rope:1},'engineering_table');
+I('compass',{n:'Compass',type:'mat',stack:1,icon:{shape:'orb',cols:['#e8c050','#a07a20','#f4f0e0']}});
+rc('dive_light',1,{iron_ingot:2,glass:1,bio_oil:1},'engineering_table');rc('flare',4,{black_powder:1,cloth:1,bio_oil:1},'engineering_table');rc('compass',1,{gold_ingot:2,iron_ingot:1,glass:1},'engineering_table');
+rc('air_pump',1,{iron_ingot:6,steel_ingot:2,leather:2},'engineering_table');rc('air_hose',8,{leather:2,rope:2,iron_ingot:1},'engineering_table');rc('beacon',1,{iron_ingot:2,glass:2,bio_oil:2},'engineering_table');
+rc('shipwright_table',1,{planks:10,iron_ingot:2,gold_ingot:1},'workbench');
+rc('shipwright_hammer',1,{iron_ingot:3,stick:2},'shipwright_table');rc('nails',8,{iron_ingot:1},'shipwright_table');rc('chain',2,{iron_ingot:1},'shipwright_table');
+rc('sail_block',2,{cloth:3,rope:1},'shipwright_table');rc('plate_hull',4,{iron_ingot:1,planks:2,nails:2},'shipwright_table');rc('treated_planks',4,{planks:4,bio_oil:1},'shipwright_table');
+rc('cargo_hold',1,{planks:4,nails:2,chest:1},'shipwright_table');rc('mast',2,{oak_log:1,rope:1},'shipwright_table');for(const w of WOODS.concat(WOODS2))if(IT[w[0]+'_log'])rc('mast_'+w[0],2,{[w[0]+'_log']:1,rope:1},'shipwright_table');rc('lantern_mount',1,{iron_ingot:1,chain:1},'shipwright_table');
+rc('helm_wheel',1,{stick:4,rope:1,planks:2},'shipwright_table');rc('helm_stand',1,{LOGS:1,planks:2},'shipwright_table');rc('helm',1,{helm_wheel:1,helm_stand:1},'shipwright_table');
+rc('anchor',1,{iron_ingot:8,chain:6},'shipwright_table');rc('capstan',1,{planks:4,iron_ingot:2,rope:2},'shipwright_table');rc('moth_lamp',1,{moth_dust:3,glass:1},'workbench');
 rc('herders_horn',1,{goat_horn:1,leather:1},'workbench');
 // smelting
 rc('glass',1,{sand:2},'furnace');rc('bricks',1,{clay:2},'furnace');rc('cooked_meat',1,{raw_meat:1},'furnace');rc('cooked_goat',1,{goat_meat:1},'furnace');
@@ -580,6 +659,24 @@ export const MOB={
 for(const k in FISH){const f=FISH[k];MOB[k]={animal:1,n:f[0],hp:k==='small_fry'?2:6,dmg:k==='piranha'?8:0,w:f[4],h:f[5],ai:'fish',spd:k==='small_fry'?1:.9,passive:k!=='piranha',fish:1,str:f[6],fry:k==='small_fry',pal:[f[1],f[2],f[3]],drops:k==='small_fry'?[]:[[k+'_fillet',FILLETS[k],FILLETS[k]+(f[4]>=20?2:1),1]].concat(k==='swordfish'?[['swordfish_sword',1,1,1]]:[])}}
 // the Undergrowth's creatures: glowing fish, lantern flies, ammonites and the trap jaw
 for(const k of['nibbler','longeye','striker'])MOB[k].glow='#ff9a3a';MOB.longeye.wary=1;MOB.striker.dmg=14;MOB.striker.passive=false;MOB.striker.noTouch=1;MOB.striker.hp=40;MOB.striker.spd=.7;MOB.nibbler.spd=1.1;
+// the Ocean's creatures
+MOB.lanternfish.glow='#7ad8ff';MOB.flounder.ai='bottom';MOB.flounder.flat=1;MOB.hatchetfish.glow='#a8c8ff';MOB.anglerfish.glow='#c8ff70';MOB.anglerfish.dmg=12;MOB.anglerfish.passive=false;MOB.anglerfish.hp=30;MOB.anglerfish.spd=.6;MOB.sardine.spd=1.2;MOB.mackerel.spd=1.15;
+MOB.krill={animal:1,n:'Krill Swarm',hp:4,dmg:0,w:220,h:110,ai:'krill',spd:.3,passive:1,invuln:1,noTouch:1,drops:[]};MOB.sardine.drops=[['raw_sardine',1,1,1]];
+MOB.whale={animal:1,n:'Great Whale',hp:9999,dmg:0,w:360,h:104,ai:'whale',spd:.75,passive:1,invuln:1,noTouch:1,drops:[]};
+MOB.great_white={animal:1,n:'Great White',hp:320,dmg:46,def:7,w:78,h:24,ai:'swim',spd:1.75,drops:[['raw_shark',4,7,1],['shark_tooth',1,3,.8]]};
+MOB.sea_turtle={animal:1,n:'Sea Turtle',hp:40,dmg:0,w:26,h:12,ai:'turtle',spd:.45,passive:1,drops:[['sea_shell',1,2,.5]]};
+MOB.crab={animal:1,n:'Crab',hp:8,dmg:2,w:12,h:8,ai:'crab',spd:.6,passive:1,drops:[['sea_shell',1,1,.6],['crab_meat',1,1,.8]]};
+M('pearl','Pearl','gem',['#f4f0f8','#c8c0d0','#ffffff']);M('black_pearl','Black Pearl','gem',['#3a3448','#1e1a28','#8a80a0']);M('conch_shell','Conch Shell','shell',['#f0b8a0','#c08070','#fff0e0']);
+F('sea_grapes','Sea Grapes','berry',['#6a3a8a','#4a2468','#9a6ab8'],6,1);F('coconut','Coconut','lump',['#8a5a30','#5e3c1e','#e8dcc8'],8,2);
+I('pearl_charm',{n:"Pearl Diver's Charm",type:'equip',stack:1,icon:{shape:'orb',cols:['#f4f0f8','#c8a040','#ffffff']}});
+F('krill','Krill','pile',['#f0908a','#b8585a','#ffc8c0'],3,0);F('crab_meat','Crab Meat','meat','#e8a890',6,0);F('cooked_crab','Cooked Crab','meat','#e86a4a',16,6);M('shark_tooth','Shark Tooth','horn',['#f4f2ea','#c8c4b4','#ffffff']);
+for(const[k,n,col]of[['blue_crab','Blue Crab','#3a6ad8'],['hermit_crab','Hermit Crab','#d88a4a']])MOB[k]={animal:1,n,hp:8,dmg:2,w:12,h:9,ai:'crab',spd:.6,passive:1,col,drops:[['sea_shell',1,2,.7],['crab_meat',1,1,.8]]};
+MOB.conch={animal:1,n:'Queen Conch',hp:10,dmg:0,w:14,h:10,ai:'crab',spd:.12,slow:1,passive:1,drops:[['conch_shell',1,1,1]]};
+MOB.stingray={animal:1,n:'Stingray',hp:30,dmg:10,w:30,h:8,ai:'bottom',spd:.6,passive:1,sting:1,drops:[['raw_shark',1,2,.6]]};
+MOB.nurse_shark={animal:1,n:'Nurse Shark',hp:120,dmg:16,def:3,w:54,h:16,ai:'bottom',spd:.5,passive:1,rest:1,drops:[['raw_shark',2,3,1],['shark_tooth',0,1,.4]]};
+MOB.iguana={animal:1,n:'Green Iguana',hp:16,dmg:0,w:22,h:8,ai:'crab',spd:.7,passive:1,lizard:1,drops:[['leather',0,1,.5]]};
+MOB.frigatebird={animal:1,n:'Frigatebird',hp:10,dmg:0,w:16,h:9,ai:'bird',kind:'gull',spd:1.9,passive:1,bird:1,tail:1,pal:['#1e1e24','#141418','#e83a3a','#1e1e24','#8a8a90'],drops:[['feather',1,3,1]]};
+MOB.tropicbird={animal:1,n:'Tropicbird',hp:8,dmg:0,w:13,h:8,ai:'bird',kind:'gull',spd:1.7,passive:1,bird:1,tail:1,pal:['#f8f8f4','#2a2a2a','#ffffff','#f8f8f4','#e8402a'],drops:[['feather',1,2,1]]};
 MOB.lantern_fly={animal:1,n:'Lantern Fly',hp:10,dmg:0,w:16,h:10,ai:'lfly',spd:.45,passive:1,glow:'#ffb050',drops:[]};
 MOB.ammonite={animal:1,n:'Glow Ammonite',hp:10,dmg:0,w:12,h:11,ai:'ammo',spd:.25,passive:1,glow:'#ff9a40',drops:[['sea_shell',1,1,.6]]};
 MOB.glow_moth={animal:1,n:'Glow Moth',hp:8,dmg:0,w:14,h:10,ai:'lfly',spd:.6,passive:1,glow:'#ff9a3a',moth:1,drops:[['moth_dust',1,1,.7]]};
@@ -587,6 +684,11 @@ MOB.bloom_mother={n:'Bloom Mother',hp:1200,dmg:16,def:4,w:64,h:88,ai:'bloom',spd
 MOB.spore_pod={n:'Spore Pod',hp:4,dmg:0,w:8,h:8,ai:'pod',spd:0,noTouch:1,glow:'#ff6ad8',drops:[]};
 MOB.trap_jaw={n:'Trap Jaw',hp:45,dmg:9,def:2,w:16,h:9,ai:'trap',spd:0,noTouch:1,glow:'#ff9a30',drops:[['trap_jaw_vine',1,2,1]]};
 M('moth_dust','Glow Moth Dust','pile',['#ffd0a0','#c08060','#fff4e0']);
+M('nails','Nails','nails',['#a8acb4','#6a6e76','#d8dce2']);
+M('chain','Chain','chain',['#9a9ea6','#5e6268','#cfd3da']);
+I('helm_wheel',{n:'Helm Wheel',type:'mat',icon:{shape:'wheel',cols:['#a0703a','#6a4422','#c8945a']}});
+I('helm_stand',{n:'Helm Stand',type:'mat',icon:{shape:'stand',cols:['#8a5e30','#5a3a1c','#b07a42']}});
+I('shipwright_hammer',{n:"Shipwright's Hammer",type:'shiphammer',stack:1,icon:{shape:'mallet',cols:['#8a8e96','#5e626a','#c8ccd4'],pal:{w:'#8a5e30',n:'#3a3e44'}}});
 I('bloom_heart',{n:'Bloom Heart',type:'heart',stack:5,icon:{shape:'lumifruit',cols:['#ff6ad8','#a02a80','#ffd0f0'],pal:{g:'#3e7a2a'}}});
 F('lumi_fruit','Lumi Fruit','lumifruit',['#ffa030','#c0601a','#ffe8a0'],10,4,{lumi:4*3600,icon:{shape:'lumifruit',cols:['#ffa030','#c0601a','#ffe8a0'],pal:{g:'#3e7a2a'}}});
 M('trap_jaw_vine','Trap Jaw Vine','trapvine',['#6ab83a','#2e6a1e','#a8e070'],{icon:{shape:'trapvine',cols:['#6ab83a','#2e6a1e','#a8e070'],pal:{o:'#ff9a30',w:'#f4f0e0'}}});
@@ -607,11 +709,14 @@ export const LOOT={
  abyss:[['mythril_ingot',3,6],['diamond',1,2],['healing_potion',3,5],['bomb',4,8],['adamant_ingot',2,4,.4],['luminite',3,8],['obsidian',4,10]],
  ruins:[['gold_ingot',3,8],['ruby',1,3],['sapphire',1,3],['topaz',1,3],['emerald',1,2],['diamond',1,2,.35],['amber',1,3],['healing_potion',2,3],['fire_res_potion',1,2],['iron_ingot',4,8],['black_powder',4,10],['round_shot',10,20],['torch',8,16],['rope',10,25]],
  tomb:[['gold_ingot',4,10],['silver_ingot',4,8],['diamond',1,3,.5],['ruby',2,4],['emerald',2,4],['amber',2,5],['healing_potion',2,4],['regen_potion',1,2],['fire_res_potion',1,2],['bomb',3,6],['jerky',3,6],['mini_ball',10,20]],
+ derelict:[['rope',8,20],['cloth',4,10],['nails',6,16],['chain',2,6],['iron_ingot',3,8],['gold_ingot',2,5,.6],['bio_oil',1,3],['round_shot',8,20],['black_powder',4,10],['healing_potion',1,3],['jerky',2,5],['sea_shell',2,8],['treated_planks',6,16,.5],['lantern',1,1,.4]],
+ island:[['gold_ingot',3,8],['silver_ingot',3,6],['ruby',1,3],['sapphire',1,3],['emerald',1,2],['diamond',1,2,.4],['sea_shell',4,10],['healing_potion',2,3],['black_powder',4,10],['mini_ball',10,20],['flintlock',1,1,.15]],
+ sunken:[['gold_ingot',4,10],['silver_ingot',4,8],['pearl',2,5],['black_pearl',1,1,.35],['diamond',1,3,.6],['ruby',1,3],['sapphire',1,3],['emerald',1,2],['pearl_charm',1,1,.2],['healing_potion',2,3],['flare',2,6]],
  wreck:[['torch',4,10],['rope',8,20],['cloth',3,8],['leather',2,5],['copper_ingot',3,8],['iron_ingot',2,5],['gold_ingot',1,3,.5],['round_shot',8,16],['black_powder',3,8],['healing_potion',1,2],['jerky',2,5],['sea_shell',2,6],['planks',8,20]],
  sky:[['feather',3,8],['silver_ingot',2,6],['gold_ingot',1,4],['healing_potion',1,3],['crystal_lamp',1,2],['cloud',10,30],['skystone_bricks',8,20],['diamond',1,1,.25],['celestium_ore',1,1,.15],['celestium_ingot',1,1,.07]]};
 
 WOODS.push(...WOODS2.map(a=>a.slice(0,5)));
 
 // items that can be held in the off-hand slot
-for(const k of['torch','blue_torch','flame_torch','lantern','glowshroom','bandage'])if(IT[k])IT[k].offhand=1;
+for(const k of['torch','blue_torch','flame_torch','lantern','glowshroom','bandage','dive_light'])if(IT[k])IT[k].offhand=1;
 for(const k in IT)if(IT[k].tool==='rod'||k.startsWith('fairy_jar_'))IT[k].offhand=1;

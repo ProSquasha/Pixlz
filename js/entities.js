@@ -23,16 +23,19 @@ function lookBeforeLeap(e,W){if(!e.d||!e.d.animal||!e.ground||Math.abs(e.vx)<.05
  if(e.tame&&G.player&&G.player.y>e.y+2*TS)return;// a pet will hop down after you
  if(fleeing(e)){if(!e.edgeRoll)e.edgeRoll=Math.random()<.3?2:1;if(e.edgeRoll===2)return}// in its panic it doesn't see the hole
  e.vx=0;e.wd=-Math.sign(e.wd||0)||e.wd;if(e.shelter)e.shelter=-e.shelter;e.edgeT=(e.edgeT||0)+1}
-export function moveEnt(e,step){const W=G.world;e.hitWall=false;const hit=e.d?(x,y,w,h)=>hitSolid(x,y,w,h)||fenceBar(x,y,w,h):hitSolid;
+export function moveEnt(e,step){const W=G.world;e.hitWall=false;const hit0=e.d?(x,y,w,h)=>hitSolid(x,y,w,h)||fenceBar(x,y,w,h):hitSolid,SH=G.ships&&G.ships.length,hit=SH?(x,y,w,h)=>hit0(x,y,w,h)||G.shipHit(x,y,w,h):hit0;
  if(e.d){if(e.callT>0){e.callT--;if(e.ground)e.vx=0}lookBeforeLeap(e,W)}
  if(e.vx){let nx=e.x+e.vx;if(hit(nx,e.y,e.w,e.h)){
    if(step&&e.ground&&!hit(nx,e.y-TS,e.w,e.h)&&!hit(e.x,e.y-TS,e.w,e.h)){const ny=Math.floor((e.y+e.h-TS)/TS)*TS-e.h+ (0);e.so=(e.so||0)+(e.y-ny);e.y=ny;e.x=nx}
-   else{if(e.vx>0)e.x=Math.floor((nx+e.w)/TS)*TS-e.w-.01;else e.x=(Math.floor(nx/TS)+1)*TS+.01;e.vx=0;e.hitWall=true}}else e.x=nx}
+   else{if(SH&&!hit0(nx,e.y,e.w,e.h)){let lo=0,hi=1;for(let k=0;k<6;k++){const m=(lo+hi)/2;if(hit(e.x+e.vx*m,e.y,e.w,e.h))hi=m;else lo=m}e.x+=e.vx*lo}else if(e.vx>0)e.x=Math.floor((nx+e.w)/TS)*TS-e.w-.01;else e.x=(Math.floor(nx/TS)+1)*TS+.01;e.vx=0;e.hitWall=true}}else e.x=nx}
  e.ground=false;let ny=e.y+e.vy;
  if(e.vy>=0){const f0=e.y+e.h,f1=ny+e.h,ra=Math.ceil(f0/TS-.001),rb=Math.floor(f1/TS),a=Math.floor(e.x/TS),c=Math.floor((e.x+e.w-.01)/TS);let land=null;
   for(let r=ra;r<=rb&&land===null;r++)for(let tx=a;tx<=c;tx++){const id=W.get(tx,r);if(SOLID[id]||(PLAT[id]&&!(e.drop>0)&&f0<=r*TS+.5)){land=r;break}}
-  if(land!==null){if(e.vy>4.5)e.landVy=e.vy;e.y=land*TS-e.h;e.vy=0;e.ground=true}else e.y=ny}
- else{if(hitSolid(e.x,ny,e.w,e.y-ny+.01)){ny=(Math.floor(ny/TS)+1)*TS+.01;e.vy=0}e.y=ny}}
+  // a ship's deck counts as ground too
+  const sl=SH?G.shipLand(e,f0,f1):null;
+  if(sl&&(land===null||sl.y<land*TS)){if(e.vy>4.5)e.landVy=e.vy;e.y=sl.y-e.h;e.vy=0;e.ground=true;e.onShip=sl.s}
+  else if(land!==null){if(e.vy>4.5)e.landVy=e.vy;e.y=land*TS-e.h;e.vy=0;e.ground=true;e.onShip=null}else{e.y=ny;if(e.onShip&&(e.x+e.w<e.onShip.x||e.x>e.onShip.x+e.onShip.w*TS||e.y>e.onShip.y+e.onShip.h*TS))e.onShip=null}}
+ else{if(hitSolid(e.x,ny,e.w,e.y-ny+.01)||(SH&&G.shipHit(e.x,ny,e.w,e.y-ny+.01))){ny=(Math.floor(ny/TS)+1)*TS+.01;e.vy=0}e.y=ny}}
 function liquidAt(x,y){return G.world.liq(Math.floor(x/TS),Math.floor(y/TS))}
 
 // ---------- inventory ----------
@@ -91,18 +94,26 @@ export function updateCold(p){const W=G.world;p.fx=p.fx||{};const fx=p.fx;fx.col
  if(st===3){p.hypoT=(p.hypoT||0)+1;if(p.hypoT%4===0)hurtPlayer(2,null)}
  if(st>=1)G.parts.push({x:p.x+p.w/2+p.face*5,y:p.y+(p.crawl?4:8),vx:p.face*.3,vy:-.2,c:'rgba(235,245,255,.7)',life:30,g:0,smoke:1,s:2,max:30})}
 export function killPlayer(text){const p=G.player;p.hp=0;p.dead=180;p.chute=null;msg(text||'You were knocked out. Respawning...','#ff7070')}
-export function respawn(){const p=G.player;if(p.spawnBed&&G.world&&G.world.get(p.spawnBed.x,p.spawnBed.y)!==BID.bed){p.spawnBed=null;p.spawn={...G.world.spawn};msg('Your bed was missing, so you woke at the world spawn','#ffb070')}p.crawl=false;p.w=12;p.h=40;if(p.fx)p.fx.cold=0;p.x=p.spawn.x;p.y=p.spawn.y;p.vx=p.vy=0;p.hp=p.maxHp;p.food=Math.max(p.food,60);p.air=600;p.dead=0;p.inv0=120;p.fallStart=p.y;p.chute=null}
+export function respawn(){const p=G.player,W=G.world,here=W&&W.dim==='ocean'?'ocean':'overworld';let goTo=null;const b=p.spawnBed;
+ // your bed may be aboard a ship, in this world, or in the other one; with no bed, dying at sea sends you home to the overworld
+ if(b&&b.ship){const q=G.shipBedPos&&G.shipBedPos(b);if(q)p.spawn=q;else if(here==='ocean')goTo='overworld';else{p.spawnBed=null;p.spawn={...W.spawn};msg('Your ship is not in this world, so you woke at the world spawn','#ffb070')}}
+ else if(b&&(b.dim||'overworld')!==here)goTo=b.dim||'overworld';
+ else if(b&&W&&W.get(b.x,b.y)!==BID.bed){p.spawnBed=null;p.spawn={...W.spawn};msg('Your bed was missing, so you woke at the world spawn','#ffb070');if(here==='ocean')goTo='overworld'}
+ else if(!b&&here==='ocean')goTo='overworld';
+ p.crawl=false;p.w=12;p.h=40;if(p.fx)p.fx.cold=0;p.x=p.spawn.x;p.y=p.spawn.y;p.vx=p.vy=0;p.hp=p.maxHp;p.food=Math.max(p.food,60);p.air=600;p.dead=0;p.inv0=120;p.fallStart=p.y;p.chute=null;p.atHelm=null;p.onShip=null;p.ship=null;
+ if(goTo&&G.respawnIn)G.respawnIn(goTo)}
 const reach=5.5*TS;
 export function inReach(p,tx,ty){const cx=p.x+p.w/2,cy=p.y+p.h/2;return Math.hypot(tx*TS+8-cx,ty*TS+8-cy)<=reach}
 function _kb(p){if(p.blockKB&&G.tick-p.blockKB.t<=1){p.vx*=p.blockKB.s;if(p.vy<0)p.vy*=p.blockKB.s}p.blockKB=null}
 export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(p.dead){if(--p.dead<=0)respawn();p.riding=null;if(p.mount)dismount(p);return}
  if(p.riding&&G.rideStep&&G.rideStep(p,input))return;
  if(p.mount&&rideGoat(p,input))return;
+ if(p.atHelm){if(p.dead||!(G.ships||[]).includes(p.atHelm))p.atHelm=null;else{p.ground=true;playerTail(p,p.x+p.w/2);return}}
  const k=input.keys,left=k.KeyA,right=k.KeyD,down=k.KeyS;let up=k.KeyW||k.Space;
  if(G.tick%60===0)updateCold(p);
  const cx=p.x+p.w/2;const lb=liquidAt(cx,p.y+p.h-4),lm=liquidAt(cx,p.y+p.h/2),lh=liquidAt(cx,p.y+6);
  p.inWater=!!((lm&15)&&!(lm&LAVA))||!!((lb&15)>3&&!(lb&LAVA));p.headWater=!!((lh&15)>4&&!(lh&LAVA));const inLava=((lb|lm)&LAVA)&&((lb|lm)&15);
- const midT=W.get(Math.floor(cx/TS),Math.floor((p.y+p.h/2)/TS));const onRope=B[midT].climb;
+ const midT=W.get(Math.floor(cx/TS),Math.floor((p.y+p.h/2)/TS));const onRope=B[midT].climb||(G.shipCell&&B[G.shipCell(cx,p.y+p.h/2)].climb);
  if(p.crawl&&!p.inWater)up=false;
  if(onRope&&(up||down)&&!p.crawl)p.climb=true;if(!onRope||p.crawl)p.climb=false;
   if(p.noclip)p.fly=true;
@@ -114,7 +125,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  if(dir){p.vx+=dir*acc;p.vx=clamp(p.vx,-spd,spd);p.face=dir}else p.vx*=p.climb?.5:p.ground?.7:.92;const hs=p.inv[p.sel];if(hs&&IT[hs.k]&&(IT[hs.k].tool==='bow'||IT[hs.k].type==='gun')&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;else if(p.useT>0&&G.mouseW)p.face=G.mouseW.x>=p.x+p.w/2?1:-1;
  if(Math.abs(p.vx)<.05)p.vx=0;
  if(p.climb){p.vy=up?-2.2:down?2.2:0;p.fallStart=p.y}
- else if(p.inWater){p.vy+=.14;if(up)p.vy=Math.max(p.vy-.45,-2.6);p.vy=Math.min(p.vy,2.2);p.fallStart=p.y}
+ else if(p.inWater){const wt=[p.inv[p.sel],p.armor[4]].some(q=>q&&q.k==='dive_weight');p.vy+=wt?.34:.14;if(up)p.vy=Math.max(p.vy-(wt?.5:.45),wt?-1.4:-2.6);p.vy=Math.min(p.vy,wt?5.5:2.2);p.fallStart=p.y}
  else{p.vy+=.4;if(up&&p.ground&&input.jump){p.vy=-7.3;sfx('jump')}if(!up&&p.vy<-2.5)p.vy+=.5;p.vy=Math.min(p.vy,12)}
  gear(p,input);
  if(input.dropTap&&p.ground){p.drop=12}if(p.drop>0)p.drop--;
@@ -128,7 +139,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  p.walk+=Math.abs(p.vx)*.25;
  if(p.inv0>0)p.inv0--;
  // breath, lava
- if(p.headWater){p.air--;if(p.air<=0){p.air=0;if(G.tick%40===0)hurtPlayer(10,null)}}else p.air=Math.min(600,p.air+4);
+ const AM=G.airMax?G.airMax(p):600;if(p.headWater){p.air--;if(p.air<=0){p.air=0;if(G.tick%40===0)hurtPlayer(10,null)}}else p.air=Math.min(AM,p.air+Math.max(4,AM/150));if(p.air>AM)p.air=AM;
  if(inLava&&G.tick%20===0&&!(p.fx&&p.fx.fireres>0)){hurtPlayer(22,null);for(let i=0;i<5;i++)part(cx,p.y+p.h,'#ff9a2a',2)}
  // hunger & regen
  p.fx=p.fx||{};const fx=p.fx;if(fx.nourish>0)fx.nourish--;{const cs=fx.cold>=COLD_T[1]?1.6:1;if(G.tick%Math.round((fx.nourish>0?6000:2400)/cs)===0)p.food=Math.max(0,p.food-1)}
@@ -216,6 +227,7 @@ function plantSeed(p,s,it,tx,ty){const W=G.world;if(W.get(tx,ty)===BID.farmland)
 export function trample(e){const W=G.world;const y=Math.floor((e.y+e.h+1)/TS),a=Math.floor(e.x/TS),b=Math.floor((e.x+e.w-.01)/TS);
  for(let x=a;x<=b;x++){if(W.get(x,y)!==BID.farmland||Math.random()>.8)continue;if(B[W.get(x,y-1)].crop)W.breakAt(x,y-1);W.set(x,y,BID.dirt);for(let i=0;i<4;i++)part(x*TS+8,y*TS,'#6e4a2e',2,14)}}
 function useBucket(p,s,it,tx,ty){const W=G.world;const lq=W.liq(tx,ty);
+ if(!it.water&&G.scoopKrill&&G.scoopKrill(p,tx,ty))return true;
  {const f=G.mobs.find(m=>!m.dead&&m.d.fish&&IT['bucketed_'+m.type]&&(m.landed||(m.tame&&!it.water))&&tx*TS+16>m.x-4&&tx*TS<m.x+m.w+4&&ty*TS+16>m.y-4&&ty*TS<m.y+m.h+4);if(f){scoopFish(p,s,it,f);return true}}
  if(!it.water){if(!(lq&15))return false;if(lq&LAVA){msg('The bucket would melt in lava','#ffb070');return false}W.lq[ty*W.w+tx]=0;W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);
   const full=it.mat+'_bucket_water';if(s.n>1){s.n--;const left=addItem(p,full,1);if(left)dropItem(p.x+6,p.y+10,full,1)}else p.inv[p.sel]={k:full,n:1};sfx('splash');return true}
@@ -278,7 +290,8 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
  if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.date_cluster){out.push(['dates',2+Math.floor(Math.random()*2)]);return out}if(b.dfrond&&Math.random()<.08)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
  if(IT[b.k])out.push([b.k,1]);return out}
-export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;
+export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;if(/^lantern_mount.*_lit$/.test(B[id].k)&&!noDrop)dropItem(tx*TS+8,ty*TS+8,'lantern',1);if(id===BID.beacon&&W.beacons)W.beacons=W.beacons.filter(([x,y])=>x!==tx||y!==ty);
+ if(id===BID.shipwright_table&&W.get(tx+1,ty)===BID.shipwright_table_r)W.set(tx+1,ty,0);if(id===BID.shipwright_table_r&&W.get(tx-1,ty)===BID.shipwright_table)W.set(tx-1,ty,0);
  // cutting the top off a grown plant leaves the short plant behind
  if(B[id].upper){const lo=W.get(tx,ty+1);if(B[lo].lower)W.set(tx,ty+1,BID[B[id].upper])}const b=B[id];
  if(b.chest){const c=W.chests.get(ty*W.w+tx);if(G.chestLocked&&G.chestLocked(ty*W.w+tx)){msg('Someone is using this chest','#ffb070');return}if(c&&c.some(Boolean)){msg('Empty the chest first','#ffb070');return}W.chests.delete(ty*W.w+tx)}
@@ -295,13 +308,14 @@ function place(p,s,it,tx,ty){const W=G.world;
  if(it.type==='wall'){if(W.wall(tx,ty))return false;if(!(W.wall(tx-1,ty)||W.wall(tx+1,ty)||W.wall(tx,ty-1)||W.wall(tx,ty+1)||W.get(tx,ty)||W.get(tx-1,ty)||W.get(tx+1,ty)||W.get(tx,ty+1)||W.get(tx,ty-1)))return false;W.setWall(tx,ty,it.wall);use1(p,s);sfx('place');return true}
  if(it.type==='door'){if(!W.solid(tx,ty+1))return false;for(let k=0;k<3;k++)if(W.get(tx,ty-k))return false;const box={x:tx*TS,y:(ty-2)*TS,w:TS,h:3*TS};if(overlapsEnt(box))return false;for(let k=0;k<3;k++)W.set(tx,ty-k,it.doorB||BID.door_closed);use1(p,s);sfx('place');return true}
  const cur=W.get(tx,ty);if(cur&&!(B[cur].deco==='floor'&&!B[cur].solid&&B[it.place].solid))return false;
- const id=it.place,b=B[id];
+ let id=it.place;if(G.mountFor)id=G.mountFor(tx,ty,id);const b=B[id];
  const adj=W.get(tx-1,ty)||W.get(tx+1,ty)||W.get(tx,ty-1)||W.get(tx,ty+1)||W.wall(tx,ty)||(W.liq(tx,ty)&15)||(b.dock&&(W.liq(tx,ty+1)&15));if(!adj)return false;
  if(b.dock&&!(W.liq(tx,ty)&15)&&!(W.liq(tx,ty+1)&15)&&!SOLID[W.get(tx,ty+1)]&&!W.get(tx-1,ty)&&!W.get(tx+1,ty))return false;
  if(!W.canSupport(tx,ty,id)){if(B[id].sapling==='date_palm')msg('Date palms only take root in sand right beside water','#e8c890');return false}
  if(b.solid&&overlapsEnt({x:tx*TS,y:ty*TS,w:TS,h:TS}))return false;
  if(cur)breakBlock(tx,ty,false);
- W.set(tx,ty,id);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(id===BID.campfire&&G.onPlaceCamp)G.onPlaceCamp(ty*W.w+tx);if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
+ if(id===BID.shipwright_table&&(W.get(tx+1,ty)||!W.inb(tx+1,ty))){msg("The Shipwright's Table needs two blocks of space",'#ccc');return false}
+ W.set(tx,ty,id);if(G.notePlaced)G.notePlaced(tx,ty);if(id===BID.beacon)(W.beacons=W.beacons||[]).push([tx,ty]);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(id===BID.shipwright_table)W.set(tx+1,ty,BID.shipwright_table_r);if(id===BID.campfire&&G.onPlaceCamp)G.onPlaceCamp(ty*W.w+tx);if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
  use1(p,s);sfx('place');return true}
 function use1(p,s){s.n--;if(!s.n){if(p.armor&&p.armor[4]===s)p.armor[4]=null;else p.inv[p.sel]=null}}
 // right click places a block (a torch, a lantern...) straight from the off-hand
@@ -329,7 +343,7 @@ function wildWater(W,x,y){const tame=G.mobs.filter(m=>m.tame&&m.d.fish&&!m.dead&
  const seen=new Set([y*W.w+x]),q=[[x,y]];while(q.length&&seen.size<cap){const[cx,cy]=q.pop();for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy,k=ny*W.w+nx;if(seen.has(k)||!isWater(W,nx,ny))continue;seen.add(k);q.push([nx,ny])}}
  if(seen.size<40)return false;// too small to be a pond: someone made this
  for(const m of tame)if(seen.has(Math.floor((m.y+m.h/2)/TS)*W.w+Math.floor((m.x+m.w/2)/TS)))return false;return true}
-function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.fishDep||{};const pk=Math.floor(p.x/TS/32);for(const k in G.fishDep){if(Math.abs(k-pk)>1)G.fishDep[k]=Math.max(0,G.fishDep[k]-.012);if(!G.fishDep[k])delete G.fishDep[k]}
+function trySpawnFish(){const p=G.player,W=G.world;if(p.dead||W.obio)return;G.fishDep=G.fishDep||{};const pk=Math.floor(p.x/TS/32);for(const k in G.fishDep){if(Math.abs(k-pk)>1)G.fishDep[k]=Math.max(0,G.fishDep[k]-.012);if(!G.fishDep[k])delete G.fishDep[k]}
  if(G.mobs.filter(m=>m.d.fish&&!m.hooked).length>=10)return;
  for(let a=0;a<6;a++){const tx=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*70);if(tx<3||tx>=W.w-3)continue;if(Math.random()<(G.fishDep[Math.floor(tx/32)]||0))continue;if(p.inWater&&Math.abs(tx-p.x/TS)<12)continue;let y=W.skyH2[tx]-1;if(!isWater(W,tx,y))continue;let top=y;while(top>0&&isWater(W,tx,top-1))top--;if(y-top<1&&!(W.biome[tx]===3))continue;
   if(Math.abs(top-W.surf[tx])>40)continue;if(!wildWater(W,tx,top))continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
@@ -339,8 +353,8 @@ function trySpawnFish(){const p=G.player,W=G.world;if(p.dead)return;G.fishDep=G.
 // nibblers and longeyes only lumi fruit; small fry only dates; strikers eat nothing dropped in, only a live nibbler
 // glow-fish colour mixing (0 orange, 1 red, 2 yellow, 3 green, 4 blue, 5 purple, 6 pink, 7 white)
 const FISHMIX={'1-2':0,'2-4':3,'1-4':5,'1-5':6,'2-5':7,'3-6':7};
-const OCEANF=new Set(['cod','seabass','tuna','swordfish']),UGF=new Set(['nibbler','longeye']),UGFISH=new Set(['nibbler','longeye','striker']);
-function fishEats(m,k){const t=m.type;if(m.d.fry)return k==='dates';if(t==='striker')return false;if(UGF.has(t))return k==='lumi_fruit';const raw=RAWMEAT.has(k)||RAWFISH.has(k);if(OCEANF.has(t))return raw;
+const OCEANF=new Set(['cod','seabass','tuna','swordfish','sardine','mackerel','reef_wrasse','parrotfish','lanternfish','hatchetfish','anglerfish']),UGF=new Set(['nibbler','longeye']),UGFISH=new Set(['nibbler','longeye','striker']);
+function fishEats(m,k){const t=m.type;if(m.d.fry)return k==='dates';if(t==='striker')return false;if(UGF.has(t))return k==='lumi_fruit';const raw=RAWMEAT.has(k)||RAWFISH.has(k)||k==='krill'||k==='crab_meat';if(OCEANF.has(t))return raw;
  return raw||(IT[k]&&IT[k].type==='seed')||k==='berries'||(k.endsWith('jerky')&&!!IT[k])}
 function tameFish(m,W,mx,my){const d=m.d;if(m.love>0)m.love--;if(m.breedCD>0)m.breedCD--;if(m.baby>0){m.baby--;if(m.baby%600===0&&m.size<1)m.size=Math.min(1,m.size+.05)}
  // food dropped in the water nearby: swim over and eat it
@@ -587,12 +601,14 @@ export function interact(p,tx,ty){const W=G.world,id=W.get(tx,ty),b=B[id];if(!in
  if(b.urn){if(b.urn===2)return true;const FL=['torch','blue_torch','flame_torch','lantern'],s=[p.inv[p.sel],p.armor&&p.armor[4]].find(q=>q&&FL.includes(q.k));if(!s){msg('The urn holds cold coals. Light it with a torch or lantern','#e8c890');return true}
   W.set(tx,ty,BID.fire_urn_lit);sfx('ignite');for(let i=0;i<8;i++)part(tx*TS+8,ty*TS+4,i%2?'#ffb040':'#ff6a1a',2,18);
   urnLit(tx,ty);return true}
- if(b.bed){p.spawn={x:tx*TS+2,y:ty*TS-24};p.spawnBed={x:tx,y:ty};
+ if(b.bed){p.spawn={x:tx*TS+2,y:ty*TS-24};p.spawnBed={x:tx,y:ty,dim:W.dim==='ocean'?'ocean':'overworld'};return G.sleepAt(p,tx,ty)}
+ return false}
+// lying down in a bed (on land or aboard a ship): night only, and not with monsters about
+G.sleepAt=(p,tx,ty)=>{
   if(!isNight()){msg('Spawn point set. You can only sleep at night','#8fe0ff');return true}
   if(G.mobs.some(m=>!m.dead&&!m.d.passive&&!m.d.animal&&Math.hypot(m.x-p.x,m.y-p.y)<10*TS)){msg('You can\'t sleep now, monsters are nearby','#ffb070');return true}
   if(G.combatT>0){msg('You can\'t sleep while in danger','#ffb070');return true}
-  G.sleep={t:0,x:tx,y:ty};p.vx=0;msg('Spawn point set','#8fe0ff');return true}
- return false}
+  G.sleep={t:0,x:tx,y:ty};p.vx=0;msg('Spawn point set','#8fe0ff');return true};
 
 // ---------- drops, particles, text ----------
 // what a stack carries besides its kind and count (a bucketed fish's bucket, colour and size)
@@ -614,7 +630,7 @@ export function spawnMob(type,x,y){const d=MOB[type];const m={male:(type==='goat
  G.mobs.push(m);return m}
 // meat from a creature the fire killed comes out cooked
 function cookedOf(k){for(const c of['cooked_'+k,'cooked_'+k.replace(/^raw_/,''),'cooked_'+k.replace(/_meat$/,'')])if(IT[c]&&IT[c].type==='food')return c;return k}
-export function hurtMob(m,dmg,kb,src){if(m.asleep)wakeBat(m,true);m.seenT=G.tick;if(m.dead||(m.tame&&src!=='mob')||m.ghost)return;
+export function hurtMob(m,dmg,kb,src){if(m.asleep)wakeBat(m,true);m.seenT=G.tick;if(m.dead||(m.tame&&src!=='mob')||m.ghost)return;if(m.d.invuln){m.flash=4;return}
  if(src&&src.d){m.foe=src;m.foeT=G.tick+600}else if(src!=='mob')m.foe=null;if(G.net&&G.net.client&&m.netX!=null){G.net.send({t:'hit',id:m.nid,dmg,kb});m.flash=8;sfx('hit');return}if(m.type==='sentinel')m.provoked=1;if(m.d.fish&&!m.d.dmg&&!m.landed&&!m.hooked){if(!m.flee){m.flee=1;m.fade=1;depleteFish(m.x,.25)}return}const d=Math.max(1,Math.round(dmg-(m.d.def||0)*.5));m.hp-=d;m.flash=8;m.vx+=kb;m.vy=Math.min(m.vy,-2.5);m.aggro=true;if(m.type==='deer'&&m.male)m.pursue=(m.pursue||0)+120;if(m.type==='buffalo'){for(const o of G.mobs)if(o.type==='buffalo'&&Math.hypot(o.x-m.x,o.y-m.y)<12*TS){o.angry=900;if(o.st!=='charge')o.st='stomp',o.stT=40}}
  addText(m.x+m.w/2,m.y-4,''+d,'#fff');sfx('hit');for(let i=0;i<4;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#a22',3);
  if(m.type==='goat'){if(m.male){if(m.st==='graze'||m.st==='rest'){m.st='stomp';m.stT=30}}else m.fear=360}
@@ -652,6 +668,7 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
   animalCalls(m,target,dist);
   if(m.type==='bat'&&batAI(m,W)){}
   else if(G.ugAI&&G.ugAI(m,p,W,inW,dist,mx,my)){}
+  else if(G.oceanAI&&G.oceanAI(m,p,W,inW,dist,mx,my)){}
   else if(m.dissolve){// a slime melting away on the bottom
    m.dissolve++;m.vy=Math.min(m.vy+.05,.5);m.vx*=.85;moveEnt(m,false);if(m.t%4===0)G.parts.push({x:mx+(Math.random()-.5)*m.w,y:m.y+m.h*Math.random(),vx:(Math.random()-.5)*.4,vy:-.5-Math.random()*.6,c:Math.random()<.5?(m.d.col||'#5ad65a'):'rgba(220,240,255,.8)',life:24,g:-.02});if(m.d.desert&&m.t%3===0)steam(mx,m.y,2);if(m.dissolve>70)m.dead=1}
   else if((inW||feetW)&&wk==='sink'){// the undead can't swim: they sink and trudge along the bottom
@@ -710,17 +727,17 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
     else if(m.prey&&!m.prey.dead){const o=m.prey;go(o.x+o.w/2,m.d.spd*1.15);o.fear=40;o.fearX=mx;if(Math.abs(o.x+o.w/2-mx)<12&&Math.abs(o.y-m.y)<14){o.dead=1;for(let i=0;i<6;i++)part(o.x+5,o.y+5,'#b02828',2);m.prey=null;m.cd=900}}
     else{if(m.t%160===0||m.wd===undefined)m.wd=[-1,0,0,1][Math.floor(Math.random()*4)];m.vx+=((m.wd||0)*.6-m.vx)*.1;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);if(m.hitWall&&m.ground)m.vy=-6}}
    moveEnt(m,true)}
-  else if(ai==='deer'){m.vy=Math.min(m.vy+.4,10);m.st=m.st||'graze';const near=!p.dead&&dist<8*TS&&Math.abs(dy)<5*TS;
+  else if(ai==='deer'){m.vy=Math.min(m.vy+.4,10);m.st=m.st||'graze';if(m.st!=='graze')m.eat=0;const near=!p.dead&&dist<8*TS&&Math.abs(dy)<5*TS;
    // the player chasing a buck builds up its temper; push it far enough and it turns and charges
    if(m.male&&near&&Math.abs(p.vx)>.5&&Math.sign(p.vx)===Math.sign(mx-px))m.pursue=(m.pursue||0)+2;else if(m.pursue>0)m.pursue-=.5;
    if(m.st==='charge'){m.vx+=(m.face*3.6-m.vx)*.25;if(m.hitWall&&m.ground)m.vy=-6.5;if(G.tick%4===0)part(mx-m.face*10,m.y+m.h,'#8a7656',2,14);
     if(!p.dead&&m.x<p.x+p.w&&m.x+m.w>p.x&&m.y<p.y+p.h&&m.y+m.h>p.y){const hit=p.inv0<=0;hurtPlayer(m.d.dmg,m);if(hit){p.vx=m.face*6;p.vy=-4.5}m.st='flee';m.stT=150;m.pursue=0}
     if(--m.stT<=0){m.st='flee';m.stT=120;m.pursue=0}}
    else if(m.male&&m.pursue>180&&near){m.st='charge';m.stT=80;m.face=dir;sfx('stomp');for(let i=0;i<6;i++)part(mx,m.y+m.h,'#8a7656',2,16)}
-   else if(near||m.st==='flee'){if(m.st==='flee'&&--m.stT<=0&&!near)m.st='graze';else if(near)m.st='flee',m.stT=Math.max(m.stT||0,60);const fd=Math.sign(mx-px)||1;m.vx+=(fd*m.d.spd-m.vx)*.2;m.face=fd;if(m.hitWall&&m.ground)m.vy=-7;else if(m.ground&&m.t%40===0&&Math.abs(m.vx)>1.5)m.vy=-3.5}
+   else if(near||m.st==='flee'){m.eat=0;if(m.st==='flee'&&--m.stT<=0&&!near)m.st='graze';else if(near)m.st='flee',m.stT=Math.max(m.stT||0,60);const fd=Math.sign(mx-px)||1;m.vx+=(fd*m.d.spd-m.vx)*.2;m.face=fd;if(m.hitWall&&m.ground)m.vy=-7;else if(m.ground&&m.t%40===0&&Math.abs(m.vx)>1.5)m.vy=-3.5}
    else{m.eat=m.t%300<120;if(m.eat)m.vx*=.85;else{if(m.t%180===0||m.wd===undefined)m.wd=[-1,0,0,1][Math.floor(Math.random()*4)];m.vx+=((m.wd||0)*.5-m.vx)*.08;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);if(m.hitWall&&m.ground)m.vy=-6.5}}
    moveEnt(m,true)}
-  else if(ai==='buffalo'){m.vy=Math.min(m.vy+.4,10);m.st=m.st||'graze';if(m.angry>0)m.angry--;
+  else if(ai==='buffalo'){m.vy=Math.min(m.vy+.4,10);m.st=m.st||'graze';if(m.st!=='graze')m.eat=0;if(m.angry>0)m.angry--;
    const wander=sp=>{if(m.t%200===0||m.wd===undefined)m.wd=[-1,0,0,0,1][Math.floor(Math.random()*5)];const tgt=m.shelter!=null?m.shelter*.8:(m.wd||0)*sp;m.vx+=(tgt-m.vx)*.08;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);if(m.hitWall&&m.ground)m.vy=-6.5};
    if(m.st==='graze'){if(m.t%260<90){m.vx*=.85;m.eat=1}else{m.eat=0;wander(.4)}if(m.t%400===0&&Math.random()<.4)sfx('moo');if(m.angry>0&&!p.dead&&dist<14*TS){m.st='stomp';m.stT=50}}
    else if(m.st==='stomp'){m.eat=0;m.vx*=.5;m.face=dir;if(m.stT%12===0){sfx('stomp');for(let i=0;i<5;i++)part(mx+m.face*14,m.y+m.h,'#8a7656',2,18)}if(--m.stT<=0){m.st='charge';m.stT=90;m.face=dir}}
@@ -859,7 +876,7 @@ export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.
  // creature limits count only what is around this player, so a second player in co-op gets their own share
  const near=m=>Math.abs(m.x-p.x)<90*TS&&Math.abs(m.y-p.y)<60*TS&&!m.ghost;const hostile=G.mobs.filter(m=>!m.d.passive&&!m.asleep&&near(m)).length;const cap=isNight()?12:9;
  const side=Math.random()<.5?-1:1,tx=Math.floor((p.x/TS)+side*(viewTilesW/2+3+Math.random()*14)),ty0=Math.floor(p.y/TS+(Math.random()-.5)*viewTilesH*1.2);
- if(tx<4||tx>W.w-5)return;const zone=zoneAt(tx,ty0),b=W.biome[tx];
+ if(tx<4||tx>W.w-5)return;const zone=zoneAt(tx,ty0),b=W.biome[tx];if(W.obio&&zone==='surface')return;
  let table;
  if(zone==='surface'){const n=isNight();
   if(b===0)table=n?[['jellyfish',2],['shark',.3],['castaway',.7]]:[['jellyfish',2.4],['shark',.25],['castaway',.2]];else if(b===3)table=n?[['stranded',3],['scorpion',1],['desert_slime',1]]:[['scorpion',1],['desert_slime',1],['rabbit',2]];else if(b===4)table=n?[['wolf',3],['frostbitten',3],['ice_slime',1],['tundra_fox',1]]:[['wolf',2],['rabbit',2],['ice_slime',3],['tundra_fox',1.5]];

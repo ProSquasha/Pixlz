@@ -53,21 +53,22 @@ export class World{
  // ---------- liquids ----------
  wake(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!this.inb(x+dx,y+dy))continue;const i=(y+dy)*this.w+x+dx;if(this.lq[i])this.qL(i)}}
  qL(i){if(!this.lqIn[i]){this.lqIn[i]=1;this.lqQ.push(i)}}
- stepLiquids(max,lavaTick){const w=this.w,fg=this.fg,lq=this.lq,inq=this.lqIn;const Q=this.lqQ;if(!Q.length)return;this.lqQ=[];let n=0;
+ stepLiquids(max,lavaTick){const w=this.w,fg=this.fg,lq=this.lq,inq=this.lqIn;const Q=this.lqQ,NW=this.nw;if(!Q.length)return;this.lqQ=[];let n=0;
   for(let qi=0;qi<Q.length;qi++){const i=Q[qi];if(n>=max){this.lqQ.push(i);continue}inq[i]=0;let v=lq[i],lvl=v&15;if(!lvl)continue;
    const lava=v&LAVA;if(lava&&!lavaTick){this.qL(i);continue}n++;const x=i%w,y=(i/w)|0;let moved=false;
    if(SOLID[fg[i]]){if(!WETOK[fg[i]])lq[i]=0;continue}
-   if(y<this.h-1){const j=i+w;if(!SOLID[fg[j]]){const u=lq[j];
+   if(NW&&NW[i]){lq[i]=0;continue}
+   if(y<this.h-1){const j=i+w;if(!SOLID[fg[j]]&&!(NW&&NW[j])){const u=lq[j];
      if(u&&((u&LAVA)!==lava)){this.set(x,y+1,BID.obsidian);lq[j]=0;lq[i]=0;this.wake(x,y);continue}
      const space=8-(u&15);if(space>0){const mv=Math.min(space,lvl);lq[j]=((u&15)+mv)|lava;lvl-=mv;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(j)}}}
    // sideways: look along the row for somewhere lower (a shallower cell or a drop) and send water there,
    // so a surface always levels out and thin films slide down slopes instead of hanging on them
    if(lvl>0){const dirs=Math.random()<.5?[-1,1]:[1,-1],H=this.h;
     for(const d of dirs){if(!lvl)break;let tj=-1,tk=0,drop=false;
-     for(let k=1;k<=24;k++){const nx=x+d*k;if(nx<0||nx>=w)break;const j=i+d*k;if(SOLID[fg[j]])break;const u=lq[j];
+     for(let k=1;k<=24;k++){const nx=x+d*k;if(nx<0||nx>=w)break;const j=i+d*k;if(SOLID[fg[j]]||(NW&&NW[j]))break;const u=lq[j];
       if(u&&((u&LAVA)!==lava)){if(k===1){this.set(nx,y,BID.obsidian);lq[j]=0}break}
       const ul=u&15;if(ul>lvl)break;
-      const b=j+w,dp=y<H-1&&!SOLID[fg[b]]&&(lq[b]&15)<8&&!(lq[b]&&((lq[b]&LAVA)!==lava));
+      const b=j+w,dp=y<H-1&&!SOLID[fg[b]]&&!(NW&&NW[b])&&(lq[b]&15)<8&&!(lq[b]&&((lq[b]&LAVA)!==lava));
       if(dp&&ul<8){tj=j;tk=k;drop=true;break}
       if(ul<lvl-1){tj=j;tk=k;break}
       if(!ul&&lvl<2&&k>6)break}
@@ -102,10 +103,10 @@ export class World{
  computeLight(rx,ry,rw,rh,sky){const n=rw*rh;if(!this.light||this.light.length<n)this.light=new Float32Array(n);const L=this.light,w=this.w,fg=this.fg,lq=this.lq;
   if(!this.dec||this.dec.length<n)this.dec=new Float32Array(n);const dec=this.dec;
   // sunlight thins out with water depth: the deep ocean is black without your own light
-  if(!this.wd||this.wd.length<rw)this.wd=new Int16Array(rw);const wd=this.wd;for(let x=0;x<rw;x++){const wx=rx+x;let d=0;if(wx>=0&&wx<w)for(let yy=ry-1;yy>=0&&d<40;yy--){const v=lq[yy*w+wx];if((v&15)&&!(v&LAVA))d++;else break}wd[x]=d}
+  if(!this.wd||this.wd.length<rw)this.wd=new Int16Array(rw);const wd=this.wd;for(let x=0;x<rw;x++){const wx=rx+x;let d=0;if(wx>=0&&wx<w)for(let yy=ry-1,cap=this.obio?200:40;yy>=0&&d<cap;yy--){const v=lq[yy*w+wx];if((v&15)&&!(v&LAVA))d++;else break}wd[x]=d}
   for(let y=0;y<rh;y++){const wy=ry+y;for(let x=0;x<rw;x++){const wx=rx+x,j=y*rw+x;if(wx<0||wx>=w||wy<0||wy>=this.h){L[j]=wy<0?sky:0;dec[j]=.8;continue}
    const i=wy*w+wx,id=fg[i];let e=EMIT[id];const l=lq[i];if(l&LAVA)e=Math.max(e,.9);
-   const wet=(l&15)&&!(l&LAVA);wd[x]=wet?wd[x]+1:0;const deep=wet?(wd[x]<5?1:Math.max(0,1-(wd[x]-5)/14)):1;
+   const wet=(l&15)&&!(l&LAVA);wd[x]=wet?wd[x]+1:0;const deep=!wet?1:this.obio?(wd[x]<8?1:wd[x]<60?1-(wd[x]-8)/52*.62:wd[x]<160?.38*Math.pow(1-(wd[x]-60)/100,1.6):0):(wd[x]<5?1:Math.max(0,1-(wd[x]-5)/14));
    if(wy<this.skyH[wx]||(wy>=this.skyZ&&wy<this.skyH2[wx]))e=Math.max(e,sky*(B[id].leaf?.82:1)*deep);if(wy>=this.layers.hell&&!SOLID[id])e=Math.max(e,.32);
    L[j]=e;dec[j]=SOLID[id]&&!TRANS[id]?.58:(l&&!(l&LAVA)?.84:(B[id].leaf?.86:.9));if(!SOLID[id]){const wl=WL[this.bg[i]];if(wl&&wl.dark)dec[j]=.74}}}
   for(let pass=0;pass<2;pass++){
@@ -113,13 +114,13 @@ export class World{
    for(let x=0;x<rw;x++){for(let y=1;y<rh;y++){const j=y*rw+x,v=L[j-rw]*dec[j];if(v>L[j])L[j]=v}for(let y=rh-2;y>=0;y--){const j=y*rw+x,v=L[j+rw]*dec[j];if(v>L[j])L[j]=v}}}
   return L}
  // ---------- save ----------
- toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[],ugv:2,fuel:this.fuel?[...this.fuel]:[],seen:this.seen||null}}
+ toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[],ugv:2,dim:this.dim||undefined,anchored:this.anchored||[],beacons:this.beacons||[],ocean:this.obio?{obio:this.obio,seg:this.oseg,islands:this.islands,derelicts:this.derelicts,whaleFalls:this.whaleFalls,brinePools:this.brinePools}:undefined,fuel:this.fuel?[...this.fuel]:[],seen:this.seen||null}}
  static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
   const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
   // saves from before blocks were 16 bits wide hold them in bytes
   if(!(o.fg instanceof Uint16Array))o.fg=Uint16Array.from(o.fg);
   if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint16Array(1024);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
-  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];if(!o.ugv)for(const U of w.under)if(U.fl!=null)U.fl={0:0,1:1,2:0,3:2,4:3,5:0,6:4,7:5}[U.fl]??0;if(o.seen&&o.seen.length===Math.ceil(o.w/4)*Math.ceil(o.h/4))w.seen=o.seen instanceof Uint8Array?o.seen:Uint8Array.from(o.seen);w.mines=o.mines||[];w.fuel=new Map(Array.isArray(o.fuel)?o.fuel:[]);w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
+  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];if(!o.ugv)for(const U of w.under)if(U.fl!=null)U.fl={0:0,1:1,2:0,3:2,4:3,5:0,6:4,7:5}[U.fl]??0;if(o.seen&&o.seen.length===Math.ceil(o.w/4)*Math.ceil(o.h/4))w.seen=o.seen instanceof Uint8Array?o.seen:Uint8Array.from(o.seen);w.mines=o.mines||[];if(o.dim)w.dim=o.dim;w.beacons=o.beacons||[];w.anchored=o.anchored||[];if(o.ocean){const q=o.ocean;w.obio=q.obio instanceof Uint8Array?q.obio:Uint8Array.from(q.obio||[]);w.oseg=q.seg||[];w.islands=q.islands||[];w.derelicts=q.derelicts||[];w.whaleFalls=q.whaleFalls||[];w.brinePools=q.brinePools||[]}w.fuel=new Map(Array.isArray(o.fuel)?o.fuel:[]);w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
   // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
   {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
   w.computeSky();w.refillWater();return w}

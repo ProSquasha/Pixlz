@@ -56,9 +56,10 @@ export function genUndergrowth(o){const {w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean
   // dry ground (narrow ridges, or wide mossy islands) between big pools
   const gaps=[],pools=[];let x=x0+9+ri(0,3);
   const dmul=FK==='bog'?.55:1,small=RH<20;
-  while(x<x1-10){const isl=r()<.45,gw=isl?ri(10,20):ri(3,6);gaps.push([x,x+gw-1,isl]);x+=gw;const pw=small?ri(10,20):ri(18,36);if(x+pw>x1-11)break;pools.push({a:x,b:x+pw-1,dep:Math.max(3,Math.round((small?ri(5,9):ri(10,18))*dmul)),sk:.2+r()*.6,shelf:r()<.5});x+=pw}
+  while(x<x1-10){const isl=r()<.45,gw=isl?ri(10,20):ri(3,6);gaps.push([x,Math.min(x+gw-1,x1-2),isl]);x+=gw;const pw=small?ri(10,20):ri(18,36);if(x+pw>x1-11)break;pools.push({a:x,b:x+pw-1,dep:Math.max(3,Math.round((small?ri(5,9):ri(10,18))*dmul)),sk:.2+r()*.6,shelf:r()<.5});x+=pw}
   // each gap's floor is level; each pool's surface sits at its lower bank
-  for(const g of gaps){let f=0;for(let k=g[0];k<=g[1];k++)f=Math.max(f,Fx(k));for(let k=g[0];k<=g[1];k++)F[k-x0]=f}
+  // (only heights inside the hall count: a gap's floor must never come out as 0, the top of the world)
+  for(const g of gaps){let f=0;for(let k=g[0];k<=g[1];k++)if(k>=x0&&k<=x1)f=Math.max(f,Fx(k));if(!f)continue;for(let k=g[0];k<=g[1];k++)if(k>=x0&&k<=x1)F[k-x0]=f}
   for(const P of pools){P.L=Math.max(Fx(P.a-1),Fx(P.b+1))}
   let maxF=0,minC=1e9;for(let k=0;k<n;k++){maxF=Math.max(maxF,F[k]);minC=Math.min(minC,C[k])}
   // carve the hall and lay a sealed floor under it
@@ -72,7 +73,7 @@ export function genUndergrowth(o){const {w,W,H,fg,bg,lq,surf,bio,LY,r,ri,N,ocean
     for(let y=P.L;y<P.L+d;y++){fg[idx(x,y)]=0;lq[idx(x,y)]=8}
     fg[idx(x,P.L+d)]=K.gravel;fg[idx(x,P.L+d+1)]=K.gravel;for(let y=P.L+d+2;y<=P.L+P.dep+6;y++)fg[idx(x,y)]=K.stone}}
   // the pool sides hold their water
-  for(const P of pools)for(const k of[P.a-1,P.b+1])for(let y=Fx(k);y<=P.L+P.dep+5;y++)if(!fg[idx(k,y)]){fg[idx(k,y)]=K.stone;lq[idx(k,y)]=0}
+  for(const P of pools)for(const k of[P.a-1,P.b+1])if(k>=x0&&k<=x1&&Fx(k)>cy-RH*2)for(let y=Fx(k);y<=P.L+P.dep+5;y++)if(!fg[idx(k,y)]){fg[idx(k,y)]=K.stone;lq[idx(k,y)]=0}
   // rocks rising from the deep pools: little underwater reefs and arches for fish to weave through
   for(const P of pools){if(P.dep<10||r()<.4)continue;const rx=ri(P.a+3,P.b-3),h=ri(3,Math.max(3,P.dep-4)),bt=P.L+P.d[rx-P.a];for(let k=0;k<h;k++)for(let dx=-1;dx<=1;dx++){if(k>h-2&&dx)continue;const xx=rx+dx+(k>h/2?1:0);if(xx>P.a&&xx<P.b&&lq[idx(xx,bt-1-k)])fg[idx(xx,bt-1-k)]=K.stone}}
   // a single narrow, winding way in, so the hall stays hidden
