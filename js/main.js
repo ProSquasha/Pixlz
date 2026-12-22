@@ -5,6 +5,7 @@ import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
 import {generate,SIZES,BIONAME} from './worldgen.js';
 import {generateOcean,OBIO} from './ogen.js';
 import {oceanTick} from './ocean.js';
+import {seasonTick,seasonSkip,setSeason,seasonNotes,SEASONS} from './seasons.js';
 import {diveTick,diveLights,useFlare} from './diving.js';
 import {startArrival,startReturn,cineTick,drawCine,cineActive,skipCine} from './voyage.js';
 import {shipsTick,shipClick,weldAt,anchoredRepair,shipsSave,shipsLoad,takeShip,putShip,shipLights} from './ships.js';
@@ -22,6 +23,9 @@ import {placeBoat,boatClick,rideStep,updateBoats,mineBoat,boatLights,boatSave,bo
 G.rideStep=rideStep;G.mineBoat=mineBoat;
 import {updateWeather,weatherState,loadWeather,setWeather,isCold,WX} from './weather.js';
 import {ugTick,ugLights} from './undergrowth.js';
+import {heartTick} from './heart.js';
+import {desertTick} from './desert.js';
+import {freezeTick} from './freeze.js';
 import {mapTick,toggleMap,mapOpen,packSeen,unpackSeen} from './map.js';
 import {journalTick,toggleJournal,journalOpen} from './journal.js';
 import {fireClick,fireTick,fireLights,stationLit,campfireHeat,onPlaceCamp} from './fire.js';
@@ -78,7 +82,7 @@ menu.addEventListener('click',async e=>{if(state==='splash'){startIntro();return
 menu.addEventListener('input',e=>{if(e.target.id==='mv'||e.target.id==='sv'){setVol(+menu.querySelector('#mv').value/100,+menu.querySelector('#sv').value/100)}});
 // ---------- co-op ----------
 const coopKey=s=>'pixlz-coop-'+s;
-function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,vision:p.vision||0,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats,seen:packSeen(G.world)}));const u=getChar();if(u)setChar(Object.assign(charOf(p),{name:u.name}))}catch(e){}}
+function saveClient(){if(!G.world||!G.player)return;const p=G.player;try{localStorage.setItem(coopKey(G.world.seed),JSON.stringify({inv:p.inv,armor:p.armor,hp:p.hp,food:p.food,water:p.water,vision:p.vision||0,spawn:p.spawn,spawnBed:p.spawnBed||null,x:p.x,y:p.y,stats:G.stats,seen:packSeen(G.world)}));const u=getChar();if(u)setChar(Object.assign(charOf(p),{name:u.name}))}catch(e){}}
 // ---------- character files: carry one character into any friend's world ----------
 // shirt colours, and the name shown above you in co-op
 const SHIRTS=['#3f86d8','#d84a3f','#4aa84a','#d8b43f','#8a5ad8','#e0803a','#3fb8b0','#e07ab8','#3a3a44','#dcdcdc'];
@@ -104,7 +108,7 @@ async function joinWorld(o){endIntro(true);document.body.classList.remove('menub
  let prof=getChar();if(!prof)try{prof=JSON.parse(localStorage.getItem(coopKey(o.seed)))}catch(e){}
  world.seen=null;try{const cs=JSON.parse(localStorage.getItem(coopKey(o.seed)));if(cs&&cs.seen)unpackSeen(world,cs.seen)}catch(e){}// your own map of this world
  G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.stats={kills:0,known:[],seen:[]};
- if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:[...prof.armor.map(fix),null,null,null,null,null].slice(0,5),hp:prof.hp||100,food:prof.food||100,vision:prof.vision||0,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=Object.assign({kills:0,known:[],seen:[]},prof.stats)}
+ if(prof){const fix=s=>s&&IT[s.k]?s:null;Object.assign(G.player,{inv:prof.inv.map(fix),armor:[...prof.armor.map(fix),null,null,null,null,null].slice(0,5),hp:prof.hp||100,food:prof.food||100,water:prof.water==null?100:prof.water,vision:prof.vision||0,spawn:prof.spawn||G.player.spawn,spawnBed:prof.spawnBed||null});while(G.player.inv.length<60)G.player.inv.push(null);if(prof.stats)G.stats=Object.assign({kills:0,known:[],seen:[]},prof.stats)}
  G.time=o.time;if(o.weather)loadWeather(o.weather);G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();setBadge();msg("You joined your friend's world. Your items here are kept in this browser",'#9fe0ff')}
 const badge=document.createElement('div');badge.id='netbadge';badge.style.display='none';document.body.appendChild(badge);
 function setBadge(){badge.textContent=NET.on&&state==='play'?NET.status:'';badge.style.display=badge.textContent?'':'none'}
@@ -127,10 +131,10 @@ function showJoin(){let nm='';try{nm=localStorage.getItem('pixlz-name')||''}catc
 function progress(f,t){menu.innerHTML=`<div class=card><h1 class=logo small>PIXLZ</h1><p class=tag>${t}…</p><div class=bar><i style="width:${Math.round(f*100)}%"></i></div><p class=mut>${Math.round(f*100)}%</p></div>`}
 async function newWorld(sz,seed,slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;const[w,h]=SIZES[sz];state='loading';progress(0,'Preparing');const world=await generate(seed,w,h,progress);G.world=world;G.size=sz;G.stats={kills:0,known:[],seen:[]};G._unlCount=null;G.boats=[];G.worldName=null;
  G.player=makePlayer(world.spawn.x,world.spawn.y);G.player.spawn={...world.spawn};G.player.shirt=getShirt();G.time=.06;loadWeather({type:0,timer:60*60*6,dir:1});G.mobs=[];G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome to Pixlz. Punch a tree with your axe, then press E to craft.','#ffe08a');await saveGame()}
-async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const o=await dbGet(KEY(G.slot,meta&&meta.dim==='ocean'?'ocean':'world'));if(!o)throw 0;const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);p.shirt=getShirt();Object.assign(p,{hp:pp.hp,food:pp.food,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);shipsLoad(o.ships);loadPets(o.pets);G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
+async function loadGame(slot){endIntro(true);document.body.classList.remove('menubg');G.slot=slot||1;slotMeta(G.slot).then(m=>{G.worldName=m&&m.name||null});state='loading';progress(.3,'Loading world');try{let meta=null;try{meta=await dbGet(KEY(G.slot,'meta'))}catch(e){}const o=await dbGet(KEY(G.slot,meta&&meta.dim==='ocean'?'ocean':'world'));if(!o)throw 0;const world=World.fromSave(o,meta&&meta.t);G.world=world;const pp=o.player;const p=makePlayer(pp.x,pp.y);p.shirt=getShirt();Object.assign(p,{hp:pp.hp,food:pp.food,water:pp.water==null?100:pp.water,inv:pp.inv,armor:(()=>{const a=pp.armor||[];while(a.length<5)a.push(null);return a})(),spawn:pp.spawn,spawnBed:pp.spawnBed||null,sel:pp.sel||0,vision:pp.vision||0,fx:pp.fx||{}});const fixK=s=>{if(s&&ITEM_ALIAS[s.k])s.k=ITEM_ALIAS[s.k];return s&&IT[s.k]?s:null};p.inv=p.inv.map(fixK);while(p.inv.length<60)p.inv.push(null);p.armor=(p.armor||[]).map(fixK);while(p.armor.length<4)p.armor.push(null);for(const[k,c]of world.chests)world.chests.set(k,c.map(fixK));G.player=p;G.time=o.time||.1;loadWeather(o.weather);G.size=o.size;G.stats=o.stats||{kills:0};G._unlCount=null;G.mobs=[];boatLoad(o.boats);shipsLoad(o.ships);loadPets(o.pets);G.drops=[];G.proj=[];G.parts=[];G.msgs=[];startGame();msg('Welcome back','#ffe08a')}catch(e){console.error(e);msg('Could not load the save','#f88');showTitle()}}
 function loadPets(list){for(const q of list||[]){const m=spawnMob2(q.type,q.x,q.y);m.tame=true;m.owner=q.owner||'host';if(q.size){m.size=q.size;m.hp=m.maxHp=Math.max(2,Math.round(m.d.hp*q.size))}if(q.lead)m.lead=1;if(q.male!=null)m.male=!!q.male;if(q.saddle)m.saddle=1;if(q.milkN!=null)m.milkN=q.milkN;if(q.home!=null)m.home=q.home;if(q.maxHp){m.maxHp=q.maxHp;m.hp=Math.min(q.maxHp,q.hp||q.maxHp)}if(q.babyMax)m.babyMax=q.babyMax;if(q.fl){m.fl=q.fl;m._ugt=1;m.gc=['#ff9a3a','#3ad84a','#c8301e','#3aa8ff','#ff6ad8','#ffd23a'][q.fl]}m.baby=q.baby;m.sit=q.sit;m.breedCD=q.breedCD;m.v=q.v;m.st='fly'}}
 let saving=false;
-async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.ships=shipsSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null,owner:m.owner||null,size:m.size||null,lead:m.lead||0,male:m.male?1:0,saddle:m.saddle||0,milkN:m.milkN??null,home:m.home??null,hp:m.hp,maxHp:m.maxHp,babyMax:m.babyMax||0,fl:m.fl||0}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1,dim=G.world.dim==='ocean'?'ocean':'overworld';o.dim=G.world.dim||undefined;const ok=await saveAsync([[KEY(sl,dim==='ocean'?'ocean':'world'),o],[KEY(sl,'meta'),{size:G.size,seed:dim==='ocean'?G.oSeedBase??G.world.seed:G.world.seed,t:Date.now(),name:G.worldName||undefined,dim}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
+async function saveGame(){if(G.net&&G.net.client){saveClient();return true}if(!G.world||state!=='play'||saving)return;saving=true;lastSave=G.tick;try{const o=G.world.toSave();const p=G.player;o.player=JSON.parse(JSON.stringify({x:p.x,y:p.y,hp:p.hp,food:p.food,water:p.water,inv:p.inv,armor:p.armor,spawn:p.spawn,spawnBed:p.spawnBed||null,sel:p.sel,vision:p.vision||0,fx:p.fx||{}}));o.chests=JSON.parse(JSON.stringify(o.chests));o.time=G.time;o.weather=weatherState();o.boats=boatSave();o.ships=shipsSave();o.pets=G.mobs.filter(m=>m.tame&&!m.dead).map(m=>({type:m.type,x:m.x,y:m.y,baby:m.baby||0,sit:m.sit||0,breedCD:m.breedCD||0,v:m.v||null,owner:m.owner||null,size:m.size||null,lead:m.lead||0,male:m.male?1:0,saddle:m.saddle||0,milkN:m.milkN??null,home:m.home??null,hp:m.hp,maxHp:m.maxHp,babyMax:m.babyMax||0,fl:m.fl||0}));o.size=G.size;o.stats={...G.stats};const sl=G.slot||1,dim=G.world.dim==='ocean'?'ocean':'overworld';o.dim=G.world.dim||undefined;const ok=await saveAsync([[KEY(sl,dim==='ocean'?'ocean':'world'),o],[KEY(sl,'meta'),{size:G.size,seed:dim==='ocean'?G.oSeedBase??G.world.seed:G.world.seed,t:Date.now(),name:G.worldName||undefined,dim}]]);if(!ok)throw 0;return true}catch(e){console.error(e);msg('Saving failed: this browser blocked storage','#f88')}finally{saving=false}}
 // ---- dimensions: fog at the edges of the world, the crossing to the Ocean and the way back ----
 // ships come with ship building; until then nothing counts as one, so the fog turns everyone back
 function inShip(p){return !!p.ship}
@@ -205,7 +209,7 @@ function findItem(q){q=q.trim().toLowerCase();if(!q)return null;const u=q.replac
 function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(/^\/+/,'').split(/\s+/),c=(parts.shift()||'').toLowerCase();
  // /kill and /help work for everyone; the rest need the playtest cheat code
  if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
- if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
+ if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
  // co-op: /tp <who> <to whom>, by name (or "me")
   if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const all=players();
   const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me')return all[0];return all.find(o=>(o.name||'').toLowerCase()===q)||all.find(o=>(o.name||'').toLowerCase().startsWith(q))||null};
@@ -219,10 +223,13 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
  else if(c==='fullbright'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!G.fullbright);G.fullbright=on;msg(on?'Fullbright on: everything is lit':'Fullbright off','#9fe0ff')}
  else if(c==='find')findBiome(parts.join(' '));
  else if(c==='dimension'||c==='dim'){const t=(parts[0]||'').toLowerCase();if(t!=='ocean'&&t!=='overworld'&&t!=='shore'){msg('Usage: /dimension <ocean|overworld>','#f88');return}const to=t==='ocean'?'ocean':'overworld';if((G.world.dim||'overworld')===to){msg('You are already there','#9fe0ff');return}travel(to,-1)}
+ else if(c==='season'){if(!setSeason(parts[0]))msg('Usage: /season '+SEASONS.join('|'),'#f88')}
  else if(c==='day'||c==='night'){G.time=c==='day'?.25:.75;msg(c==='day'?'Time set to midday':'Time set to midnight','#9fe0ff')}
- else if(c==='weather'){const a=parts.join(' ').toLowerCase().replace(/\s+/g,'');const T={clear:0,sunny:0,none:0,off:0,light:1,lightrain:1,rain:1,lightsnow:1,snow:1,drizzle:1,heavy:2,heavyrain:2,downpour:2,snowstorm:2,heavysnow:2,storm:3,thunder:3,thunderstorm:3,blizzard:3}[a];
-  if(T===undefined){msg('Weather: clear, rain, heavy rain, storm (snow, snowstorm and blizzard in cold places)','#f88');return}loadWeather({type:T,timer:60*60*6,dir:WX.dir});const cold=isCold(G.world.biome[Math.floor((p.x+6)/16)]),nm=T?['','Light rain','Heavy rain','Thunderstorm'][T]+(cold?` (${['','light snow','a snowstorm','a blizzard'][T]} here)`:''):'Clear skies';msg(`Weather set: ${nm}`,'#9fe0ff')}
- else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm>','#9fe0ff');
+ else if(c==='weather'){const a=parts.join(' ').toLowerCase().replace(/\s+/g,'');const T={clear:0,sunny:0,none:0,off:0,light:1,lightrain:1,rain:1,lightsnow:1,snow:1,drizzle:1,heavy:2,heavyrain:2,downpour:2,snowstorm:2,heavysnow:2,storm:3,thunder:3,thunderstorm:3,blizzard:3,sandstorm:4,sand:4,duststorm:4}[a];
+  if(T===undefined){msg('Weather: clear, rain, heavy rain, storm, sandstorm (snow, snowstorm and blizzard in cold places)','#f88');return}
+  if(T===4){G.setDesertWeather(3,360);msg('Weather set: Sandstorm (in deserts)','#9fe0ff');return}
+  loadWeather({type:T,timer:60*60*6,dir:WX.dir,dt:[0,1,1,2][T],dtimer:60*60*6});const cold=isCold(G.world.biome[Math.floor((p.x+6)/16)]),nm=T?['','Light rain','Heavy rain','Thunderstorm'][T]+(cold?` (${['','light snow','a snowstorm','a blizzard'][T]} here)`:''):'Clear skies';msg(`Weather set: ${nm}`,'#9fe0ff')}
+ else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>','#9fe0ff');
  else msg(`Unknown command: /${c}`,'#f88')}
 // /find <biome>: off to the nearest stretch of that biome; already in one, the next nearest. /find shore swaps between the two coasts
 function findBiome(q){const p=G.player,W=G.world,n=(q||'').toLowerCase().trim();if(!n){msg('Usage: /find <biome>','#f88');return}const px=Math.floor((p.x+p.w/2)/16);
@@ -250,7 +257,7 @@ addEventListener('keydown',e=>{if(state!=='play')return;if(e.target&&e.target.ta
  if(k==='KeyY'&&!e.repeat)plistToggle();
  if(k==='KeyM'&&!e.repeat)toggleMap();
  if(k==='KeyJ'&&!e.repeat)toggleJournal();
- if(k==='KeyC'&&!e.repeat){if(G.player.atHelm){G.player.atHelm=null;msg('You step away from the helm','#cfe8ff')}else if(!G.player.fly)setCrawl(G.player,!G.player.crawl)}
+ if(k==='KeyC'&&!e.repeat){if(G.player.atHelm){G.player.atHelm=null;msg('You step away from the helm','#cfe8ff')}else if(!G.player.fly&&!G.player.boat&&!G.player.riding)setCrawl(G.player,!G.player.crawl)}
  if(k.startsWith('Digit')){const n=+k.slice(5);G.player.sel=n===0?9:n-1;updateHUD(true)}
  if(k==='KeyR'){const p=G.player,s=p.inv[p.sel];if(s&&IT[s.k].type==='gun')startReloadGun(p,s,IT[s.k])}
  if(k==='KeyQ'&&!UI.open){const p=G.player,s=p.inv[p.sel];if(s){const d=dropItem(p.x+6+p.face*14,p.y+12,s.k,1,exOf(s));if(d){d.vx=p.face*3;d.age=-90}s.n--;if(!s.n)p.inv[p.sel]=null;updateHUD(true)}}
@@ -260,8 +267,8 @@ addEventListener('blur',()=>{input.keys={};input.mouseL=input.mouseR=false});
 C.addEventListener('mousemove',e=>{input.mx=e.clientX;input.my=e.clientY});
 C.addEventListener('mousedown',e=>{initAudio();if(state!=='play'||paused)return;
  if(UI.cursor&&e.button===0){const p=G.player,c=UI.cursor;const d=dropItem(p.x+6+p.face*14,p.y+12,c.k,c.n,exOf(c));if(d){d.vx=p.face*3.5;d.age=-90}UI.cursor=null;refreshAll();return}
- if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(G.hyperEmpty&&G.hyperEmpty(G.player)){input.rUsed=true;return}if(useFlare(G.player,mouseWorld())||shipClick(G.player,mouseWorld())||shipBlockClick(G.player)){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}
-  else{const s=G.player.inv[G.player.sel],it=s&&IT[s.k];if(it&&it.type==='grapple'&&!UI.hoverPanel&&G.ugGrapple){G.ugGrapple(G.player,it,mouseWorld());input.rUsed=true;return}}if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
+ if(e.button===0)input.mouseL=true;if(e.button===2){input.mouseR=true;G.player.jarHold=0;if(G.player.riding){input.rUsed=true;return}if(G.hyperEmpty&&G.hyperEmpty(G.player)){input.rUsed=true;return}if(useFlare(G.player,mouseWorld())||shipClick(G.player,mouseWorld())||shipBlockClick(G.player)){input.rUsed=true;return}if(placeBoat(G.player,mouseWorld())||boatClick(G.player,mouseWorld())){input.rUsed=true;return}if(jarCatch(G.player,mouseWorld()))return;if(isJar(G.player)){G.player.jarHold=1;return}if(interactMob(G.player,mouseWorld())){input.rUsed=true;return}if(holdingRod(G.player)&&!UI.hoverPanel){const ht=hoverTile();if(mainRod(G.player)||G.player.fishing||(ht&&(G.world.liq(ht.x,ht.y)&15))){fishClick(G.player,mouseWorld());input.rUsed=true;return}}const t=hoverTile();if(!t){if(!UI.hoverPanel&&G.drinkFrom&&G.drinkFrom(G.player))input.rUsed=true;return}if(t){const r=interact(G.player,t.x,t.y);if(r)input.rUsed=true;else if(!UI.hoverPanel&&placeOff(G.player,t.x,t.y)){input.rUsed=true;return}
+  else{if(!UI.hoverPanel&&G.drinkFrom&&G.drinkFrom(G.player)){input.rUsed=true;return}const s=G.player.inv[G.player.sel],it=s&&IT[s.k];if(it&&it.type==='grapple'&&!UI.hoverPanel&&G.ugGrapple){G.ugGrapple(G.player,it,mouseWorld());input.rUsed=true;return}}if(r==='chest'&&!UI.open)toggleInv(true);else if(r==='chest')refreshAll()}}});
 addEventListener('mouseup',e=>{if(e.button===0)input.mouseL=false;if(e.button===2){input.mouseR=false;input.rUsed=false;if(state==='play')goatPressTick(false);const p=G.player;if(p&&p.jarHold>0&&p.jarHold<20&&state==='play'){const t=hoverTile();if(t)jarPlace(p,t.x,t.y)}if(p)p.jarHold=0}});
 const isJar=p=>{const s=p&&p.inv[p.sel];return!!(s&&IT[s.k]&&B[IT[s.k].place]&&B[IT[s.k].place].jar)};
 C.addEventListener('contextmenu',e=>e.preventDefault());
@@ -304,14 +311,14 @@ function musicContext(){const p=G.player,W=G.world;if(!p||p.dead)return;const tx
 const IDLE={keys:{},mouseL:false,mouseR:false,jump:false,space:false,dropTap:false};
 function update(){G.tick++;const p=G.player,W=G.world;
  if(G.sleep){sleepStep(p,W);return}
- G.time=(G.time+1/(60*60*14))%1;const nk=Math.floor(G.time*2+G.tick/(60*60*14)*2);dayKey=Math.floor(G.tick/(60*60*7));
+ G.time=(G.time+1/(60*60*14))%1;seasonTick();if(G.tick%60===0)seasonNotes();const nk=Math.floor(G.time*2+G.tick/(60*60*14)*2);dayKey=Math.floor(G.tick/(60*60*7));
  const mw=mouseWorld();G.mouseW=mw;const ht=hoverTile();
  const blockInput=UI.open&&UI.hoverPanel;
  const idle=paused||G._bg||cineActive(),inp=idle?IDLE:input;updatePlayer(inp);updateBoats(inp,mw);if(!p.dead&&!idle)updateUse(p,blockInput?{mouseL:false}:input,mw,ht);
  input.jump=false;input.space=false;input.dropTap=false;
  {const p=G.player;if(p.jarHold>0){if(!input.mouseR||!isJar(p))p.jarHold=0;else if(++p.jarHold>=180){p.jarHold=0;jarRelease(p,mouseWorld())}}}
  const host=!G.net||G.net.host;
- if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();ugTick(host,{w:VW/cam.z/TS,h:VH/cam.z/TS});if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);journalTick();checkChestClose(VW/cam.z/TS);
+ if(host)updateMobs();else{clientMobStep();const all=G.mobs,loc=all.filter(m=>m.netX==null);if(loc.length){G.mobs=loc;updateMobs();const keep=new Set(G.mobs);G.mobs=all.filter(m=>m.netX!=null||keep.has(m))}}updateProj();updateDrops();updateWeather();updateFishing();ugTick(host,{w:VW/cam.z/TS,h:VH/cam.z/TS});heartTick(host);desertTick(host);freezeTick(host);if(host)updateRuins();if(G.tick%15===0)codexTick(UI.cursor);journalTick();checkChestClose(VW/cam.z/TS);
  if(host&&G.tick%2===0)W.stepLiquids(2500,G.tick%8===0);
  // now and then, nudge resting shallow water near the player so films left on slopes keep sliding down
  if(host&&G.tick%12===6){const p=G.player,cx=Math.floor(p.x/16),cy=Math.floor(p.y/16);W.levelWater(cx-75,cy-50,cx+75,cy+50);if(G.tick%48===6)W.dryPlants(cx-75,cy-50,cx+75,cy+50)}
@@ -333,7 +340,7 @@ const sleepEl=document.createElement('div');sleepEl.id='sleepFx';sleepEl.innerHT
 function sleepStep(p,W){const s=G.sleep;s.t++;p.vx=0;
  const a=s.t<70?s.t/70:s.t<190?1:Math.max(0,1-(s.t-190)/70);sleepEl.style.opacity=a.toFixed(3);sleepEl.style.display=a>0?'flex':'none';sleepEl.firstChild.style.opacity=(s.t>40&&s.t<200?Math.min(1,(s.t-40)/30,(200-s.t)/25):0).toFixed(3);
  if(s.t%55===20&&s.t<180)sfx('snore');
- if(s.t===130){const skip=Math.round(((1-G.time)%1)*60*60*14);W.age+=skip;W.growCrops();G.time=.005;G.mobs=G.mobs.filter(m=>m.d.passive||m.d.animal);p.food=Math.max(0,p.food-4);
+ if(s.t===130){const skip=Math.round(((1-G.time)%1)*60*60*14);W.age+=skip;seasonSkip(skip);W.growCrops();G.time=.005;G.mobs=G.mobs.filter(m=>m.d.passive||m.d.animal);p.food=Math.max(0,p.food-4);
   if(WX.type===3&&Math.random()<.5)setWeather(1,120);lightRegion();G._lightVer=(G._lightVer||0)+1;musicContext()}
  if(s.t>=262){G.sleep=null;sleepEl.style.display='none';msg('Good morning!','#ffe08a');updateHUD()}}
 let last=performance.now(),acc=0,fpsT=0,frames=0;const PERF=[];

@@ -127,6 +127,9 @@ export function sfx(name,p,v){if(!ctx||ctx.state!=='running')return;const t=ctx.
  const nz=(dur,type,f,q,v,sweep)=>{const g=ctx.createGain(),fl=ctx.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(sweep)fl.frequency.exponentialRampToValueAtTime(sweep,t+dur);fl.Q.value=q;fl.connect(g);g.connect(out);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);noise(t,dur,fl)};
  const tone=(type,f,f2,dur,v)=>{const g=ctx.createGain();g.connect(out);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);const o=osc(type,f,t,dur,g);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur)};
  switch(name){
+  case'groan':tone('sawtooth',62,34,1.3,.22);tone('sine',48,26,1.5,.32);nz(1.2,'lowpass',260,2,.38,70);break;
+  case'seeker':tone('triangle',1400,2200,.07,.05);nz(.05,'bandpass',3000,4,.08);break;
+  case'rootspike':nz(.18,'bandpass',600,2,.25,1600);tone('square',140,80,.12,.06);break;
   case'dig':nz(.07,'bandpass',p?1400+Math.random()*500:500+Math.random()*200,1.5,.22);break;
   case'break':nz(.14,'lowpass',p?2200:900,1,.32);tone('square',p?160:110,60,.08,.06);break;
   case'tree':nz(.5,'lowpass',700,1,.4,180);tone('triangle',120,50,.4,.15);break;
@@ -150,6 +153,7 @@ export function sfx(name,p,v){if(!ctx||ctx.state!=='running')return;const t=ctx.
   case'pan':nz(.12,'bandpass',3200,2,.18,1500);break;
   case'ramrod':nz(.05,'bandpass',1800,4,.14);tone('square',900,700,.03,.03);break;
   case'cock':tone('square',1200,800,.03,.06);setTimeout(()=>sfx('click'),70);break;
+  case'drink':for(let i=0;i<3;i++){const g=ctx.createGain();g.connect(out);g.gain.setValueAtTime(0,t+i*.16);g.gain.linearRampToValueAtTime(.18,t+i*.16+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.16+.12);const o=osc('sine',240-i*20,t+i*.16,.12,g);o.frequency.exponentialRampToValueAtTime(140,t+i*.16+.12)}break;
   case'splash':nz(.3,'bandpass',800,1,.25,300);break;
   case'scream':{const g=ctx.createGain();g.connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.05);g.gain.setValueAtTime(.32,t+.7);g.gain.exponentialRampToValueAtTime(.001,t+1.3);for(const[f,d]of[[1180,0],[1240,12],[870,-9]]){const o=osc('sawtooth',f,t,1.3,g,d);o.frequency.setValueAtTime(f*.85,t);o.frequency.linearRampToValueAtTime(f*1.15,t+.25);o.frequency.exponentialRampToValueAtTime(f*.45,t+1.25)}nz(1.1,'bandpass',2600,3,.25,900);break}
   // the Missing: a sharp, shaky breath in as it goes still...

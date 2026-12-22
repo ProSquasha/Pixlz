@@ -26,7 +26,7 @@ export function catOf(k){const it=IT[k];if(!it)return'materials';const t=it.type
 // a recipe unlocks once every ingredient has been held at least once
 let known=null;
 function knownSet(){if(!G.stats)G.stats={kills:0};if(!G.stats.known)return null;if(!known||known._src!==G.stats.known){known=new Set(G.stats.known);known._src=G.stats.known}return known}
-function has(k){const K=knownSet();if(!K)return false;if(k==='oak_planks')return K.has('planks');if(k==='planks')return[...K].some(x=>IT[x]&&IT[x].plank)||K.has('planks');if(k==='LOGS')return[...K].some(x=>x.endsWith('_log'));if(k==='WATER')return[...K].some(x=>IT[x]&&IT[x].type==='bucket'&&/water/.test(x));return K.has(k)}
+function has(k){const K=knownSet();if(!K)return false;if(k==='oak_planks')return K.has('planks');if(k==='planks')return[...K].some(x=>IT[x]&&IT[x].plank)||K.has('planks');if(k==='LOGS')return[...K].some(x=>x.endsWith('_log'));if(k==='WATER')return[...K].some(x=>IT[x]&&IT[x].type==='bucket'&&/water/.test(x));if(k==='SALTWATER')return[...K].some(x=>IT[x]&&IT[x].salt);return K.has(k)}
 export const isKnownItem=has;
 export function recipeUnlocked(r){for(const k in r.inp)if(!has(k))return false;return true}
 function countUnlocked(){let n=0;for(const r of R)if(recipeUnlocked(r))n++;return n}
@@ -143,6 +143,9 @@ const LORE={
  ammonite:['Undergrowth pools','A coiled shellfish that glows orange as it drifts along the bottom, puffing itself forward with little jets.'],
  glow_moth:['The Undergrowth','A soft-winged moth that glows the same colour as the hall it lives in. Catch the dust from its wings to make a Moth Lamp.'],
  bloom_mother:['The Heart of the Undergrowth','An enormous flower rooted in a pink-lit chamber beside the largest Undergrowth hall. She spits spore pods, lashes with her vines and grows trap jaws. Cut her down for a Bloom Heart, which permanently raises your health.'],
+ ug_heart:['Every Undergrowth hall','A huge glowing seed core hanging from the ceiling of each Undergrowth hall. Blades glance off it: burn it with a Molotov (best, as it keeps burning), blast it with a bomb or shoot it. Kill it and its whole hall withers. Destroy four to wither the Undergrowth Barrier below.'],
+ seeker:['Undergrowth halls and the Barrier','A glowing insect sent by an Undergrowth Heart. It drops from the ceiling, hovers out of reach, then darts in to sting. Drops Glow Moth Dust.'],
+ enforcer:['Undergrowth halls and the Barrier','A slow, tough knot of vines and glowing seed pods that rises out of the ground to defend an Undergrowth Heart. It lashes with vine whips up close and hurls root spikes at anyone out of reach. Drops seed pods and plant fiber, or charcoal if burned.'],
  spore_pod:['The Heart of the Undergrowth','A pink pod spat by the Bloom Mother. It bursts on landing in a cloud of poisonous spores.'],
  trap_jaw:['The Undergrowth','A carnivorous plant shaped like a bear trap. Step on one and it snaps shut on your feet, then lashes at you with its vines until you cut it down. Its vines are tough enough to make a Grappler.'],
 };
@@ -203,7 +206,7 @@ const FLORA=[
 ['vent','Hydrothermal Vent','plant',['vent','tube_worms'],'Open Sea and Stone Hills, deep floor','Hot chimneys of black rock on the deep floor, ringed with red-plumed tube worms and veins of sulphur.'],
 ['island_plants','Island Plants','plant',['beach_grass','hibiscus','hibiscus_yellow','sea_grape_bush','coconut_cluster'],'Islands','Beach grass, hibiscus, sea grape bushes and coconuts hanging under the palms. Sea grapes and coconuts are good to eat.'],
 ['giant_kelp','Giant Kelp','plant',['giant_kelp','giant_kelp_top','giant_kelp_red','giant_kelp_red_top','giant_kelp_yellow','giant_kelp_yellow_top'],'Kelp Forest','Towering stalks that climb from the seafloor almost to the surface. About one in thirty grows red, and as many golden.'],
-['kelp_pod','Bio-Oil Pod','plant',['kelp_pod'],'Kelp Forest','A glowing amber float on a Giant Kelp stalk, full of oil. Break it for Bio-Oil.'],
+['kelp_pod','Giant Kelp Pod','plant',['kelp_pod','giant_kelp_seed'],'Kelp Forest','A glowing amber float on a Giant Kelp stalk. Break it for a Giant Kelp Seed: plant it on the seafloor and a new stalk climbs toward the surface, or press two into a jar at a workbench for Bio-Oil.'],
 ['bleached_coral','Bleached Coral','plant',['bleached_coral','bleached_brain'],'Coral Graveyard','Coral that died long ago and turned white as bone. Whole fields of it lie in the Coral Graveyard.'],
 ['sargassum','Sargassum','plant',['sargassum'],'Sargasso Drift','Mats of golden weed floating on the surface, thick enough to stand on. Ships that drift into it are often never seen again.'],
 ['glow_coral','Glow Coral','plant',['glow_coral'],'Undergrowth pools','A branching coral that glows teal on the gravel at the bottom of the Undergrowth pools.'],
@@ -224,10 +227,10 @@ const PORT=new Map();function portrait(type){if(!PORT.has(type)){let url='';try{
 let TREE=null;
 function buildTree(){const byOut=new Map();R.forEach(r=>{if(!byOut.has(r.out))byOut.set(r.out,[]);byOut.get(r.out).push(r)});
  const depth=new Map(),busy=new Set();
- const dep=k=>{if(k==='WATER')return 0;if(depth.has(k))return depth.get(k);const rs=byOut.get(k);if(!rs||busy.has(k)){depth.set(k,0);return 0}busy.add(k);let d=0;for(const i in rs[0].inp)if(i!==k)d=Math.max(d,dep(i));busy.delete(k);depth.set(k,d+1);return d+1};
+ const dep=k=>{if(k==='WATER'||k==='SALTWATER')return 0;if(depth.has(k))return depth.get(k);const rs=byOut.get(k);if(!rs||busy.has(k)){depth.set(k,0);return 0}busy.add(k);let d=0;for(const i in rs[0].inp)if(i!==k)d=Math.max(d,dep(i));busy.delete(k);depth.set(k,d+1);return d+1};
  for(const k of byOut.keys())dep(k);
  const kids=new Map(),addKid=(p,c)=>{if(!kids.has(p))kids.set(p,[]);if(!kids.get(p).includes(c))kids.get(p).push(c)};
- for(const[k,rs]of byOut){const inp=Object.keys(rs[0].inp).map(i=>i==='oak_planks'?'planks':i).filter(i=>i!=='WATER'&&i!==k);if(!inp.length)continue;
+ for(const[k,rs]of byOut){const inp=Object.keys(rs[0].inp).map(i=>i==='oak_planks'?'planks':i).filter(i=>i!=='WATER'&&i!=='SALTWATER'&&i!==k);if(!inp.length)continue;
   inp.sort((a,b)=>(dep(b)-dep(a))||((a==='planks'||a==='rope')-(b==='planks'||b==='rope')));addKid(inp[0],k)}
  const size=k=>(kids.get(k)||[]).reduce((n,c)=>n+1+size(c),0);
  const roots=[...kids.keys()].filter(k=>!byOut.has(k)||dep(k)===0).sort((a,b)=>size(b)-size(a));

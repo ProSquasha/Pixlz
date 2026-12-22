@@ -254,7 +254,8 @@ D('frost_lily',{n:'Frost Lily',solid:false,h:.03,deco:'floor',light:.4,tint:'#3a
 // ---- the Ocean's own blocks ----
 for(const[k,n,hue]of[['giant_kelp','Giant Kelp',0],['giant_kelp_red','Red Giant Kelp',-78],['giant_kelp_yellow','Golden Giant Kelp',-42]]){D(k,{aqua:1,n,solid:false,h:.08,kelp:1,noItem:1,drop:'seaweed',hue:hue||undefined,tx:['gkelp',0]});D(k+'_top',{aqua:1,n,solid:false,h:.08,kelp:1,noItem:1,drop:'seaweed',hue:hue||undefined,tx:['gkelp',1]})}
 for(const sd of['l','r']){D('giant_kelp_'+sd,{aqua:1,n:'Thick Giant Kelp',solid:false,h:.12,kelp:1,noItem:1,drop:'seaweed',tx:['gkelp2',sd,0]});D('giant_kelp_'+sd+'_top',{aqua:1,n:'Thick Giant Kelp',solid:false,h:.12,kelp:1,noItem:1,drop:'seaweed',tx:['gkelp2',sd,1]})}
-D('kelp_pod',{aqua:1,n:'Bio-Oil Pod',solid:false,h:.05,light:.22,tint:'#f0b850',noItem:1,drop:'bio_oil',tx:['kpod']});
+D('kelp_pod',{aqua:1,n:'Giant Kelp Pod',solid:false,h:.05,light:.22,tint:'#f0b850',noItem:1,drop:'giant_kelp_seed',tx:['kpod']});
+D('giant_kelp_seed',{aqua:1,n:'Giant Kelp Seed',solid:false,h:.05,deco:'floor',tx:['kseed']});
 D('reef_rock',{n:'Reef Rock',h:.9,p:1,tx:['stone','#c9b49a','#a99680','#ddcbb2']});
 D('bleached_coral',{aqua:1,n:'Bleached Coral',solid:false,h:.2,deco:'floor',filt:'saturate(0) brightness(1.5) contrast(.8)',drop:null,noItem:1,tx:['coral','red']});
 D('bleached_brain',{aqua:1,n:'Bleached Brain Coral',solid:false,h:.2,deco:'floor',filt:'saturate(0) brightness(1.4) contrast(.8)',drop:null,noItem:1,tx:['coral','pink']});
@@ -319,6 +320,18 @@ D('mine_support',{n:'Timber Support',solid:false,h:.6,tool:'axe',tr:1,tx:['timbe
 D('old_rail',{n:'Old Rail',solid:false,h:.2,deco:'floor',tr:1,drop:'iron_ingot',dropCh:.25,noItem:1,tx:['rail']});
 D('old_minecart',{n:'Old Minecart',solid:false,h:.8,deco:'floor',tr:1,noItem:1,drop:'iron_ingot',dropN:[1,2],tx:['minecart']});
 D('cobweb',{n:'Cobweb',solid:false,h:.05,tr:1,web:1,noItem:1,drop:'string',dropCh:.6,tx:['cobweb']});
+// the Undergrowth Barrier: a tunnel of roots between the stone caverns and the slate depths. Alive, its roots can't be
+// broken; once four Undergrowth Hearts are destroyed it withers, and the dead roots break like any wood
+D('barrier_roots',{n:'Barrier Roots',h:999,p:99,light:.2,tint:'#ff9a3a',noItem:1,deny:'Your wrists ache, the roots are too dense.',tx:['broots',0]});
+// packed ice: denser and bluer than ice; it cools the air around it, and in the heat it slowly melts back to ice
+D('packed_ice',{n:'Packed Ice',h:.8,p:1,tr:.35,tx:['ice','#6aa2e0','#5288cc','#a4ccf2']});
+D('withered_roots',{n:'Withered Roots',h:1.4,tool:'axe',noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['broots',1]});
+// when an Undergrowth Heart dies its whole hall withers: every living plant there turns to a grey, lightless twin
+export const WITHER=new Uint16Array(1024);
+{const WB=['moss_block','moss_carpet','vine','hanging_roots','root_bulb','lumi_vine','glow_kelp','glow_kelp_pods','glowcap','glowcap_stem','ember_bloom','spore_puff','glow_coral','seagrass','lily_pad','duckweed','fern','fern_low','fern_top','glowshroom','thornbloom','bog_lantern','frost_lily'];
+ for(const k of WB){const b=B[BID[k]];if(!b)continue;const o={};for(const q in b)if(q!=='id'&&q!=='k')o[q]=b[q];o.n='Withered '+b.n;o.filt='grayscale(1) sepia(.35) brightness(.48)';o.base=k;o.light=0;delete o.tint;delete o.thorn;delete o.hue;
+  if(b.solid){o.drop=null}else{o.noItem=1;o.drop='plant_fiber';o.dropCh=.4;delete o.dropN}for(const q of['lower','upper'])if(typeof o[q]==='string')o[q]='withered_'+o[q];D('withered_'+k,o)}
+ for(const b of B){const base=b.base||b.k;if(WB.includes(base)&&BID['withered_'+base]&&!b.k.startsWith('withered_'))WITHER[b.id]=BID['withered_'+base]}}
 // raw ore: mining a metal ore gives raw chunks to smelt; nine pack into a block you can place
 export const RAWS=[['copper','Copper','#c8703c','#8a4622','#f0a070'],['tin','Tin','#a8adb6','#6e737c','#dfe3ea'],['lead','Lead','#5e6878','#3a4250','#8e98a8'],['iron','Iron','#c8a084','#8a6648','#ead2bc'],['silver','Silver','#c6cfd8','#8a949e','#f4f8fc'],['gold','Gold','#e8bf3a','#a8821a','#fff07a'],['cobalt','Cobalt','#2f6fd0','#1a4290','#72b4ff'],['mythril','Mythril','#3ccf9e','#1e8a66','#a4ffe2'],['adamant','Adamant','#d02c4e','#8a1830','#ff7896'],['celestium','Celestium','#ffe070','#c8a030','#fffbe0'],['infernite','Infernite','#ff6a1a','#a8380a','#ffd040']];
 for(const[m,N,a,d,l]of RAWS)D('raw_'+m+'_block',{n:'Block of Raw '+N,h:1.4,p:Math.max(1,B[BID[m+'_ore']].p),light:m==='infernite'?.4:0,tx:['rawblock',a,d,l]});
@@ -371,7 +384,7 @@ for(const k of['planks','birch_planks','pine_planks','palm_planks','jungle_plank
 for(const[w]of WOODS2)IT[w+'_planks'].plank=1;
 for(const[w,N,a,d,l]of WOODS2){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed'];I(w+'_door',{n:N+' Door',type:'door',doorB:BID[w+'_door_closed'],icon:{shape:'door',cols:[a,d,l]}})}
 for(const[w,N,a,d,l]of WOODS){IT[w+'_fence'].icon={blk:BID[w+'_fence'],v:3};B[BID[w+'_door_closed']].pair=BID[w+'_door_open'];B[BID[w+'_door_open']].pair=BID[w+'_door_closed']}
-export const ANYNAME={LOGS:'Logs (any wood)',planks:'Planks (any wood)',oak_planks:'Oak Planks',WATER:'Water Bucket'};
+export const ANYNAME={LOGS:'Logs (any wood)',planks:'Planks (any wood)',oak_planks:'Oak Planks',WATER:'Water Bucket',SALTWATER:'Salt Water Bucket'};
 for(const w of WL){if(!w)continue;I(w.k,{n:w.n,type:'wall',wall:w.id,icon:{wall:w.id}})}
 I('door',{n:'Oak Door',type:'door',doorB:BID.door_closed,icon:{shape:'door',cols:['#b0804a','#7e5a30','#c4945a']}});for(const[w,N,a,d,l]of WOODS)I(w+'_door',{n:N+' Door',type:'door',doorB:BID[w+'_door_closed'],icon:{shape:'door',cols:[a,d,l]}});
 const tri=c=>[c,shade(c,.68),shade(c,1.3)];
@@ -426,6 +439,7 @@ F('rabbit_stew','Rabbit Stew','bowl','#a0703e',62,10,{bowl:1,nourish:21600,icon:
 F('hearty_meal','Hearty Meal','bowl','#7a4e2a',100,20,{bowl:1,nourish:36000,icon:{shape:'bowl',cols:tri('#7a4e2a'),pal:{s:'#8a3a1a'}}});
 // lead-tainted versions: same food, poisons for 15 seconds
 for(const k of['dough','bread','onion_soup','rabbit_stew','hearty_meal']){const o=IT[k];I(k+'_tainted',Object.assign({},o,{poison:900,tainted:1}))}
+I('SALTWATER',{n:'Salt Water Bucket',type:'virtual',icon:{shape:'bucket',cols:tri('#a8aeb6'),pal:{s:'#4a9ac0'}}});
 I('WATER',{n:'Water Bucket',type:'virtual',icon:{shape:'bucket',cols:tri('#a8aeb6'),pal:{s:'#3a7ad8'}}});
 F('prickly_pear','Prickly Pear','apple','#d0407a',6,2,{icon:{shape:'apple',cols:['#d0407a','#9a2a56','#f080a8'],pal:{g:'#4a9a3a'}}});
 F('dates','Dates','berry','#8a4a22',5,1,{stack:999,icon:{shape:'berry',cols:['#8a4a22','#5e3014','#b06a3a']}});
@@ -469,11 +483,16 @@ F('cooked_shark','Shark Steak','fillet','#c89a6a',40,10,{icon:{shape:'fillet',co
 F('shark_jerky','Shark Jerky','jfin','#8a6248',54,10,{icon:{shape:'jfin',cols:tri('#8a6248')}});
 F('venison_jerky','Venison Jerky','jslab','#6e3822',52,10,{icon:{shape:'jslab',cols:tri('#6e3822'),pal:{}}});
 I('antler',{n:'Antler',type:'mat',stack:99,icon:{shape:'antler',cols:['#d8c8a0','#a8946a','#efe4c8']}});
-I('boomerang',{n:'Boomerang',type:'boomerang',dmg:16,stack:1,icon:{shape:'boomerang',cols:['#c8a46a','#8a6a3a','#e8d4a0'],pal:{s:'#c87838'}}});
+I('boomerang',{n:'Boomerang',type:'boomerang',dmg:9,stack:1,icon:{shape:'boomerang',cols:['#c8a46a','#8a6a3a','#e8d4a0'],pal:{s:'#c87838'}}});
 I('buffalo_hide',{n:'Buffalo Hide',type:'mat',stack:99,icon:{shape:'hide',cols:['#6a4428','#4a2e18','#8a5c38']}});
 for(const[k,n,sl,def,w,col,shape]of[['leather_cap','Leather Cap',0,1,.5,'#9a6a40','helmet'],['leather_tunic','Leather Tunic',1,2,.5,'#9a6a40','chestplate'],['leather_pants','Leather Pants',2,1,.5,'#9a6a40','leggings'],
  ['buffalo_hood','Buffalo Hood',0,2,.8,'#5e3e24','helmet'],['buffalo_cloak','Buffalo Cloak',1,3,.8,'#5e3e24','chestplate'],['buffalo_leggings','Buffalo Leggings',2,2,.8,'#5e3e24','leggings']])
  I(k,{n,type:'armor',slot:sl,def,warmth:w,stack:1,tier:0,col,icon:{shape,cols:tri(col)}});
+// the desert: Nomad gear keeps you cooler (a full set means you never get past Hot), and waterskins carry water to drink
+for(const[k,n,sl,def,shape]of[['nomad_turban','Nomad Turban',0,1,'turban'],['nomad_cloak','Nomad Cloak',1,2,'cloak'],['nomad_pants','Nomad Pants',2,1,'baggy']])
+ I(k,{n,type:'armor',slot:sl,def,warmth:0,cool:1,stack:1,tier:0,col:'#e2d2a8',turban:sl===0,icon:{shape,cols:['#e2d2a8','#b8a478','#f4ead0'],pal:{r:'#b04a2a'}}});
+I('waterskin',{n:'Waterskin',type:'waterskin',skin:5,stack:1,icon:{shape:'waterskin',cols:['#a8743e','#7a5028','#c8945a'],pal:{r:'#5a3a1e'}}});
+I('large_waterskin',{n:'Large Waterskin',type:'waterskin',skin:7,stack:1,icon:{shape:'waterskin',cols:['#6a4428','#4a2e18','#8a5c38'],pal:{r:'#d8c8a0'}}});
 I('fire_res_potion',{n:'Potion of Fire Resistance',type:'potion',heal:0,fireRes:7200,stack:30,icon:{shape:'potion',cols:tri('#f07a20')}});
 I('healing_potion',{n:'Healing Potion',type:'potion',heal:70,stack:30,icon:{shape:'potion',cols:tri('#e0304a')}});
 I('regen_potion',{n:'Potion of Regeneration',type:'potion',heal:8,regen:600,stack:30,icon:{shape:'potion',cols:tri('#e868a8')}});
@@ -529,7 +548,7 @@ export const HAND={tool:'hand',p:0,spd:.5,dmg:3};
 export const BUCKETS=[['wooden','Wooden','#b0804a','planks','workbench'],['lead','Lead','#68727f','lead_ingot','anvil'],...TIERS.filter(t=>t.def).map(t=>[t.k,t.n,t.c,t.bar,t.st])];
 I('flint_and_steel',{n:'Flint and Steel',type:'igniter',stack:1,icon:{shape:'flintsteel',cols:['#9aa0a8','#5a5e66','#d8dce2'],pal:{f:'#4a4a52',F:'#7a7a84'}}});
 I('saddle',{n:'Saddle',type:'saddle',stack:1,icon:{shape:'saddle',cols:['#9a6234','#5e3a1c','#c8955a'],pal:{w:'#a8aeb6'}}});
-for(const[k,n,c]of BUCKETS){I(k+'_bucket_milk',{n:n+' Bucket of Milk',type:'milk',mat:k,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#f4f2ec'}}});I(k+'_bucket',{n:n+' Bucket',type:'bucket',mat:k,stack:16,icon:{shape:'bucket',cols:tri(c),pal:{s:'#26222a'}}});I(k+'_bucket_water',{n:n+' Bucket of Water',type:'bucket',mat:k,water:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#3a7ad8'}}})}
+for(const[k,n,c]of BUCKETS){I(k+'_bucket_milk',{n:n+' Bucket of Milk',type:'milk',mat:k,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#f4f2ec'}}});I(k+'_bucket',{n:n+' Bucket',type:'bucket',mat:k,stack:16,icon:{shape:'bucket',cols:tri(c),pal:{s:'#26222a'}}});I(k+'_bucket_water',{n:n+' Bucket of Water',type:'bucket',mat:k,water:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#3a7ad8'}}});I(k+'_bucket_salt',{n:n+' Bucket of Salt Water',type:'bucket',mat:k,water:1,salt:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#4a9ac0'}}});I(k+'_bucket_ice',{n:n+' Ice Bucket',type:'bucket',mat:k,ice:1,stack:1,icon:{shape:'bucket',cols:tri(c),pal:{s:'#d4ecfa'}}})}
 
 // ---------------- RECIPES ----------------
 export const STATIONS=['workbench','furnace','anvil','forge','star_altar','shipwright_table','engineering_table'];
@@ -553,14 +572,16 @@ rc('flint_arrow',10,{flint:1,stick:2},'workbench');
 rc('black_powder',2,{sulfur:1,charcoal:2},'workbench');rc('mini_bomb',2,{black_powder:5,iron_ingot:2},'workbench');rc('bomb',3,{black_powder:2,plant_fiber:1},'workbench');
 rc('healing_potion',1,{glass:1,glowshroom:1,gel:2},'workbench');rc('prep_table',1,{planks:8},'workbench');rc('wooden_bowl',1,{planks:3});
 for(const[k,n,c,bar,st]of BUCKETS)rc(k+'_bucket',1,{[bar]:3},st);
-rc('flour',1,{wheat:3},'prep_table');rc('dough',1,{flour:1,WATER:1});rc('bread',2,{dough:1},'furnace');rc('bread_tainted',2,{dough_tainted:1},'furnace');
+rc('salt',3,{SALTWATER:1},'furnace');
+// an ice bucket thaws back into a bucket of water at a furnace
+for(const[k]of BUCKETS)rc(k+'_bucket_water',1,{[k+'_bucket_ice']:1},'furnace');rc('flour',1,{wheat:3},'prep_table');rc('dough',1,{flour:1,WATER:1});rc('bread',2,{dough:1},'furnace');rc('bread_tainted',2,{dough_tainted:1},'furnace');
 rc('onion_soup',1,{wooden_bowl:1,onion:3,WATER:1},'prep_table');
 rc('rabbit_stew',1,{wooden_bowl:1,carrot:3,WATER:1,cooked_rabbit:1},'prep_table');
 rc('hearty_meal',1,{cooked_goat:1,cooked_rabbit:1,carrot:1,onion:1,wooden_bowl:1,WATER:1},'prep_table');
 rc('cooked_rabbit',1,{raw_rabbit:1},'furnace');
 rc('leather_cap',1,{leather:4,rope:2},'workbench');rc('leather_tunic',1,{leather:7,rope:3},'workbench');rc('leather_pants',1,{leather:5,rope:2},'workbench');
-rc('buffalo_hood',1,{buffalo_hide:3,leather:2,rope:2},'workbench');rc('buffalo_cloak',1,{buffalo_hide:5,leather:3,rope:3},'workbench');rc('buffalo_leggings',1,{buffalo_hide:4,leather:2,rope:2},'workbench');
-rc('salt',2,{saltpeter:1},'workbench');rc('cooked_venison',1,{venison:1},'furnace');rc('venison_jerky',1,{venison:1,salt:1},'prep_table');rc('cooked_wolf',1,{raw_wolf:1},'furnace');rc('wolf_jerky',1,{raw_wolf:1,salt:1},'prep_table');rc('cooked_shark',1,{raw_shark:1},'furnace');rc('shark_jerky',1,{raw_shark:1,salt:1},'prep_table');rc('boomerang',1,{antler:2,copper_ingot:2,rope:2,planks:2},'workbench');rc('fishing_rod',1,{planks:3,rope:3,copper_ingot:1,iron_ingot:1,feather:1},'workbench');rc('grappler',1,{trap_jaw_vine:2,stick:3,string:4,iron_ingot:2},'workbench');rc('bio_oil',1,{glow_pod:3,jar:1},'workbench');rc('cooked_crab',1,{crab_meat:1},'furnace');F('cooked_sardine','Cooked Sardine','fish',['#c8884a','#8a5a2a','#e8b070'],10,4,{icon:{shape:'fish',cols:['#b89060','#7a5a30','#e0c080'],pal:{w:'#2a1a10'}}});F('dried_sardine','Dried Sardine','fish',['#a89068','#6e5838','#d0bc90'],14,3,{icon:{shape:'fish',cols:['#a89068','#6e5838','#d0bc90'],pal:{w:'#3a2a18'}}});rc('cooked_sardine',1,{raw_sardine:1},'furnace');rc('dried_sardine',2,{raw_sardine:2,salt:1},'prep_table');if(IT.weathered_planks)IT.weathered_planks.plank=1;rc('molotov',1,{bio_oil:1,cloth:1});rc('fishsword',1,{planks:2,rope:2,iron_ingot:3,swordfish_sword:1},'anvil');
+rc('buffalo_hood',1,{buffalo_hide:3,leather:2,rope:2},'workbench');rc('buffalo_cloak',1,{buffalo_hide:5,leather:3,rope:3},'workbench');rc('nomad_turban',1,{cloth:4,rope:1,plant_fiber:4},'workbench');rc('nomad_cloak',1,{cloth:6,rope:2,plant_fiber:6},'workbench');rc('nomad_pants',1,{cloth:5,rope:2,plant_fiber:5},'workbench');rc('waterskin',1,{leather:3,rope:2},'workbench');rc('large_waterskin',1,{buffalo_hide:2,rope:2,cloth:2},'workbench');rc('packed_ice',1,{ice:4},'workbench');rc('buffalo_leggings',1,{buffalo_hide:4,leather:2,rope:2},'workbench');
+rc('salt',2,{saltpeter:1},'workbench');rc('cooked_venison',1,{venison:1},'furnace');rc('venison_jerky',1,{venison:1,salt:1},'prep_table');rc('cooked_wolf',1,{raw_wolf:1},'furnace');rc('wolf_jerky',1,{raw_wolf:1,salt:1},'prep_table');rc('cooked_shark',1,{raw_shark:1},'furnace');rc('shark_jerky',1,{raw_shark:1,salt:1},'prep_table');rc('boomerang',1,{antler:2,copper_ingot:2,rope:2,planks:2},'workbench');rc('fishing_rod',1,{planks:3,rope:3,copper_ingot:1,iron_ingot:1,feather:1},'workbench');rc('grappler',1,{trap_jaw_vine:2,stick:3,string:4,iron_ingot:2},'workbench');rc('bio_oil',1,{glow_pod:3,jar:1},'workbench');rc('bio_oil',1,{giant_kelp_seed:2,jar:1},'workbench');rc('cooked_crab',1,{crab_meat:1},'furnace');F('cooked_sardine','Cooked Sardine','fish',['#c8884a','#8a5a2a','#e8b070'],10,4,{icon:{shape:'fish',cols:['#b89060','#7a5a30','#e0c080'],pal:{w:'#2a1a10'}}});F('dried_sardine','Dried Sardine','fish',['#a89068','#6e5838','#d0bc90'],14,3,{icon:{shape:'fish',cols:['#a89068','#6e5838','#d0bc90'],pal:{w:'#3a2a18'}}});rc('cooked_sardine',1,{raw_sardine:1},'furnace');rc('dried_sardine',2,{raw_sardine:2,salt:1},'prep_table');if(IT.weathered_planks)IT.weathered_planks.plank=1;rc('molotov',1,{bio_oil:1,cloth:1});rc('fishsword',1,{planks:2,rope:2,iron_ingot:3,swordfish_sword:1},'anvil');
 for(const k in FISH){if(k==='small_fry')continue;rc('cooked_'+k+'_fillet',1,{[k+'_fillet']:1},'furnace');rc('fish_jerky',1,{[k+'_fillet']:1,salt:1},'prep_table');rc('cooked_fish',FISH[k][4]>=24?2:1,{['raw_'+k]:1},'furnace');rc('fish_jerky',1,{['raw_'+k]:1,salt:1},'prep_table')}rc('cooked_buffalo',1,{buffalo_meat:1},'furnace');rc('buffalo_jerky',1,{buffalo_meat:1,salt:1},'prep_table');rc('cooked_alligator',1,{alligator_meat:1},'furnace');rc('alligator_jerky',1,{alligator_meat:1,salt:1},'prep_table');rc('jerky',1,{raw_meat:1,salt:1},'prep_table');rc('goat_jerky',1,{goat_meat:1,salt:1},'prep_table');rc('rabbit_jerky',1,{raw_rabbit:1,salt:1},'prep_table');
 rc('fire_res_potion',1,{glass:1,aloe:2,sulfur:1},'workbench');rc('adobe_bricks',4,{sand:2,clay:1,wheat:1},'workbench');rc('adobe_wall',4,{adobe_bricks:1},'workbench');
 rc('regen_potion',1,{glass:1,mushroom:1,blue_gel:2},'workbench');
@@ -682,6 +703,10 @@ MOB.ammonite={animal:1,n:'Glow Ammonite',hp:10,dmg:0,w:12,h:11,ai:'ammo',spd:.25
 MOB.glow_moth={animal:1,n:'Glow Moth',hp:8,dmg:0,w:14,h:10,ai:'lfly',spd:.6,passive:1,glow:'#ff9a3a',moth:1,drops:[['moth_dust',1,1,.7]]};
 MOB.bloom_mother={n:'Bloom Mother',hp:1200,dmg:16,def:4,w:64,h:88,ai:'bloom',spd:0,noTouch:1,boss:1,glow:'#ff6ad8',drops:[['bloom_heart',1,1,1],['lumi_fruit',8,12,1],['trap_jaw_vine',4,8,1],['moth_dust',3,6,1]]};
 MOB.spore_pod={n:'Spore Pod',hp:4,dmg:0,w:8,h:8,ai:'pod',spd:0,noTouch:1,glow:'#ff6ad8',drops:[]};
+// the Undergrowth Heart and the creatures it sends to defend it
+MOB.ug_heart={n:'Undergrowth Heart',hp:900,dmg:0,def:0,w:56,h:68,ai:'uheart',spd:0,noTouch:1,boss:1,heart:1,glow:'#ff9a3a',col:'#7a5a2a',drops:[]};
+MOB.seeker={n:'Seeker',hp:22,dmg:7,w:14,h:12,ai:'seeker',spd:2.2,noTouch:1,glow:'#ff9a3a',col:'#ffb050',drops:[['moth_dust',1,2,.85]]};
+MOB.enforcer={n:'Enforcer',hp:170,dmg:14,def:3,w:22,h:46,ai:'enforcer',spd:.55,noTouch:1,glow:'#ff9a3a',col:'#4e6a2a',drops:[['glow_pod',1,3,.9],['plant_fiber',2,4,1]]};
 MOB.trap_jaw={n:'Trap Jaw',hp:45,dmg:9,def:2,w:16,h:9,ai:'trap',spd:0,noTouch:1,glow:'#ff9a30',drops:[['trap_jaw_vine',1,2,1]]};
 M('moth_dust','Glow Moth Dust','pile',['#ffd0a0','#c08060','#fff4e0']);
 M('nails','Nails','nails',['#a8acb4','#6a6e76','#d8dce2']);

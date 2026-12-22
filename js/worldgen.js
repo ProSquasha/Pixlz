@@ -56,7 +56,7 @@ export async function generate(seed,W,H,prog){
     if(d===0&&!beach[x]){if(b===1)id=K.prairie_grass;else if(b===2)id=K.grass;else if(b===4)id=K.snowy_grass;else if(b===5)id=K.jungle_grass;else if(b===7)id=K.swamp_grass;else if(b===6)id=s<S-34?K.snow:(s<S-16?K.stone:K.grass)}}
    else if(b===3&&d<dirtD+40+Math.floor(N.n2(x*.03,7)*8)){id=K.sandstone;wl=WID.sandstone_wall}
    else{id=K.stone;wl=WID.stone_wall}
-   fg[i]=id;if(d>=3)bg[i]=wl}
+   fg[i]=id;if(d>=0)bg[i]=wl}
   if((x&255)===0){prog(.08+.12*x/W,'Laying down stone');await yieldUI()}}
  // ---- caves ----
  for(let x=0;x<W;x++){const s=surf[x];for(let y=s+5;y<H-4;y++){const i=idx(x,y);if(fg[i]===K.bedrock)continue;
@@ -372,7 +372,7 @@ export async function generate(seed,W,H,prog){
  let sx=Math.floor(W/2),sy=-1;for(let o=0;o<W/3&&sy<0;o++){for(const s of o?[o,-o]:[0]){const x=Math.floor(W/2)+s;if(x<5||x>=W-5)continue;const y=dryAt(x);if(y>0){sx=x;sy=y;break}}}
  if(sy<0){sy=surf[sx];while(sy<H&&!SOLID[fg[idx(sx,sy)]])sy++;while(sy>1&&SOLID[fg[idx(sx,sy-1)]])sy--}w.spawn={x:sx*16+2,y:sy*16-41};
  for(let dy=-4;dy<0;dy++)for(let dx=-1;dx<=1;dx++){const i=idx(sx+dx,sy+dy);if(!SOLID[fg[i]])fg[i]=0}
- w.refillWater();w.computeSky();prog(1,'Done');await yieldUI();return w}
+ w.settleWater();w.refillWater();w.computeSky();prog(1,'Done');await yieldUI();return w}
 export function fillChest(w,x,y,tier,r){const t=LOOT[tier],slots=new Array(20).fill(null);const n=4+Math.floor(r()*4);
  for(let k=0;k<n;k++){const e=t[Math.floor(r()*t.length)];if(e[3]!=null&&r()>e[3])continue;const c=e[1]+Math.floor(r()*(e[2]-e[1]+1));let s=Math.floor(r()*20);while(slots[s])s=(s+1)%20;slots[s]={k:e[0],n:c}}
  w.chests.set(y*w.w+x,slots)}

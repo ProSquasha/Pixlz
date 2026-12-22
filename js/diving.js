@@ -1,6 +1,6 @@
 // Pixlz — diving: how long your air lasts and how deep your suit can take you, flares, air pumps that feed hoses and
 // pump the sea out of a sealed room, beacons, and the compass that finds them
-import {BID,TS,IT,SOLID} from './data.js';
+import {BID,B,TS,IT,SOLID} from './data.js';
 import {G,msg,hurtPlayer} from './entities.js';
 import {sfx} from './music.js';
 
@@ -54,4 +54,14 @@ export function compassHud(p){if(!p.inv.some(s=>s&&s.k==='compass')&&!(p.armor[4
  if(W.spawn&&!best)dir(W.spawn.x/TS,W.spawn.y/TS,W.obio?'Arrival':'Spawn');return out.join(' · ')}
 G.compassHud=compassHud;
 
-export function diveTick(){const p=G.player,W=G.world;if(!p||!W)return;flaresTick();if(p.dead)return;pressure(p);if(G.tick%20===0)pumpsTick(p)}
+// planted giant kelp climbs a block every few seconds until it nears the surface, now and then setting a pod
+export function kelpTick(W){const L=W.kelpGrow;if(!L||!L.length)return;for(let i=L.length-1;i>=0;i--){const k=L[i],base=W.get(k.x,k.y);
+  if(base!==BID.giant_kelp_seed&&base!==BID.giant_kelp){L.splice(i,1);continue}if(Math.random()<.5)continue;
+  const wet=(x,y)=>{const id=W.get(x,y);return (W.liq(x,y)&15)&&(!id||(!SOLID[id]&&!B[id].k.startsWith('giant_kelp')&&id!==BID.kelp_pod&&!B[id].ship))},ty=k.y-k.h-1;
+  if(k.h>=k.max||!wet(k.x,ty)||!wet(k.x,ty-1)){if(k.h===0&&!(W.liq(k.x,k.y)&15)){}else L.splice(i,1);continue}
+  if(k.h===0)W.set(k.x,k.y,BID.giant_kelp);else W.set(k.x,k.y-k.h,BID.giant_kelp);W.set(k.x,ty,BID.giant_kelp_top);k.h++;
+  if(k.h>3&&Math.random()<.1){const sd=Math.random()<.5?-1:1;if(wet(k.x+sd,k.y-k.h+1))W.set(k.x+sd,k.y-k.h+1,BID.kelp_pod)}}}
+// thin films of water lying on land dry up: a poured bucket that has spread out evaporates instead of lingering forever
+function evaporate(W,p){const cx=Math.floor(p.x/TS),cy=Math.floor(p.y/TS);for(let y=Math.max(1,cy-35);y<Math.min(W.h-1,cy+35);y++)for(let x=Math.max(0,cx-60);x<Math.min(W.w,cx+60);x++){const i=y*W.w+x,v=W.lq[i],l=v&15;if(!l||l>3||(v&16))continue;
+  if((W.lq[i-W.w]&15)||!SOLID[W.fg[i+W.w]]||(W.lq[i-1]&15)>4||(W.lq[i+1]&15)>4)continue;if(Math.random()<.35)W.lq[i]=l-1}}
+export function diveTick(){const p=G.player,W=G.world;if(!p||!W)return;flaresTick();if(G.tick%200===0)kelpTick(W);if(G.tick%90===45)evaporate(W,p);if(p.dead)return;pressure(p);if(G.tick%20===0)pumpsTick(p)}

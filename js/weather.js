@@ -10,15 +10,29 @@ const PRESET=[
  {p:.32, w:.22,d:.12,c:.65},
  {p:.68, w:.58,d:.3, c:.88},
  {p:1,   w:1,  d:.48,c:1}];
-export const WX={bgBolt:null,cdrips:[],type:0,timer:60*60*5,p:0,w:.08,d:0,c:.22,dir:1,wind:0,gust:0,flash:0,bolt:null,boltCD:300,thunder:[],drops:[],splash:[]};
+export const WX={gt:0,dt:0,dtimer:60*60*4,dz:0,sand:0,sandP:[],bgBolt:null,cdrips:[],type:0,timer:60*60*5,p:0,w:.08,d:0,c:.22,dir:1,wind:0,gust:0,flash:0,bolt:null,boltCD:300,thunder:[],drops:[],splash:[]};
 G.wx=WX;
 export const NAMES=[['',''],['Light rain','Light snow'],['Heavy rain','Snowstorm'],['Thunderstorm','Blizzard']];
-export const isCold=b=>b===4||b===6;
-export function weatherState(){return{type:WX.type,timer:WX.timer,dir:WX.dir}}
-export function loadWeather(o){if(!o)return;WX.type=o.type|0;WX.timer=o.timer||3600;WX.dir=o.dir||1;const P=PRESET[WX.type];WX.p=P.p;WX.w=P.w;WX.d=P.d;WX.c=P.c}
-export function setWeather(type,secs){WX.type=type;WX.timer=Math.round((secs||180)*60)}
+import {snowy,sw} from './seasons.js';
+export const isCold=b=>snowy(b);
+export function weatherState(){return{type:WX.gt,timer:WX.timer,dir:WX.dir,dt:WX.dt,dtimer:WX.dtimer}}
+export function loadWeather(o){if(!o)return;const was=WX.gt,first=!WX.loaded;WX.loaded=1;WX.gt=WX.type=o.type|0;WX.timer=o.timer||3600;WX.dir=o.dir||1;if(o.dt!=null){WX.dt=o.dt|0;WX.dtimer=o.dtimer||3600}
+ // jump straight to the new weather only when it actually changes (a friend's game resends it every couple of seconds)
+ if(first||was!==WX.gt){const P=PRESET[WX.type];WX.p=P.p;WX.w=P.w;WX.d=P.d;WX.c=P.c}}
+export function setWeather(type,secs){WX.gt=WX.type=type;WX.timer=Math.round((secs||180)*60)}
+// deserts keep their own weather: mostly clear, now and then a sandstorm, and only rarely rain or a thunderstorm, which
+// comes only while the rest of the world is dry. 0 clear, 1 rain, 2 thunderstorm, 3 sandstorm
+const DPRESET=[{p:0,w:.1,d:0,c:.12},{p:.36,w:.26,d:.14,c:.72},{p:1,w:1,d:.48,c:1},{p:0,w:1,d:.42,c:.8}],DMAP=[0,1,3,0];
+export const DNAMES=['','Desert rain','Desert thunderstorm','Sandstorm'];
+function nextDesert(){const r=Math.random(),dryElse=WX.gt===0,sp=sw('spring'),su=sw('summer');
+ if(dryElse&&r<.02+.03*sp)return 2;if(dryElse&&r<.08+.1*sp)return 1;if(r<.3+.12*su)return 3;return 0}
+function dDuration(t){return t===0?(4+Math.random()*6)*3600:(1.5+Math.random()*1.5)*3600}
+export function setDesertWeather(t,secs){WX.dt=t;WX.dtimer=Math.round((secs||180)*60)}
+G.setDesertWeather=setDesertWeather;
 
-function nextType(t){const r=Math.random();
+function nextType(t){let r=Math.random();const W=G.world,p=G.player,b=W&&p?W.biome[clamp(Math.floor((p.x+6)/TS),0,W.w-1)]:-1;
+ // mountains: blizzard after blizzard in winter, and gentler, rarer snow in summer
+ if(b===6&&sw('winter')>.5&&r<.45)return t>=2?3:2;if(b===6&&sw('summer')>.5)r=Math.min(.999,r*.6);
  if(t===0)return r<.58?1:r<.88?2:3;
  if(t===1)return r<.6?0:2;
  if(t===2)return r<.45?1:r<.75?3:0;
@@ -29,8 +43,13 @@ function duration(t){return t===0?(4+Math.random()*7)*3600:t===3?(1.5+Math.rando
 export function covered(tx,ty,up){const W=G.world;for(let y=ty-1;y>=Math.max(0,ty-(up||14));y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf)return true}return false}
 
 export function updateWeather(){const W=G.world,p=G.player;
- if(--WX.timer<=0){WX.type=nextType(WX.type);WX.timer=Math.round(duration(WX.type));if(WX.type>=2&&Math.random()<.5)WX.dir*=-1}
- const P=PRESET[WX.type],k=1/600;
+ if(--WX.timer<=0){WX.gt=nextType(WX.gt);WX.timer=Math.round(duration(WX.gt));if(WX.gt>=2&&Math.random()<.5)WX.dir*=-1}
+ // rain can't start in the desert while it's raining elsewhere
+ if(--WX.dtimer<=0||((WX.dt===1||WX.dt===2)&&WX.gt!==0&&WX.dz<.05)){WX.dt=nextDesert();WX.dtimer=Math.round(dDuration(WX.dt));if(WX.dt===3&&Math.random()<.5)WX.dir*=-1}
+ // how far into the desert's own weather we are: fades as you walk in and out
+ {const bx=clamp(Math.floor((p.x+6)/TS),0,W.w-1),inD=!W.obio&&W.biome[bx]===3&&p.y<(W.surf[bx]+40)*TS;WX.dz+=((inD?1:0)-WX.dz)*.012}
+ const G0=PRESET[WX.gt],D0=DPRESET[WX.dt],z=WX.dz,P={p:lerp(G0.p,D0.p,z),w:lerp(G0.w,D0.w,z),d:lerp(G0.d,D0.d,z),c:lerp(G0.c,D0.c,z)},k=1/600;
+ WX.type=z>.5?DMAP[WX.dt]:WX.gt;WX.sand+=((WX.dt===3?z:0)-WX.sand)*.008;
  WX.p+=(P.p-WX.p)*k*1.4;WX.w+=(P.w-WX.w)*k;WX.d+=(P.d-WX.d)*k;WX.c+=(P.c-WX.c)*k*1.6;
  // gusty wind, always blowing one way
  const t=G.tick;WX.gust=.65+.35*Math.sin(t*.011)+.18*Math.sin(t*.037+1.7);WX.wind=WX.dir*WX.w*WX.gust;
@@ -78,7 +97,11 @@ function respawn(d,top){const v=view;d.ph=Math.random()*6.28;
 function updateDrops(W){const want=Math.round(WX.p*1300*clamp(view.w*view.h/(900*500),.4,2.2)),D=WX.drops;
  while(D.length<want){const d={x:0,y:0,ph:0};respawn(d,false);D.push(d)}if(D.length>want)D.length=want;
  const v=view;
- for(const d of D){const tx=Math.floor(d.x/TS),cold=isCold(W.biome[clamp(tx,0,W.w-1)]);d.cold=cold;
+ const desertWet=sw('spring')>.5;
+ for(const d of D){const tx=Math.floor(d.x/TS),bb=W.biome[clamp(tx,0,W.w-1)],cold=isCold(bb);d.cold=cold;
+  // the desert has its own weather: no rain falls on it unless it's the desert's turn, and in the desert's rain the
+  // lands beside it stay dry
+  const dRain=WX.dt===1||WX.dt===2;if(!W.obio&&(bb===3?!dRain:(WX.dz>.5&&WX.gt===0))){respawn(d,true);d.y=-1e9;continue}
   let vx,vy;if(cold){vy=1.1+WX.w*2.6;vx=WX.wind*(1.2+WX.w*9)+Math.sin(G.tick*.05+d.ph)*.35*(1-WX.w)}else{vy=6.5+WX.w*3;vx=WX.wind*(1+WX.w*11)}
   d.vx=vx;d.vy=vy;d.x+=vx;d.y+=vy;
   const gy=groundY(W,clamp(tx,0,W.w-1),d.y);
@@ -119,3 +142,10 @@ export const skyCover=()=>WX.c,wxDark=()=>WX.d;
 // drawn after the lighting so the drops catch a little light even in a dark cave
 export function drawCaveDrips(ctx){if(!WX.cdrips.length)return;ctx.fillStyle='rgba(150,195,250,.6)';
  for(const d of WX.cdrips){if(d.hang>0){const s=d.s;ctx.fillRect(Math.round(d.x),d.y,1,Math.max(1,Math.round(s*2)));if(s>.6)ctx.fillRect(Math.round(d.x)-.5,d.y+1,2,1)}else ctx.fillRect(Math.round(d.x),Math.round(d.y),1,2.5)}}
+// sandstorms: a brown haze swallows the distant dunes and darkens the sky, and sand streams past on the wind
+export function drawSand(ctx,W_,H_,layer,k){const s=WX.sand*k;if(s<.02)return;
+ if(layer==='back'){const g=ctx.createLinearGradient(0,0,0,H_);g.addColorStop(0,`rgba(96,64,34,${(.55*s).toFixed(3)})`);g.addColorStop(.6,`rgba(176,128,72,${(.62*s).toFixed(3)})`);g.addColorStop(1,`rgba(196,150,92,${(.7*s).toFixed(3)})`);ctx.fillStyle=g;ctx.fillRect(0,0,W_,H_);return}
+ ctx.fillStyle=`rgba(190,142,84,${(.26*s).toFixed(3)})`;ctx.fillRect(0,0,W_,H_);
+ const P=WX.sandP,want=Math.round(260*s*Math.min(2,W_*H_/(1200*760)));while(P.length<want)P.push({x:Math.random()*W_,y:Math.random()*H_,l:6+Math.random()*26,v:6+Math.random()*10,a:.25+Math.random()*.5,ph:Math.random()*6});if(P.length>want)P.length=want;
+ const dir=WX.dir||1;for(const q of P){q.x+=dir*q.v*(.6+.4*WX.gust);q.y+=Math.sin(G.tick*.05+q.ph)*.6+.3;if(q.x>W_+40)q.x=-40;if(q.x<-40)q.x=W_+40;if(q.y>H_)q.y=0;
+  ctx.fillStyle=`rgba(${q.a>.5?'226,190,130':'168,120,66'},${(q.a*s).toFixed(3)})`;ctx.fillRect(Math.round(q.x),Math.round(q.y),Math.round(q.l),1)}}

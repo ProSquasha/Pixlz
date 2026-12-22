@@ -7,7 +7,7 @@ const UNDEAD=new Set(['zombie','frostbitten','stranded','mummy','castaway']);
 const BLACK=new Set(['imp','wraith']);
 const NONE=new Set(['skeleton','sentinel','spore_pod','fairy']);
 const SLIMES=new Set(['slime','lava_slime','desert_slime','ice_slime']);
-const UGLIFE=new Set(['nibbler','longeye','striker','lantern_fly','ammonite','glow_moth','bloom_mother','trap_jaw']);
+const UGLIFE=new Set(['nibbler','longeye','striker','lantern_fly','ammonite','glow_moth','bloom_mother','trap_jaw','ug_heart','seeker','enforcer']);
 const MAX=320;
 
 // what colour a creature bleeds, and whether it glows; null for none
@@ -37,7 +37,7 @@ export function bloodTick(){G.blood=G.blood||[];for(const m of G.mobs){const hp=
  for(let i=G.blood.length-1;i>=0;i--){const d=G.blood[i];d.t++;if(d.dieT<0&&(!alive.has(d.owner)||d.t>3600))d.dieT=d.t;if(d.dieT>=0&&d.t-d.dieT>150)G.blood.splice(i,1)}}
 
 // a creature killed outright is removed before the next drawing pass sees its health drop
-G.bleedGone=m=>{if(m._bhp==null||m._bled)return;m._bled=1;const B=bloodOf(m);if(B&&isFinite(m.x))splat(m,Math.max(0,m._bhp-Math.max(0,m.hp))+14,B)};
+G.bleedGone=m=>{if(m._bhp==null||m._bled||m.hp>0)return;m._bled=1;const B=bloodOf(m);if(B&&isFinite(m.x))splat(m,Math.max(0,m._bhp-Math.max(0,m.hp))+14,B)};
 
 // fades out over the last ~1.5 s, a second after the creature dies
 const alphaOf=d=>d.dieT<0?1:Math.max(0,Math.min(1,1-(d.t-d.dieT-60)/90));

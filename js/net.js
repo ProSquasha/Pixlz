@@ -189,7 +189,7 @@ function hostMsg(o,P){const T=o.t;
   if(id!==undefined&&id!==P.id){sendTo(P,{t:'cdeny',i,by:nameOf(id)});return}NET.locks.set(i,P.id);sendLocks();sendTo(P,{t:'cok',i,slots:W.chests.get(i)||null})}
  else if(T==='cclose'){if(NET.locks.get(o.i)===P.id){NET.locks.delete(o.i);sendLocks()}}
  else if(T==='lqset'){const W=G.world;W.lq[o.i]=o.v;W.wake(o.i%W.w,(o.i/W.w)|0)}
- else if(T==='hit'){const m=G.mobs.find(q=>q.nid===o.id&&!q.ghost);if(m)hurtMob(m,o.dmg,o.kb)}
+ else if(T==='hit'){const m=G.mobs.find(q=>q.nid===o.id&&!q.ghost);if(m){G.hitKind=o.kind||null;hurtMob(m,o.dmg,o.kb);G.hitKind=null}}
  else if(T==='drop'){if(IT[o.k]&&o.n>0){const d={x:o.x,y:o.y,w:8,h:8,vx:o.vx||0,vy:o.vy||0,k:o.k,n:Math.min(o.n|0,9999),age:0};const ex=cleanEx(o.ex);if(ex)d.ex=ex;G.drops.push(d)}}
  else if(T==='pick'){const i=G.drops.findIndex(d=>d.nid===o.id);if(i>=0){const d=G.drops[i];G.drops.splice(i,1);sendTo(P,{t:'give',k:d.k,n:d.n,ex:d.ex||null});if(api.saveSoon)api.saveSoon()}}
  // a guest catches a creature (bucket, jar): only the first to ask gets it

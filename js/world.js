@@ -1,6 +1,7 @@
 // Pixlz — world storage, tile edits, lighting, liquids, save/load
 import {B,BID,SOLID,PLAT,TRANS,EMIT,OPAQUE,CHUNK,WL,BLOCK_KEYS,LEGACY_ORDERS,WETOK,DATE_CROWN} from './data.js';
-export const LAVA=16;
+import {G} from './entities.js';
+export const LAVA=16,SLUSH=32;// slush: broken ice, flowing as slowly as lava and as cold as it sounds
 export class World{
  constructor(w,h,seed){this.w=w;this.h=h;this.seed=seed;const n=w*h;
   this.fg=new Uint16Array(n);this.bg=new Uint8Array(n);this.lq=new Uint8Array(n);
@@ -28,6 +29,8 @@ export class World{
  checkNeighbors(x,y){ // support rules for plants/torches and falling blocks
   const up=this.get(x,y-1),dn=this.get(x,y+1);
   if(B[up].grav)this.fall(x,y-1);
+  // a cactus needs solid ground or more cactus under it: take the sand away and the whole column comes down
+  if(up===BID.cactus&&!SOLID[this.get(x,y)]&&this.get(x,y)!==BID.cactus)this.breakAt(x,y-1);
   if(B[up].deco==='floor'&&!SOLID[this.get(x,y)]&&!B[up].solid&&!(B[up].kelp&&B[this.get(x,y)].kelp))this.breakAt(x,y-1);
   if(B[up].deco==='torch')this.checkTorch(x,y-1);
   if(B[dn].deco==='ceil'&&!SOLID[this.get(x,y)])this.breakAt(x,y+1);
@@ -55,20 +58,22 @@ export class World{
  qL(i){if(!this.lqIn[i]){this.lqIn[i]=1;this.lqQ.push(i)}}
  stepLiquids(max,lavaTick){const w=this.w,fg=this.fg,lq=this.lq,inq=this.lqIn;const Q=this.lqQ,NW=this.nw;if(!Q.length)return;this.lqQ=[];let n=0;
   for(let qi=0;qi<Q.length;qi++){const i=Q[qi];if(n>=max){this.lqQ.push(i);continue}inq[i]=0;let v=lq[i],lvl=v&15;if(!lvl)continue;
-   const lava=v&LAVA;if(lava&&!lavaTick){this.qL(i);continue}n++;const x=i%w,y=(i/w)|0;let moved=false;
+   const lava=v&(LAVA|SLUSH);if(lava&&!lavaTick){this.qL(i);continue}n++;const x=i%w,y=(i/w)|0;let moved=false;
    if(SOLID[fg[i]]){if(!WETOK[fg[i]])lq[i]=0;continue}
    if(NW&&NW[i]){lq[i]=0;continue}
    if(y<this.h-1){const j=i+w;if(!SOLID[fg[j]]&&!(NW&&NW[j])){const u=lq[j];
-     if(u&&((u&LAVA)!==lava)){this.set(x,y+1,BID.obsidian);lq[j]=0;lq[i]=0;this.wake(x,y);continue}
-     const space=8-(u&15);if(space>0){const mv=Math.min(space,lvl);lq[j]=((u&15)+mv)|lava;lvl-=mv;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(j)}}}
+     if(u&&((u&(LAVA|SLUSH))!==lava)){if((u|lava)&LAVA){this.set(x,y+1,BID.obsidian);lq[j]=0;lq[i]=0;this.wake(x,y);continue}
+      // slush settling into water melts into it; water falling onto slush is chilled into it
+      const space0=8-(u&15),mv0=Math.min(space0,lvl);if(mv0>0){lq[j]=((u&15)+mv0)|(u&SLUSH);lvl-=mv0;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(j)}}
+     else{const space=8-(u&15);if(space>0){const mv=Math.min(space,lvl);lq[j]=((u&15)+mv)|lava;lvl-=mv;lq[i]=lvl?(lvl|lava):0;moved=true;this.qL(j)}}}}
    // sideways: look along the row for somewhere lower (a shallower cell or a drop) and send water there,
    // so a surface always levels out and thin films slide down slopes instead of hanging on them
    if(lvl>0){const dirs=Math.random()<.5?[-1,1]:[1,-1],H=this.h;
     for(const d of dirs){if(!lvl)break;let tj=-1,tk=0,drop=false;
      for(let k=1;k<=24;k++){const nx=x+d*k;if(nx<0||nx>=w)break;const j=i+d*k;if(SOLID[fg[j]]||(NW&&NW[j]))break;const u=lq[j];
-      if(u&&((u&LAVA)!==lava)){if(k===1){this.set(nx,y,BID.obsidian);lq[j]=0}break}
+      if(u&&((u&(LAVA|SLUSH))!==lava)){if(k===1&&((u|lava)&LAVA)){this.set(nx,y,BID.obsidian);lq[j]=0}break}
       const ul=u&15;if(ul>lvl)break;
-      const b=j+w,dp=y<H-1&&!SOLID[fg[b]]&&!(NW&&NW[b])&&(lq[b]&15)<8&&!(lq[b]&&((lq[b]&LAVA)!==lava));
+      const b=j+w,dp=y<H-1&&!SOLID[fg[b]]&&!(NW&&NW[b])&&(lq[b]&15)<8&&!(lq[b]&&((lq[b]&(LAVA|SLUSH))!==lava));
       if(dp&&ul<8){tj=j;tk=k;drop=true;break}
       if(ul<lvl-1){tj=j;tk=k;break}
       if(!ul&&lvl<2&&k>6)break}
@@ -98,7 +103,8 @@ export class World{
   else{for(let dy=-4;dy<=2;dy++)for(let dx=-5;dx<=5;dx++)if(dx*dx/30+dy*dy/9<1)leaf(x+dx,ty+dy)}
   return true}
  growCrops(){for(const[i,next]of this.crops){if(next>this.age)continue;const id=this.fg[i],b=B[id];if(!b.crop||b.crop.st>=3){this.crops.delete(i);continue}
-   const x=i%this.w,y=(i/this.w)|0;this.set(x,y,BID[b.crop.t+'_crop_'+(b.crop.st+1)]);if(b.crop.st+1>=3)this.crops.delete(i);else this.crops.set(i,this.age+2400+Math.floor(Math.random()*1800))}}
+   const x=i%this.w,y=(i/this.w)|0;if(G.frozenAt&&G.frozenAt(this,x,y+1)){this.crops.set(i,this.age+600);continue}
+   this.set(x,y,BID[b.crop.t+'_crop_'+(b.crop.st+1)]);if(b.crop.st+1>=3)this.crops.delete(i);else this.crops.set(i,this.age+Math.round((2400+Math.floor(Math.random()*1800))*(G.cropSlow?G.cropSlow():1)))}}
  // ---------- lighting ----------
  computeLight(rx,ry,rw,rh,sky){const n=rw*rh;if(!this.light||this.light.length<n)this.light=new Float32Array(n);const L=this.light,w=this.w,fg=this.fg,lq=this.lq;
   if(!this.dec||this.dec.length<n)this.dec=new Float32Array(n);const dec=this.dec;
@@ -114,17 +120,24 @@ export class World{
    for(let x=0;x<rw;x++){for(let y=1;y<rh;y++){const j=y*rw+x,v=L[j-rw]*dec[j];if(v>L[j])L[j]=v}for(let y=rh-2;y>=0;y--){const j=y*rw+x,v=L[j+rw]*dec[j];if(v>L[j])L[j]=v}}}
   return L}
  // ---------- save ----------
- toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[],ugv:2,dim:this.dim||undefined,anchored:this.anchored||[],beacons:this.beacons||[],ocean:this.obio?{obio:this.obio,seg:this.oseg,islands:this.islands,derelicts:this.derelicts,whaleFalls:this.whaleFalls,brinePools:this.brinePools}:undefined,fuel:this.fuel?[...this.fuel]:[],seen:this.seen||null}}
+ toSave(){return{v:2,palette:BLOCK_KEYS,seed:this.seed,w:this.w,h:this.h,fg:this.fg,bg:this.bg,lq:this.lq,surf:this.surf,biome:this.biome,layers:this.layers,seaLevel:this.seaLevel,spawn:this.spawn,chests:[...this.chests.entries()],crops:[...this.crops.entries()],saplings:[...this.saplings.entries()],age:this.age,ruins:this.ruins,wrecks:this.wrecks,castles:this.castles,warps:this.warps||[],cursed:[...this.cursed],under:this.under||[],mines:this.mines||[],ugv:2,dim:this.dim||undefined,pwalls:this.pwalls?[...this.pwalls]:undefined,ugb:this.ugb||undefined,melt:this.melt||undefined,frozen:this.frozen&&this.frozen.size?[...this.frozen]:undefined,packedGen:this.packedGen||undefined,kelpGrow:this.kelpGrow||[],anchored:this.anchored||[],beacons:this.beacons||[],ocean:this.obio?{obio:this.obio,seg:this.oseg,islands:this.islands,derelicts:this.derelicts,whaleFalls:this.whaleFalls,brinePools:this.brinePools}:undefined,fuel:this.fuel?[...this.fuel]:[],seen:this.seen||null}}
  static fromSave(o,metaT){const w=new World(o.w,o.h,o.seed);
   const pal=o.palette||(metaT&&metaT<LEGACY_ORDERS.leadAddedAt?LEGACY_ORDERS.v1:LEGACY_ORDERS.v2);
   // saves from before blocks were 16 bits wide hold them in bytes
   if(!(o.fg instanceof Uint16Array))o.fg=Uint16Array.from(o.fg);
   if(pal.some((k,i)=>BLOCK_KEYS[i]!==k)){const tbl=new Uint16Array(1024);pal.forEach((k,i)=>{tbl[i]=BID[k]!==undefined?BID[k]:0});const f=o.fg;for(let i=0;i<f.length;i++)f[i]=tbl[f[i]]}
-  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];if(!o.ugv)for(const U of w.under)if(U.fl!=null)U.fl={0:0,1:1,2:0,3:2,4:3,5:0,6:4,7:5}[U.fl]??0;if(o.seen&&o.seen.length===Math.ceil(o.w/4)*Math.ceil(o.h/4))w.seen=o.seen instanceof Uint8Array?o.seen:Uint8Array.from(o.seen);w.mines=o.mines||[];if(o.dim)w.dim=o.dim;w.beacons=o.beacons||[];w.anchored=o.anchored||[];if(o.ocean){const q=o.ocean;w.obio=q.obio instanceof Uint8Array?q.obio:Uint8Array.from(q.obio||[]);w.oseg=q.seg||[];w.islands=q.islands||[];w.derelicts=q.derelicts||[];w.whaleFalls=q.whaleFalls||[];w.brinePools=q.brinePools||[]}w.fuel=new Map(Array.isArray(o.fuel)?o.fuel:[]);w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
+  w.fg=o.fg;w.bg=o.bg;w.lq=o.lq;w.surf=o.surf;w.biome=o.biome;w.layers=o.layers;w.seaLevel=o.seaLevel;w.spawn=o.spawn;w.chests=new Map(o.chests||[]);w.crops=new Map(o.crops||[]);w.saplings=new Map(o.saplings||[]);w.age=o.age||0;w.ruins=o.ruins||[];w.wrecks=o.wrecks||[];w.castles=o.castles||[];w.warps=o.warps||[];w.under=o.under||[];if(!o.ugv)for(const U of w.under)if(U.fl!=null)U.fl={0:0,1:1,2:0,3:2,4:3,5:0,6:4,7:5}[U.fl]??0;if(o.seen&&o.seen.length===Math.ceil(o.w/4)*Math.ceil(o.h/4))w.seen=o.seen instanceof Uint8Array?o.seen:Uint8Array.from(o.seen);w.mines=o.mines||[];if(o.dim)w.dim=o.dim;w.beacons=o.beacons||[];w.anchored=o.anchored||[];w.kelpGrow=o.kelpGrow||[];if(o.pwalls)w.pwalls=new Set(o.pwalls);if(o.ugb)w.ugb=o.ugb;if(o.melt)w.melt=o.melt;if(o.frozen)w.frozen=new Set(o.frozen);if(o.packedGen)w.packedGen=1;if(o.ocean){const q=o.ocean;w.obio=q.obio instanceof Uint8Array?q.obio:Uint8Array.from(q.obio||[]);w.oseg=q.seg||[];w.islands=q.islands||[];w.derelicts=q.derelicts||[];w.whaleFalls=q.whaleFalls||[];w.brinePools=q.brinePools||[]}w.fuel=new Map(Array.isArray(o.fuel)?o.fuel:[]);w.cursed=new Set(o.cursed||[]);w.lqIn=new Uint8Array(o.w*o.h);
   // older saves: water that generation left inside solid blocks (under desert ruins) is cleared, so it no longer shows through sand and bricks
   {const f=w.fg,l=w.lq;for(let i=0;i<f.length;i++)if(l[i]&&SOLID[f[i]]&&!WETOK[f[i]])l[i]=0}
   w.computeSky();w.refillWater();return w}
  // older saves: refill the water around blocks that sit in a lake, pond or sea
+ // after generating: water settles into any air gap beneath it, and fills pockets under ledges, so no lake or sea hangs
+ // over empty space and every body of water has air only at its surface
+ settleWater(){const{w,h,fg,lq}=this,open=i=>!SOLID[fg[i]]||WETOK[fg[i]],full=i=>(lq[i]&15)===8&&!(lq[i]&LAVA);
+  for(let x=0;x<w;x++){let empty=-1;for(let y=h-1;y>=0;y--){const i=y*w+x;if(!open(i)){empty=-1;continue}const v=lq[i];
+   if(v&15){if(v&LAVA){empty=-1;continue}if(empty>=0){lq[empty*w+x]=v;lq[i]=0;empty--}}else if(empty<0)empty=y}}
+  // a few blocks in under an overhang at most, so a cave that merely touches a lake isn't flooded end to end
+  for(let pass=0;pass<3;pass++){const add=[];for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(lq[i]||!open(i))continue;const up=i-w;if(!(full(up)||(SOLID[fg[up]]&&!WETOK[fg[up]])))continue;if(full(i-1)||full(i+1))add.push(i)}for(const i of add)lq[i]=8}}
  refillWater(){const{w,h,fg,lq}=this,wet=i=>{const v=lq[i];return(v&15)>=6&&!(v&LAVA)};
   for(let pass=0;pass<6;pass++){let n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,id=fg[i];if(!id||!WETOK[id]||lq[i])continue;
    const up=wet(i-w)||(WETOK[fg[i-w]]&&lq[i-w]),lr=wet(i-1)&&wet(i+1);if(up&&(wet(i-1)||wet(i+1)||lq[i-w]&15)||lr){lq[i]=8;n++}}if(!n)break}}

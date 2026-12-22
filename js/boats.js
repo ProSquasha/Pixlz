@@ -1,6 +1,6 @@
 // Pixlz — canoes: placed on water, paddled while seated, stood on like a raft
 import {TS,SOLID,IT,B} from './data.js';
-import {G,msg,dropItem,addItem} from './entities.js';
+import {G,msg,dropItem,addItem,setCrawl} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
 import {itemIcon} from './textures.js';
@@ -24,7 +24,7 @@ export function placeBoat(p,mw){const s=p.inv[p.sel];if(!s||s.k!=='canoe')return
 // right click: mount a light on the bow, or climb in
 export function boatClick(p,mw){if(p.riding)return true;for(const b of boats()){if(!mouseOn(b,mw)||!near(p,b))continue;const s=p.inv[p.sel];
   if(s&&LIGHTS.has(s.k)){const bowX=b.dir>0?b.x+BW-16:b.x;if(mw.x>=bowX-2&&mw.x<=bowX+18){if(b.light){msg('There is already a light on the bow','#ccc');return true}b.light=s.k;s.n--;if(!s.n)p.inv[p.sel]=null;sfx('place');return true}}
-  p.riding=b;p.vx=0;p.vy=0;p.chute=null;sfx('splash');msg('Paddle with A and D. Press W or Space to stand up','#9fe0ff');return true}
+  p.riding=b;if(p.crawl)setCrawl(p,false);p.vx=0;p.vy=0;p.chute=null;sfx('splash');msg('Paddle with A and D. Press W or Space to stand up','#9fe0ff');return true}
  return false}
 
 // seated: the only thing to do is paddle

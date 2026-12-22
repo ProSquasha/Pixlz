@@ -1,7 +1,7 @@
 // Pixlz — the Undergrowth's life, and fire: lantern flies, ammonites, trap jaws, glowing fish,
 // the Grappler, Molotovs and flames that spread through plants and wood (only on screen)
-import {TS,B,BID,IT,MOB,SOLID,PLAT,UGVAR,UGFLAV} from './data.js';
-import {G,spawnMob,hurtMob,hurtPlayer,msg,part,moveEnt,addText} from './entities.js';
+import {WL,TS,B,BID,IT,MOB,SOLID,PLAT,UGVAR,UGFLAV} from './data.js';
+import {G,spawnMob,hurtMob,hurtPlayer,msg,part,moveEnt,addText,dropItem} from './entities.js';
 import {LAVA} from './world.js';
 import {sfx} from './music.js';
 import {ugAt} from './ugen.js';
@@ -13,7 +13,7 @@ const ORANGE='#ff9a3a';
 const TRAP_REGROW=60*60*20;// a cut-down trap jaw grows back after twenty minutes
 
 // ---------------- spawning ----------------
-function spawnAt(q){const W=G.world,U=ugAt(W,T(q.x+6),T(q.y+20),12);if(!U)return;
+function spawnAt(q){const W=G.world,U=ugAt(W,T(q.x+6),T(q.y+20),12);if(!U||U.dead)return;
  const inU=m=>m.x>=U.x0*TS&&m.x<=U.x1*TS&&m.y>=U.y0*TS&&m.y<=U.y1*TS;
  // trap jaws grow at fixed spots; one that was cut down grows back after a while
  U.traps.forEach((t,k)=>{if(t[2]&&W.age-t[2]<TRAP_REGROW)return;if(Math.abs(t[0]*TS-q.x)>60*TS)return;if(G.mobs.some(m=>m.type==='trap_jaw'&&m.spot===t))return;
@@ -145,12 +145,16 @@ G.ugGrapple=(p,it,mw)=>{if(p.grap||p.trapped||p.useT>0||p.dead)return;if(!p.gr)p
 // ---------------- fire ----------------
 G.fires=G.fires||new Map();
 const NOBURN=new Set(['drip','icicle','icespike','remains','spikes','coral','seagrass','urn','statue']);
-const burnable=id=>{if(!id)return false;const b=B[id];if(!b||b.chest||b.station||b.bed||b.deco==='torch'||b.aqua||b.urn||b.jar)return false;
+const METALISH=/iron|steel|gold|silver|copper|metal|stone|brick|furnace|forge|anvil|altar|engineering|cauldron|glass/;
+const burnable=id=>{if(!id)return false;const b=B[id];if(!b||b.deco==='torch'||b.aqua||b.urn||b.jar)return false;if(b.bed)return true;if(b.chest||b.station)return !METALISH.test(b.k);
  if(b.leaf||b.tool==='axe')return true;if(!b.solid&&(b.deco==='floor'||b.deco==='ceil')&&!NOBURN.has(b.tx&&b.tx[0]))return true;return id===BID.moss_carpet||id===BID.cactus||!!b.crop};
 function onScreen(x,y){const vw=(G.ugView&&G.ugView.w||60)/2+2,vh=(G.ugView&&G.ugView.h||34)/2+2;for(const q of[G.player,...(G.remotes||[])]){if(!q)continue;if(Math.abs(x-T(q.x+6))<=vw&&Math.abs(y-T(q.y+20))<=vh)return true}return false}
 function lightFire(x,y,ground){const W=G.world;if(x<1||y<1||x>=W.w-1||y>=W.h-1)return;const i=y*W.w+x;if(G.fires.has(i)||isWater(W,x,y))return;const id=W.get(x,y);
  if(burnable(id))G.fires.set(i,{t:BURN(),b:1});
+ else if(!SOLID[id]&&woodWall(W.bg[i]))G.fires.set(i,{t:BURN()+240,w:1});
  else if(ground&&!SOLID[id]&&(SOLID[W.get(x,y+1)]||burnable(W.get(x,y+1))))G.fires.set(i,{t:600+Math.floor(Math.random()*300),b:0})}
+// wooden back walls burn too
+const woodWall=wl=>{const w=WL[wl];return !!(w&&/plank|wood|log|bamboo|thatch|boat|treated/.test(w.k||''))};
 // a burning plant or plank takes 7 to 11 seconds to burn away: time enough to douse it
 const BURN=()=>420+Math.floor(Math.random()*240);
 export function ignite(x,y){if(G.net&&G.net.client){G.net.send({t:'ignite',x:Math.round(x),y:Math.round(y)});fizzleFx(x,y);return}igniteHost(x,y)}
@@ -158,30 +162,31 @@ function fizzleFx(x,y){for(let i=0;i<14;i++)G.parts.push({x,y,vx:(Math.random()-
 export function igniteHost(x,y){const W=G.world,cx=T(x),cy=T(y);fizzleFx(x,y);
  if(isWater(W,cx,cy)){for(let i=0;i<8;i++)G.parts.push({x,y,vx:(Math.random()-.5),vy:-.6,c:'rgba(220,230,240,.7)',life:30,g:-.02});return}
  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){if(dx*dx+dy*dy>7.5)continue;lightFire(cx+dx,cy+dy,true)}
- for(const m of G.mobs)if(!m.dead&&Math.hypot(m.x+m.w/2-x,m.y+m.h/2-y)<2.6*TS)setBurn(m);
+ for(const m of G.mobs)if(!m.dead&&Math.hypot(m.x+m.w/2-x,m.y+m.h/2-y)<2.6*TS)setBurn(m,true);
  for(const q of[G.player,...(G.remotes||[])])if(q&&!q.dead&&Math.hypot(q.x+6-x,q.y+20-y)<2.4*TS)burnPlayer(q)}
 G.ugIgnite=ignite;
-function setBurn(m){if(m.ghost||m.d.fish)return;const W=G.world;if(isWater(W,T(m.x+m.w/2),T(m.y+m.h/2)))return;if(!m.burn)m.burn=0;m.burn=Math.max(m.burn,200)}
-function burnPlayer(q){if(q===G.player){if(q.fx&&q.fx.fireres>0)return;if(!q.burn)msg('You\'re on fire! Jump in water, or pour some on yourself','#ff9a3a');q.burn=Math.max(q.burn||0,160)}else if(G.net&&G.net.send&&G.net.host)G.net.send({t:'burn'},q)}
+function setBurn(m,intense){if(m.ghost||m.d.fish)return;const W=G.world;if(isWater(W,T(m.x+m.w/2),T(m.y+m.h/2)))return;if(!m.burn)m.burn=0;m.burn=Math.max(m.burn,200);if(intense&&m.d.ai==='hop'&&!m.d.glow)m.gelFire=1}
+function burnPlayer(q){if(q===G.player){if(q.fx&&q.fx.fireres>0)return;if(!q.burn&&!(G.stats&&G.stats.burnedOnce)){msg('You\'re on fire! Jump in water, or pour some on yourself','#ff9a3a');if(G.stats)G.stats.burnedOnce=1}q.burn=Math.max(q.burn||0,160)}else if(G.net&&G.net.send&&G.net.host)G.net.send({t:'burn'},q)}
 G.ugBurnMe=()=>burnPlayer(G.player);
 // fire in a tile touching a creature or player sets it alight
 function touchesFire(x,y,w,h){const W=G.world;for(let ty=T(y);ty<=T(y+h-1);ty++)for(let tx=T(x);tx<=T(x+w-1);tx++)if(G.fires.has(ty*W.w+tx))return true;return false}
 function hostFire(){const W=G.world,F=G.fires;if(!F.size)return;const dead=[];
  for(const[i,f]of F){const x=i%W.w,y=(i/W.w)|0;f.t--;
-  if(isWater(W,x,y)||(f.b&&!burnable(W.fg[i]))||(!f.b&&SOLID[W.fg[i]])){dead.push(i);continue}
-  if(f.t<=0){dead.push(i);if(f.b){G.noDrops=1;try{W.set(x,y,0)}finally{G.noDrops=0}if(Math.random()<.5)G.parts.push({x:x*TS+8,y:y*TS+6,vx:(Math.random()-.5)*.4,vy:-.5,c:'#5a5450',life:60,max:60,smoke:1,s:4,g:-.004})}continue}
+  if(isWater(W,x,y)||(f.b&&!burnable(W.fg[i]))||(f.w&&(!woodWall(W.bg[i])||SOLID[W.fg[i]]))||(!f.b&&SOLID[W.fg[i]])){dead.push(i);continue}
+  if(f.t<=0){dead.push(i);if(f.w){W.setWall(x,y,0);if(W.pwalls)W.pwalls.delete(i);continue}if(f.b){const bb=B[W.fg[i]];if(bb&&bb.chest){const c=W.chests.get(i);if(c)for(const it of c)if(it)dropItem(x*TS+8,y*TS+8,it.k,it.n);W.chests.delete(i)}G.noDrops=1;try{W.set(x,y,0)}finally{G.noDrops=0}if(Math.random()<.5)G.parts.push({x:x*TS+8,y:y*TS+6,vx:(Math.random()-.5)*.4,vy:-.5,c:'#5a5450',life:60,max:60,smoke:1,s:4,g:-.004})}continue}
   // flames reach to touching plants and wood, but only where someone can see
-  if((G.tick+i)%40===0){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(F.has(j)||!burnable(W.fg[j]))continue;if(Math.random()<(dy<0?.3:.15)&&onScreen(X,Y))F.set(j,{t:BURN(),b:1})}}}
+  if((G.tick+i)%40===0){for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,-1],[1,1],[-1,1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(F.has(j))continue;const bw=burnable(W.fg[j]),ww=!bw&&!SOLID[W.fg[j]]&&woodWall(W.bg[j]);if(!bw&&!ww)continue;if(Math.random()<(dy<0?.3:.15)&&onScreen(X,Y))F.set(j,ww?{t:BURN()+240,w:1}:{t:BURN(),b:1})}}}
  for(const i of dead)F.delete(i);
  if(G.tick%8===0){for(const m of G.mobs)if(!m.dead&&!m.burn&&touchesFire(m.x,m.y,m.w,m.h))setBurn(m);for(const r of G.remotes||[]){if(!r.dead&&!r._burnSent&&touchesFire(r.x,r.y,12,40)){r._burnSent=60;burnPlayer(r)}if(r._burnSent>0)r._burnSent-=8}}}
 function burnTick(){const W=G.world;
  for(const m of G.mobs){if(!m.burn||m.dead)continue;if(m.netX!=null){if(G.tick%5===0)flame(m.x,m.y,m.w,m.h);continue}m.burn--;
-  if(isWater(W,T(m.x+m.w/2),T(m.y+m.h*.6))){m.burn=0;for(let i=0;i<5;i++)G.parts.push({x:m.x+m.w/2,y:m.y,vx:(Math.random()-.5),vy:-.6,c:'rgba(220,230,240,.7)',life:26,g:-.02});continue}
-  if(m.burn%20===0)hurtMob(m,4,0);if(G.tick%4===0)flame(m.x,m.y,m.w,m.h)}
+  if(m.gelFire){m.burn=Math.max(m.burn,120);if(m.ground&&!m.wasGround)for(let dx=-1;dx<=1;dx++)lightFire(T(m.x+m.w/2)+dx,T(m.y+m.h-2),true);m.wasGround=m.ground}
+  if(isWater(W,T(m.x+m.w/2),T(m.y+m.h*.6))){m.burn=0;m.gelFire=0;for(let i=0;i<5;i++)G.parts.push({x:m.x+m.w/2,y:m.y,vx:(Math.random()-.5),vy:-.6,c:'rgba(220,230,240,.7)',life:26,g:-.02});continue}
+  if(m.burn%20===0){G.hitKind='burn';hurtMob(m,4,0);G.hitKind=null}if(G.tick%4===0)flame(m.x,m.y,m.w,m.h)}
  const p=G.player;if(!p||p.dead){if(p)p.burn=0;return}
  if(!p.burn&&G.tick%8===0&&touchesFire(p.x,p.y,p.w,p.h))burnPlayer(p);
  if(p.burn>0){p.burn--;if(p.inWater||(p.fx&&p.fx.fireres>0)){p.burn=0;if(p.inWater){msg('The flames hiss out','#9ad8ff');for(let i=0;i<8;i++)G.parts.push({x:p.x+6,y:p.y+10,vx:(Math.random()-.5)*1.2,vy:-.8,c:'rgba(220,230,240,.75)',life:30,g:-.02})}return}
-  if(p.burn%24===0){const inv=p.inv0;p.inv0=0;hurtPlayer(2,null);p.inv0=Math.max(inv,8)}if(G.tick%3===0)flame(p.x,p.y,p.w,p.h)}}
+  if(p.burn%24===0){const inv=p.inv0;p.inv0=0;hurtPlayer(4,null);p.inv0=Math.max(inv,8)}if(G.tick%3===0)flame(p.x,p.y,p.w,p.h)}}
 function flame(x,y,w,h){G.parts.push({x:x+Math.random()*w,y:y+h*.3+Math.random()*h*.6,vx:(Math.random()-.5)*.4,vy:-.8-Math.random()*.6,c:Math.random()<.5?'#ff9a2a':'#ffd060',life:16+Math.random()*10,g:-.03})}
 // pouring water on yourself, or on a fire, puts it out
 G.ugWater=(tx,ty)=>{const W=G.world,p=G.player;G.fires.delete(ty*W.w+tx);if(p.burn&&tx>=T(p.x)-1&&tx<=T(p.x+p.w)+1&&ty>=T(p.y)-1&&ty<=T(p.y+p.h)+1){p.burn=0;msg('The flames hiss out','#9ad8ff')}};
@@ -198,7 +203,7 @@ export function ugTick(host,view){const W=G.world;if(!W)return;G.ugView=view;
 // ---------------- light ----------------
 // glowing creatures and fires light up the dark around them
 export function ugLights(L,rx,ry,rw,rh){const W=G.world;const put=(X,Y,v,R)=>{const qx=T(X)-rx,qy=T(Y)-ry,I=Math.ceil(R);for(let dy=-I;dy<=I;dy++)for(let dx=-I;dx<=I;dx++){const x=qx+dx,y=qy+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const u=v*(1-Math.hypot(dx,dy)/R);if(u>L[y*rw+x])L[y*rw+x]=u}};
- for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,(m.type==='lantern_fly'?.62:.5)*((m.fl&&UGFLAV[m.fl].dim)||1),m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:4)}
+ for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,(m.type==='lantern_fly'?.62:m.type==='ug_heart'?.85:.5)*((m.fl&&UGFLAV[m.fl].dim)||1),m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:m.type==='ug_heart'?8:4)}
  for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0;if(x<rx-6||y<ry-6||x>rx+rw+6||y>ry+rh+6)continue;put(x*TS+8,y*TS+8,.95,6)}
  const p=G.player;if(p&&p.burn)put(p.x+6,p.y+20,.8,6)}
 
@@ -249,7 +254,7 @@ export function ugDraw(ctx,tx0,ty0,tx1,ty1){const W=G.world;if(!W)return;
   ctx.strokeStyle='#2e6a1e';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(hx,hy);for(let k=1;k<=n;k++){const t=k/n,wv=Math.sin(t*9+G.tick*.4)*(g.st==='pull'?.6:2)*(1-t);ctx.lineTo(hx+dx*t-dy/l*wv,hy+dy*t+dx/l*wv)}ctx.stroke();ctx.strokeStyle='#8ad04a';ctx.lineWidth=1;ctx.stroke();
   for(let k=1;k<n;k+=3){const t=k/n;R(ctx,'#6ab83a',hx+dx*t-1,hy+dy*t-2,2,2)}R(ctx,'#2e6a1e',g.tx-2,g.ty-2,4,4);R(ctx,'#ff9a30',g.tx-1,g.ty-1,2,2)}}
 // coloured halos for glowing creatures, laid over the lighting
-export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
+export function ugGlow(ctx){for(const m of G.mobs){if(m.dead||!m.d.glow||m.dark||!isFinite(m.x)||!isFinite(m.y))continue;let a=m.flee?Math.max(0,m.fade):1;if(m.type==='lantern_fly')a*=.8+.2*Math.sin(m.t*.08+m.ph);const X=m.x+m.w/2,Y=m.y+m.h/2,Rr=m.type==='ug_heart'?(m.fight?84:66)+Math.sin(m.t*(m.fight?.16:.07))*6:m.type==='trap_jaw'?14:m.type==='lantern_fly'?22:16+m.w*.4;
   const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);const gc=(m.v&&m.d.fish&&UGVAR[m.v]?UGVAR[m.v].g:0)||m.gc||m.d.glow;if(m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].dim)a*=UGFLAV[m.fl].dim;g.addColorStop(0,gc+'88');g.addColorStop(.4,gc+'30');g.addColorStop(1,gc+'00');ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2);ctx.globalAlpha=1}
  const W=G.world;if(!W)return;for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0,X=x*TS+8,Y=y*TS+8,Rr=34+Math.sin(G.tick*.2+i)*3;if(Math.abs(X-G.player.x)>900||Math.abs(Y-G.player.y)>600)continue;const g=ctx.createRadialGradient(X,Y,0,X,Y,Rr);g.addColorStop(0,'#ff8a2a40');g.addColorStop(1,'#ff8a2a00');ctx.fillStyle=g;ctx.fillRect(X-Rr,Y-Rr,Rr*2,Rr*2)}}
 export {ugAt};

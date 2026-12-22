@@ -8,8 +8,9 @@ import {ugDraw,ugGlow,ugAt} from './undergrowth.js';
 import {drawFlares} from './diving.js';
 import {hash2,clamp,lerp,makeNoise} from './util.js';
 import {drawBackdrop,drawUnderwater} from './backdrop.js';
-import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView} from './weather.js';
+import {WX,drawWeather,drawBolt,drawCaveDrips,swayAt,setView,drawSand} from './weather.js';
 import {drawFishing} from './fishing.js';
+import {leafLook,leafSnow,drawGround,drawFallingLeaves} from './seasonfx.js';
 import {drawFireOverlays} from './fire.js';
 import {bloodTick,drawBlood} from './blood.js';
 // plants and leaves are drawn every frame so they can sway in the wind
@@ -23,7 +24,7 @@ function drawTileInto(c,x,y,px,py){const W=G.world;c.clearRect(px,py,TS,TS);if(x
  if(id&&!DYN[id]){const b=B[id];const v=b.fence?fenceMask(W,x,y):(b.station||b.chest||b.bed||b.door)?0:(hash2(x,y)*VAR)|0,[sx,sy]=atlasXY(id,v);c.drawImage(atlas,sx,sy,TS,TS,px,py,TS,TS);
   if(OPAQUE[id]){c.fillStyle='rgba(0,0,0,.32)';if(!OPAQUE[W.get(x,y-1)])c.fillRect(px,py,TS,1);if(!OPAQUE[W.get(x,y+1)])c.fillRect(px,py+TS-1,TS,1);if(!OPAQUE[W.get(x-1,y)])c.fillRect(px,py,1,TS);if(!OPAQUE[W.get(x+1,y)])c.fillRect(px+TS-1,py,1,TS)}}
  fenceTop(c,W,x,y,px,py)}
-const POOL=[];
+const POOL=[],DEADW=['rgba(50,52,46,.92)','rgba(108,110,98,.7)'];
 // fences connect to fences and solid blocks beside them, and stand half a block taller than their tile
 function fenceMask(W,x,y){const L=W.get(x-1,y),R=W.get(x+1,y);return((B[L].fence||OPAQUE[L])?1:0)|((B[R].fence||OPAQUE[R])?2:0)}
 function fenceTop(c,W,x,y,px,py){const id=W.get(x,y+1);if(!B[id].fence||OPAQUE[W.get(x,y)])return;const m=(B[W.get(x-1,y+1)].fence?1:0)|(B[W.get(x+1,y+1)].fence?2:0),a='#b0804a',d='#8a6236',l='#c4945a';
@@ -46,7 +47,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  // sky + biome backdrop (pixel art, see backdrop.js)
  ctx.setTransform(dpr,0,0,dpr,0,0);const[sc0,sc1]=skyCols(t);
  const ptx=clamp(Math.floor(cam.x/TS),0,W.w-1),surfY=W.surf[ptx]*TS,under=clamp((cam.y-surfY-200)/500,0,1);
- if(under<1)drawBackdrop(ctx,W_,H_,{z,t,day:Math.min(1,day),sc0,sc1,bio:W.biome[ptx],camx:cam.x,vOff:(cam.y-surfY)*.25});
+ if(under<1){drawBackdrop(ctx,W_,H_,{z,t,day:Math.min(1,day),sc0,sc1,bio:W.biome[ptx],camx:cam.x,vOff:(cam.y-surfY)*.25});drawSand(ctx,W_,H_,'back',(1-under)*day)}
  {const seaPx=(W.seaLevel*TS-cam.y)*z+H_/2;if((W.obio||W.biome[ptx]===0)&&seaPx<H_&&under<1)drawUnderwater(ctx,W_,H_,{z,camx:cam.x,camy:cam.y,sea:W.seaLevel,seaPx,bio:W.obio?W.obio[ptx]:0,day:Math.min(1,day),t:G.tick})}
  if(under>0){ctx.fillStyle=`rgba(14,10,8,${under})`;ctx.fillRect(0,0,W_,H_)}
  // world
@@ -58,16 +59,18 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
  MAXC=Math.max(24,(cx1-cx0+3)*(cy1-cy0+3)+6);
  if(!built){outer:for(let ring=1;ring<=1;ring++)for(let cy=cy0-ring;cy<=cy1+ring;cy++)for(let cx=cx0-ring;cx<=cx1+ring;cx++){if(cy<0||cx<0||cx*CHUNK>=W.w||cy*CHUNK>=W.h)continue;const e=chunks.get(cx+','+cy);if(e){e.seen=1;if(!e.stale)continue}if(cx>=cx0&&cx<=cx1&&cy>=cy0&&cy<=cy1)continue;const n=renderChunk(cx,cy);n.stale=0;n.seen=1;break outer}}
  const tx0=Math.max(0,Math.floor(left/TS)),tx1=Math.min(W.w-1,Math.ceil((left+vw)/TS)),ty0=Math.max(0,Math.floor(top/TS)),ty1=Math.min(W.h-1,Math.ceil((top+vh)/TS));
+ drawGround(ctx,W,tx0,tx1,ty0,ty1);
  // swaying plants and leaves
  for(let ty=ty0;ty<=ty1;ty++){const row=ty*W.w;for(let tx=tx0;tx<=tx1;tx++){const id=W.fg[row+tx];if(!DYN[id])continue;const b=B[id],v=(hash2(tx,ty)*VAR)|0,[sx,sy]=atlasXY(id,v),X=tx*TS,Y=ty*TS;
   const sw=b.kelp||b.id===BID.seagrass?Math.round(Math.sin(G.tick*.035+tx*.9-ty*.45)*1.6):ty<W.skyH[tx]?swayAt(tx,ty,b.leaf):0;
-  if(!sw)ctx.drawImage(atlas,sx,sy,TS,TS,X,Y,TS,TS);
-  else if(b.leaf)ctx.drawImage(atlas,sx,sy,TS,TS,X+sw,Y,TS,TS);
+  if(b.leaf){const lk=leafLook(W,id,v,tx,ty);if(lk)ctx.drawImage(lk,X+sw,Y);else ctx.drawImage(atlas,sx,sy,TS,TS,X+sw,Y,TS,TS);if(!lk)leafSnow(ctx,W,tx,ty,X+sw,Y)}
+  else if(!sw)ctx.drawImage(atlas,sx,sy,TS,TS,X,Y,TS,TS);
   else for(let k=0;k<4;k++)ctx.drawImage(atlas,sx,sy+k*4,TS,4,X+Math.round(sw*(4-k)/4),Y+k*4,TS,4)}}
+ drawFallingLeaves(ctx,W,tx0,tx1,ty0,ty1);
  // liquids
  const UGv=(W.under||[]).filter(U=>U.x1>=tx0&&U.x0<=tx1&&U.y1>=ty0&&U.y0<=ty1),OT=W.obio?oceanTint(W):null;
- for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12),fw=ugm?((U=>U&&UGFLAV[U.fl]&&UGFLAV[U.fl].water)(UGv.find(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1))||null):null;
-  ctx.fillStyle=lava?'#ff6a1a':fw?fw[0]:murk?'rgba(62,92,44,.82)':OT?OT[tx]:'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':fw?fw[1]:murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=W.lq[ty*W.w+tx];if(!v)continue;const l=v&15;const lava=v&LAVA;const above=ty>0&&(W.lq[(ty-1)*W.w+tx]&15);const h=above?TS:Math.max(2,l/8*TS);const ugm=!lava&&UGv.length&&UGv.some(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1),murk=!lava&&(ugm||W.biome[tx]===7&&ty<W.surf[tx]+12),fw=ugm?((U=>U&&(U.dead?DEADW:UGFLAV[U.fl]&&UGFLAV[U.fl].water))(UGv.find(U=>tx>=U.x0&&tx<=U.x1&&ty>=U.y0&&ty<=U.y1))||null):null;
+  const sl=v&32;ctx.fillStyle=lava?'#ff6a1a':sl?'rgba(214,232,244,.9)':fw?fw[0]:murk?'rgba(62,92,44,.82)':OT?OT[tx]:'rgba(48,110,210,.62)';if(lava)ctx.fillRect(tx*TS-.6,ty*TS+TS-h-(above?.6:0),TS+1.2,h+(above?1.2:.6));else ctx.fillRect(tx*TS,ty*TS+TS-h,TS,h);if(!above){ctx.fillStyle=lava?'#ffc040':sl?'rgba(250,252,255,.9)':fw?fw[1]:murk?'rgba(140,168,96,.7)':'rgba(170,215,255,.6)';ctx.fillRect(tx*TS,ty*TS+TS-h,TS,1.5)}}
  // drops
  drawFireOverlays(ctx,tx0,ty0,tx1,ty1);
  for(const d of G.drops){const ic=itemIcon(d.k),ch=IT[d.k]&&IT[d.k].chroma;if(ch)ctx.filter=`hue-rotate(${G.tick*5%360}deg) saturate(1.3)`;ctx.drawImage(ic,d.x-2,d.y-3+Math.sin(G.tick*.08+d.x)*1.2,12,12);if(ch)ctx.filter='none'}
@@ -87,6 +90,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   else if(q.t==='ball'){drawBall(ctx,q)}
   else if(q.t==='minibomb'){ctx.fillStyle='#3e3a34';ctx.fillRect(q.x-3,q.y-3,6,6);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+1,q.y-5,2,2)}
   else if(q.t==='molotov'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.spin||G.tick*.3);ctx.drawImage(itemIcon('molotov'),-6,-6,12,12);ctx.restore()}
+  else if(q.t==='rootspike'){if(G.drawSpike)G.drawSpike(ctx,q)}
   else if(q.t==='bomb'){ctx.fillStyle='#2a2a32';ctx.fillRect(q.x-4,q.y-4,8,8);ctx.fillStyle=(G.tick>>2)%2?'#ffd040':'#ff6a1a';ctx.fillRect(q.x+2,q.y-6,2,2)}}
  // particles
  ctx.font='8px "Pixelify Sans",monospace';ctx.textAlign='center';for(const q of G.parts){if(q.smoke){const f=q.life/q.max;ctx.globalAlpha=Math.min(.55,f*.8);ctx.fillStyle=q.c;const s=q.s*(1+(1-f)*2.4);ctx.fillRect(q.x-s/2,q.y-s/2,s,s);ctx.globalAlpha=1;continue}if(q.flash){ctx.fillStyle=q.c;ctx.globalAlpha=q.life/4;ctx.fillRect(q.x-q.s/2,q.y-q.s/2,q.s,q.s);ctx.globalAlpha=1;continue}if(q.text){ctx.globalAlpha=Math.min(1,q.life/20);ctx.fillStyle='#000';ctx.fillText(q.text,q.x+.6,q.y+.6);ctx.fillStyle=q.c;ctx.fillText(q.text,q.x,q.y);ctx.globalAlpha=1;continue}ctx.fillStyle=q.c;ctx.fillRect(q.x-1,q.y-1,2,2)}
@@ -130,6 +134,7 @@ export function draw(ctx,W_,H_,dpr,hover,showLight){// a frame that went wrong m
   // getting up: the eyes follow the head as it lifts and rises
   if(m.state==='rise'){const k=1-Math.max(0,m.cd)/170;if(k<.45){const u=k/.45;if(u<=.55)continue;ex+=f*2.5;ey=m.y+(m.so||0)+26-u*5+3}else{const u=(k-.45)/.55,e=u*u*(3-2*u);ey+=Math.round((1-e)*18)}}ctx.fillStyle=m.state==='pace'?'#c8242c':'#ff3a40';ctx.save();ctx.translate(ex,ey+(sc?-1:0));ctx.scale(f,1);ctx.fillRect(1,0,1.4,1.4);ctx.fillRect(-2,0,1.4,1.4);if(m.state!=='pace'){ctx.globalAlpha=.35;ctx.fillRect(-3,-1,7,3.4);ctx.globalAlpha=1}ctx.restore()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
+ drawSand(ctx,W_,H_,'front',1-under);
  drawPlayerMarkers(ctx,W_,H_,z);
  if(WX.flash>.02){ctx.fillStyle=`rgba(235,240,255,${(WX.flash*.45).toFixed(3)})`;ctx.fillRect(0,0,W_,H_)}}
 // colours only bred fish have: golden, ghostly and midnight
@@ -200,7 +205,7 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
  if(pr){c.save();c.translate(8,7);c.rotate(-Math.PI/2);c.translate(-8,-7)}// head lifted to look ahead while crawling
  c.drawImage(sprite('head',body,'h'),0,0);
  if(dv(0)||dv(1))diveCollar(c,IT[(dv(0)?armor[0]:armor[1]).k].col);
- if(dv(0))diveHelmet(c,IT[armor[0].k].col);else if(ac(0))c.drawImage(sprite('helm',Object.assign({k:BASEPAL.k},tierPal(ac(0))),'m'+ac(0)),0,-2);
+ if(dv(0))diveHelmet(c,IT[armor[0].k].col);else if(armor[0]&&IT[armor[0].k].turban)drawTurban(c,ac(0));else if(ac(0))c.drawImage(sprite('helm',Object.assign({k:BASEPAL.k},tierPal(ac(0))),'m'+ac(0)),0,-2);
  if(pr)c.restore();
  if(offK){const it=IT[offK],hx=shoulder[0]-9*Math.sin(offA),hy=shoulder[1]+9*Math.cos(offA);
   if(it&&it.tool==='rod'&&!(heldK&&IT[heldK]&&IT[heldK].tool==='rod')){c.strokeStyle='#7a5230';c.lineWidth=1.5;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+6,-6);c.stroke()}
@@ -218,6 +223,11 @@ export function drawPlayerSprite(c,p,armor,heldK,swing,walk,face){const ac=s=>ar
 // the old diving dress: a round metal helmet with a grated glass port at the front and a small one at the side, a
 // bolted collar over the shoulders, weights on the chest and lead-soled boots
 const DIVEH=["....vv....","..kkkkkk..",".kLLMMMMk.","kLMMMkkkkk","kMgMMkgGgk","kMMMMkGGGk","kmMMMkgGgk",".kmMMkkkk.","..kkkkkk.."];
+// a Nomad turban: cloth wound round the head, with a tail hanging down the back
+// cloth wound snugly round the top of the head, folds running across it, the brow left bare, and the loose end hanging
+// down the back of the neck
+const TURB=["...kkkkk.","..kcaacak",".kcabaabk","kaabaabk.","kbbabbk..","kak......","kbk......","kak......",".k......."];
+function drawTurban(c,col){const P={k:shade2(col,.45),a:col,b:shade2(col,.78),c:shade2(col,1.1)};for(let r=0;r<TURB.length;r++)for(let q=0;q<9;q++){const ch=TURB[r][q];if(ch==='.')continue;c.fillStyle=P[ch];c.fillRect(-2+q*2,-4+r*2,2,2)}}
 function diveHelmet(c,col){const P={k:'#1e1610',M:col,L:shade2(col,1.25),m:shade2(col,.7),g:'#6a9ab8',G:'#22262a',v:shade2(col,.6)};
  for(let r=0;r<DIVEH.length;r++)for(let q=0;q<10;q++){const ch=DIVEH[r][q];if(ch==='.')continue;c.fillStyle=P[ch];c.fillRect(-2+q*2,-5+r*2,2,2)}
  c.fillStyle='#cfe8f4';c.fillRect(11,3,1,1);c.fillStyle=P.m;c.fillRect(1,3,1,1);c.fillRect(1,9,1,1)}

@@ -79,7 +79,7 @@ export async function generateOcean(seed,W,H,prog){
    else if(dd<soft){const n=N3.n2(x*.05,y*.05+b*9);
     id=b===0?(n>.35?K.sand:K.reef_sand):b===1?(n>.4?K.sand:K.silt_sand):b===2?(n>.3?K.dark_sand:n<-.45?K.shell_sand:K.sand):b===3?K.kelp_silt:b===4?(dd<2?K.coral_rubble:K.dead_coral_block):b===5?(n>.3?K.gravel:K.stone):b===6?(dd<2?K.drift_mud:K.clay):(dd<3?K.deep_ooze:K.clay)}
    else if(dd<soft+8&&b<=4)id=K.sandstone;else id=K.stone;
-   fg[i]=id}}
+   fg[i]=id;bg[i]=id===K.stone||id===K.gravel||id===K.limestone||id===K.basalt||id===K.slate||id===K.bedrock?WID.stone_wall:WID.sandstone_wall??WID.stone_wall}}
 
  // ---- caves under the seafloor: flooded tunnels and chambers, with openings in the Shallows and the Stone Hills ----
  prog(.38,'Hollowing the caves');await yieldUI();
@@ -205,4 +205,4 @@ export async function generateOcean(seed,W,H,prog){
  // ---- arrival: near the left edge, on the surface ----
  const ax=60;w.spawn={x:ax*16+2,y:(sea-3)*16};
  for(let i=0;i<W*H;i++)if(lq[i]&&SOLID[fg[i]]&&!WETOK[fg[i]])lq[i]=0;
- w.refillWater();w.computeSky();prog(1,'Done');await yieldUI();return w}
+ w.settleWater();w.refillWater();w.computeSky();prog(1,'Done');await yieldUI();return w}

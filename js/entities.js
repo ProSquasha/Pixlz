@@ -1,6 +1,6 @@
 // Pixlz — player, mobs, drops, projectiles, particles, combat
 import {B,BID,IT,MOB,SOLID,PLAT,TS,HAND,WL,WID,LOOT,UGVAR,UGFLAV} from './data.js';
-import {LAVA} from './world.js';
+import {LAVA,SLUSH} from './world.js';
 import {clamp,hash2} from './util.js';
 import {sfx} from './music.js';
 const isCold=b=>b===4||b===6,covered=(tx,ty)=>{const W=G.world;for(let y=ty-1;y>=Math.max(0,ty-14);y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf)return true}return false};
@@ -46,16 +46,17 @@ export function addItem(p,k,n,ex){const st=IT[k]?IT[k].stack:999,cap=p.inv?Math.
  if(ex){for(let i=0;i<cap&&n>0;i++){if(!p.inv[i]){const m=Math.min(n,st);p.inv[i]=Object.assign({k,n:m},ex);n-=m}}return n}
  for(let i=0;i<cap&&n>0;i++){const s=p.inv[i];if(s&&s.k===k&&s.n<st&&!exOf(s)){const m=Math.min(n,st-s.n);s.n+=m;n-=m}}
  for(let i=0;i<cap&&n>0;i++){if(!p.inv[i]){const m=Math.min(n,st);p.inv[i]={k,n:m};n-=m}}return n}
-export function countItem(p,k){let c=0;if(k==='LOGS'){for(const s of p.inv)if(s&&s.k.endsWith('_log'))c+=s.n;return c}if(k==='oak_planks'){for(const s of p.inv)if(s&&s.k==='planks')c+=s.n;return c}if(k==='planks'){for(const s of p.inv)if(s&&IT[s.k]&&IT[s.k].plank)c+=s.n;return c}if(k==='WATER'){for(const s of p.inv)if(s&&IT[s.k]&&IT[s.k].water)c+=s.n;return c}for(const s of p.inv)if(s&&s.k===k)c+=s.n;return c}
+export function countItem(p,k){let c=0;if(k==='LOGS'){for(const s of p.inv)if(s&&s.k.endsWith('_log'))c+=s.n;return c}if(k==='oak_planks'){for(const s of p.inv)if(s&&s.k==='planks')c+=s.n;return c}if(k==='planks'){for(const s of p.inv)if(s&&IT[s.k]&&IT[s.k].plank)c+=s.n;return c}if(k==='WATER'){for(const s of p.inv)if(s&&IT[s.k]&&IT[s.k].water&&!IT[s.k].salt)c+=s.n;return c}if(k==='SALTWATER'){for(const s of p.inv)if(s&&IT[s.k]&&IT[s.k].salt)c+=s.n;return c}for(const s of p.inv)if(s&&s.k===k)c+=s.n;return c}
 export function hasCleanWater(p,lists){return(lists||[p.inv]).some(L=>L.some(s=>s&&IT[s.k]&&IT[s.k].water&&IT[s.k].mat!=='lead'))}
 // crafting draws from several slot lists at once: your inventory first, then nearby chests
 export function countIn(lists,k){let c=0;for(const L of lists)c+=countItem({inv:L},k);return c}
 export function removeIn(lists,k,n){for(const L of lists){if(n<=0)break;const have=countItem({inv:L},k),m=Math.min(have,n);if(m>0){removeItem({inv:L},k,m);n-=m}}}
-export function removeItem(p,k,n){if(k==='LOGS'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&s.k.endsWith('_log')){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='oak_planks')k='planks#';if(k==='planks#'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&s.k==='planks'){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='planks'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&IT[s.k]&&IT[s.k].plank){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='WATER'){for(const clean of[true,false])for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i],it=s&&IT[s.k];if(it&&it.water&&(it.mat!=='lead')===clean){p.inv[i]={k:it.mat+'_bucket',n:1};n--}}return}for(let i=p.inv.length-1;i>=0&&n>0;i--){const s=p.inv[i];if(s&&s.k===k){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}}
+export function removeItem(p,k,n){if(k==='LOGS'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&s.k.endsWith('_log')){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='oak_planks')k='planks#';if(k==='planks#'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&s.k==='planks'){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='planks'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i];if(s&&IT[s.k]&&IT[s.k].plank){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}return}if(k==='WATER'){for(const clean of[true,false])for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i],it=s&&IT[s.k];if(it&&it.water&&!it.salt&&(it.mat!=='lead')===clean){p.inv[i]={k:it.mat+'_bucket',n:1};n--}}return}
+ if(k==='SALTWATER'){for(let i=0;i<p.inv.length&&n>0;i++){const s=p.inv[i],it=s&&IT[s.k];if(it&&it.salt){p.inv[i]=it.mat==='wooden'?null:{k:it.mat+'_bucket',n:1};n--}}return}for(let i=p.inv.length-1;i>=0&&n>0;i--){const s=p.inv[i];if(s&&s.k===k){const m=Math.min(n,s.n);s.n-=m;n-=m;if(!s.n)p.inv[i]=null}}}
 export function hasSpace(p,k){const st=IT[k]?IT[k].stack:999;return p.inv.some(s=>!s||(s.k===k&&s.n<st))}
 
 // ---------- player ----------
-export function makePlayer(x,y){const p={x,y,w:12,h:40,vx:0,vy:0,ground:false,face:1,hp:100,maxHp:100,food:100,air:600,inv:new Array(60).fill(null),armor:[null,null,null,null,null],chuteCD:0,bandCD:0,sel:0,
+export function makePlayer(x,y){const p={x,y,w:12,h:40,vx:0,vy:0,ground:false,face:1,hp:100,maxHp:100,food:100,water:100,air:600,inv:new Array(60).fill(null),armor:[null,null,null,null,null],chuteCD:0,bandCD:0,sel:0,
  spawn:{x,y},inv0:0,useT:0,useDur:1,swingHit:new Set(),mine:{x:-1,y:-1,p:0},fallStart:y,walk:0,inWater:false,headWater:false,climb:false,drop:0,placeCD:0,regenT:0,potionCD:0,dead:0,so:0,bowCD:0,lastHurt:-9999,vision:0};
  addItem(p,'wooden_pickaxe',1);addItem(p,'wooden_axe',1);addItem(p,'wooden_sword',1);addItem(p,'torch',8);return p}
 export function defense(p){let d=0;for(const a of p.armor)if(a&&IT[a.k])d+=IT[a.k].def||0;return d}
@@ -75,24 +76,75 @@ export function setCrawl(p,on){if(!!p.crawl===on||p.dead)return false;const cx=p
 // exposure (seconds) needed for each stage: cold, freezing, hypothermic
 export const COLD_T=[30,120,240],COLD_NAMES=['','Cold','Freezing','Hypothermic'];
 export function coldStage(p){const e=(p.fx&&p.fx.cold)||0;return e>=COLD_T[2]?3:e>=COLD_T[1]?2:e>=COLD_T[0]?1:0}
-function warmShelter(p){const W=G.world,sx=Math.floor((p.x+p.w/2)/TS),sy=Math.floor((p.y+p.h-4)/TS),seen=new Set(),q=[[sx,sy]];let open=0,heat=false;
+function warmShelter(p){const W=G.world,sx=Math.floor((p.x+p.w/2)/TS),sy=Math.floor((p.y+p.h-4)/TS),seen=new Set(),heatSeen=new Set(),q=[[sx,sy]];let open=0,heat=0;
  while(q.length){const[x,y]=q.pop(),i=y*W.w+x;if(seen.has(i))continue;seen.add(i);if(seen.size>260)return false;if(x<1||y<1||x>=W.w-1||y>=W.h-1)return false;
-  if(y<W.skyH[x]||(y>=W.skyZ&&y<W.skyH2[x])){if(++open>3)return false}const id=W.get(x,y),b=B[id];if(b.light>=.8||id===BID.furnace)heat=true;
-  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;if(seen.has(j))continue;const nb=W.get(X,Y);if(SOLID[nb])continue;if(B[nb].light>=.8||nb===BID.furnace)heat=true;q.push([X,Y])}}
- return heat}
-export function updateCold(p){const W=G.world;p.fx=p.fx||{};const fx=p.fx;fx.cold=fx.cold||0;const tx=Math.floor((p.x+p.w/2)/TS),ty=Math.floor((p.y+p.h/2)/TS),b=W.biome[Math.max(0,Math.min(W.w-1,tx))],z=zoneAt(tx,ty);
- const coldPlace=(b===4||b===6)&&(z==='surface'||z==='sky');let eff=0,rate=0;
- if(coldPlace&&!p.dead){let C=1+(isNight()?.5:0);const wx=G.wx;let snow=0;
-  if(wx&&wx.type>0&&wx.p>.1){let cov=false;for(let y=ty-1;y>=Math.max(0,ty-14);y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf){cov=true;break}}if(!cov)snow=wx.p*2}
-  C+=snow;let ins=0;for(const a of p.armor)if(a&&IT[a.k]&&IT[a.k].warmth)ins+=IT[a.k].warmth;eff=C-ins;rate=eff*(1+snow*.5);
-  const fh=G.campfireHeat?G.campfireHeat(p):0;if(fh>=1){eff=0;rate=0;fx.cold=Math.max(0,fx.cold-8);p.warm=true}else if(fh>0){eff=Math.max(0,eff-1.5);rate=eff*(1+snow*.5)}
-  if((fx.cold>0||eff>0)&&!(fh>=1)){if(warmShelter(p)){eff=0;rate=0;fx.cold=Math.max(0,fx.cold-6);p.warm=true}else p.warm=false}}else p.warm=false;
+  if(y<W.skyH[x]||(y>=W.skyZ&&y<W.skyH2[x])){if(++open>3)return false}
+  for(const[dx,dy]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy,j=Y*W.w+X;const nb=W.get(X,Y);if(!heatSeen.has(j)){heatSeen.add(j);if(nb===BID.furnace||nb===BID.forge)heat+=(W.fuel&&W.fuel.get(j)>0)?3:.5;else if(B[nb].light>=.8)heat+=1}
+   if(!dx&&!dy)continue;if(seen.has(j))continue;if(SOLID[nb])continue;q.push([X,Y])}}
+ // a lit furnace and a few torches keep a room properly warm; a single torch only takes the edge off
+ return Math.min(1,heat/4)}
+// ---------- temperature: cold and heat ----------
+// the air around you: below zero is cold, above is hot. It depends on the biome, the season, the time of day and the
+// weather on the surface; underground it grows colder with depth, freezing in the abyss; in the underworld it's the
+// lava that matters, hotter the closer you are
+export const HEAT_NAMES=['','Hot','Fatigued','Overheating'];
+export function heatStage(p){const e=(p.fx&&p.fx.heat)||0;return e>=COLD_T[2]?3:e>=COLD_T[1]?2:e>=COLD_T[0]?1:0}
+const sw=n=>G.sw?G.sw(n):(n==='spring'?1:0);
+export function ambientTemp(p){const W=G.world,tx=Math.floor((p.x+p.w/2)/TS),ty=Math.floor((p.y+p.h/2)/TS),b=W.biome[Math.max(0,Math.min(W.w-1,tx))],z=zoneAt(tx,ty),night=isNight();
+ const L=W.layers||{};let T=0,cap=3,exposed=false,snow=0;
+ if(z==='surface'||z==='sky'){exposed=true;const wSp=sw('spring'),wSu=sw('summer'),wFa=sw('fall'),wWi=sw('winter');
+  if(W.obio){T=night?-.2:.3*wSu}
+  else if(b===3){// desert: hot days, hotter summers; winter nights freeze
+   T=night?-2.2*wWi:(1.4+1.4*wSu+.3*wSp-.4*wWi);}
+  else if(b===6){T=-1.2-1.4*wWi+.6*wSu;if(night)T-=.5}
+  else if(b===4){T=-1.4*wWi-1.1*wFa-.3*wSp;if(night)T-=.5*(wWi+wFa+wSp)}
+  else if(b===1||b===2||b===7){T=1.1*wSu-1.6*wWi-.3*wFa;if(night)T=T>0?T*.3:T-.4*(wWi+wFa);cap=T>0?1:3}
+  else if(b===5){T=.6+.5*wSu;if(night)T*=.2;cap=1}
+  else{T=.4*wSu-1*wWi;if(night)T-=.3}
+  // falling snow, if nothing's over your head
+  const wx=G.wx;if(wx&&wx.type>0&&wx.p>.1&&G.snowyAt&&G.snowyAt(b)){let cov=false;for(let y=ty-1;y>=Math.max(0,ty-14);y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf){cov=true;break}}if(!cov){snow=wx.p*2;T-=snow}}
+  // shade takes the edge off the heat, and indoors (a roof overhead and a wall behind you) it's gone
+  if(T>0){let cov=false;for(let y=ty-1;y>=Math.max(0,ty-10);y--){const id=W.get(tx,y);if(SOLID[id]||B[id].leaf){cov=true;break}}if(cov)T=W.wall(tx,ty)?Math.min(T,0):T*.55}}
+ else if(L.hell&&ty>=L.hell){// the underworld: the lava's heat
+  let best=99;for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){if(W.liq(tx+dx,ty+dy)&16){const d=Math.hypot(dx,dy);if(d<best)best=d}}T=.6+(best<99?Math.max(0,3.4-best*.45):0)}
+ else if(L.slate&&ty>=L.basalt){T=ty>=L.abyss?-1.9:-.6}
+ // ice cools the air around it: packed ice far more than plain ice
+ if(T>0){let c=0;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const id=W.get(tx+dx,ty+dy);if(id===BID.packed_ice)c+=1.3;else if(id===BID.ice)c+=.45}if(c)T=Math.max(-.2,T-Math.min(2.8,c))}
+ return{T,cap,exposed,snow,b,z}}
+export function updateCold(p){const W=G.world;p.fx=p.fx||{};const fx=p.fx;fx.cold=fx.cold||0;fx.heat=fx.heat||0;
+ const A=p.dead?{T:0,cap:3,exposed:false,snow:0}:ambientTemp(p);let T=A.T,snow=A.snow;if(G.freezeBuckets&&!p.dead)G.freezeBuckets(p,A);
+ // warmth around you: a campfire, or a sealed room with torches and a lit furnace
+ let ins=0;for(const a of p.armor)if(a&&IT[a.k]&&IT[a.k].warmth)ins+=IT[a.k].warmth;
+ const fh=T<0&&G.campfireHeat?G.campfireHeat(p):0;const shelter=T<0&&(fx.cold>0||T<0)&&fh<1?warmShelter(p):0;
+ if(fh>=1||shelter>=1){T=Math.max(T,0);p.warm=true;fx.cold=Math.max(0,fx.cold-8)}else{p.warm=false;if(fh>0)T+=1.5;if(shelter>0)T+=shelter*1.5}
+ // water cools you right down; fire resistance shrugs the heat off
+ if(p.inWater&&T>0)T=-.2;if(fx.fireres>0&&T>0)T=0;
+ // cold: insulation counts against it
+ let eff=T<0?Math.max(0,-T-ins):0,rate=eff*(1+snow*.5);
  const allow=eff>=2.5?3:eff>=1.25?2:eff>0?1:0,cap=allow===3?COLD_T[2]+60:allow===2?COLD_T[2]-1:allow===1?COLD_T[1]-1:0;
- if(rate>0&&fx.cold<cap)fx.cold=Math.min(cap,fx.cold+rate);else if(fx.cold>cap)fx.cold=Math.max(cap,fx.cold-(coldPlace?2:4));
+ if(rate>0&&fx.cold<cap)fx.cold=Math.min(cap,fx.cold+rate);else if(fx.cold>cap)fx.cold=Math.max(cap,fx.cold-(T<0?2:4));
+ // heat: warm clothes make it worse; some places can only ever make you Hot
+ let cool=0;for(const a of p.armor)if(a&&IT[a.k]&&IT[a.k].cool)cool++;
+ let heff=T>0?Math.max(.05,T+ins*.25-cool*.45):0;const hallow=Math.min(A.cap,cool>=3?1:3,heff>=2.5?3:heff>=1.25?2:heff>0?1:0),hcap=hallow===3?COLD_T[2]+60:hallow===2?COLD_T[2]-1:hallow===1?COLD_T[1]-1:0;
+ if(heff>0&&fx.heat<hcap)fx.heat=Math.min(hcap,fx.heat+heff*.8);else if(fx.heat>hcap)fx.heat=Math.max(hcap,fx.heat-(p.inWater?12:T>0?2:4));
  const st=coldStage(p);if(st!==(p.coldSt||0)){if(st>(p.coldSt||0))msg(['','You feel cold','You are freezing! Find shelter or warmer clothes','Hypothermia! Get warm or you will freeze'][st],['','#b8d8f8','#8ab8f0','#6a9aff'][st]);else if(st===0)msg('You warm up','#ffd090');p.coldSt=st}
- p.coldSpd=[1,.95,.85,.65][st];
+ const hs=heatStage(p);if(hs!==(p.heatSt||0)){if(hs>(p.heatSt||0))msg(['','You feel hot','You are fatigued by the heat. Find shade, or drink','You are overheating! Get out of the heat and drink water'][hs],['','#ffd080','#ffa850','#ff6a3a'][hs]);else if(hs===0)msg('You cool off','#bfe0ff');p.heatSt=hs}
+ p.coldSpd=[1,.95,.85,.65][st]*[1,.94,.84,.72][hs]*(p.water<=0?.78:1);
  if(st===3){p.hypoT=(p.hypoT||0)+1;if(p.hypoT%4===0)hurtPlayer(2,null)}
- if(st>=1)G.parts.push({x:p.x+p.w/2+p.face*5,y:p.y+(p.crawl?4:8),vx:p.face*.3,vy:-.2,c:'rgba(235,245,255,.7)',life:30,g:0,smoke:1,s:2,max:30})}
+ if(st>=1)G.parts.push({x:p.x+p.w/2+p.face*5,y:p.y+(p.crawl?4:8),vx:p.face*.3,vy:-.2,c:'rgba(235,245,255,.7)',life:30,g:0,smoke:1,s:2,max:30});
+ if(hs>=2&&G.tick%14===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+8,vx:0,vy:.8,c:'rgba(160,210,255,.8)',life:20,g:.1})}
+// ---------- thirst ----------
+// it drains a little faster than hunger, much faster in the heat, and faster still out in a sandstorm. At zero you're
+// Dehydrated: slower, and slowly losing health until you drink
+function thirstTick(p,hs){if(p.water==null)p.water=100;if(p.dead||p.noclip)return;let r=[1,1.25,1.7,2.6][hs];
+ const W=G.world,wx=G.wx;if(wx&&wx.sand>.3){const tx=Math.floor((p.x+6)/TS),ty=Math.floor((p.y+20)/TS);if(zoneAt(tx,ty)==='surface'){let cov=false;for(let y=ty-1;y>=Math.max(0,ty-10);y--){const id=W.get(tx,y);if(SOLID[id]){cov=true;break}}if(!cov)r*=1+.6*wx.sand}}
+ const before=p.water;p.water=Math.max(0,p.water-r/1500);
+ if(before>20&&p.water<=20)msg('You\'re getting thirsty','#9ad0ff');
+ if(before>0&&p.water<=0)msg('You are dehydrated! Drink water before it\'s too late','#6aaaff');
+ if(p.water<=0&&G.tick%300===0)hurtPlayer(2,null)}
+// drinking: a third of the meter from a waterskin, the whole meter from a bucket; it cools you down too
+export function drink(p,amt,salty){if(salty){p.water=Math.max(0,p.water-15);msg('Salt water! It only makes you thirstier','#9ad0ff');sfx('splash');return}
+ const was=p.water<=0;p.water=Math.min(100,p.water+amt);if(p.fx)p.fx.heat=Math.max(0,(p.fx.heat||0)-amt*1.6);sfx('drink');addText(p.x+6,p.y-6,'+'+Math.round(amt)+' water','#8ad0ff');if(was)msg('You feel refreshed','#bfe8ff')}
 export function killPlayer(text){const p=G.player;p.hp=0;p.dead=180;p.chute=null;msg(text||'You were knocked out. Respawning...','#ff7070')}
 export function respawn(){const p=G.player,W=G.world,here=W&&W.dim==='ocean'?'ocean':'overworld';let goTo=null;const b=p.spawnBed;
  // your bed may be aboard a ship, in this world, or in the other one; with no bed, dying at sea sends you home to the overworld
@@ -100,7 +152,7 @@ export function respawn(){const p=G.player,W=G.world,here=W&&W.dim==='ocean'?'oc
  else if(b&&(b.dim||'overworld')!==here)goTo=b.dim||'overworld';
  else if(b&&W&&W.get(b.x,b.y)!==BID.bed){p.spawnBed=null;p.spawn={...W.spawn};msg('Your bed was missing, so you woke at the world spawn','#ffb070');if(here==='ocean')goTo='overworld'}
  else if(!b&&here==='ocean')goTo='overworld';
- p.crawl=false;p.w=12;p.h=40;if(p.fx)p.fx.cold=0;p.x=p.spawn.x;p.y=p.spawn.y;p.vx=p.vy=0;p.hp=p.maxHp;p.food=Math.max(p.food,60);p.air=600;p.dead=0;p.inv0=120;p.fallStart=p.y;p.chute=null;p.atHelm=null;p.onShip=null;p.ship=null;
+ p.crawl=false;p.w=12;p.h=40;if(p.fx)p.fx.cold=0;p.x=p.spawn.x;p.y=p.spawn.y;p.vx=p.vy=0;p.hp=p.maxHp;p.food=Math.max(p.food,60);p.water=Math.max(p.water==null?100:p.water,60);p.air=600;p.dead=0;p.inv0=120;p.fallStart=p.y;p.chute=null;p.atHelm=null;p.onShip=null;p.ship=null;
  if(goTo&&G.respawnIn)G.respawnIn(goTo)}
 const reach=5.5*TS;
 export function inReach(p,tx,ty){const cx=p.x+p.w/2,cy=p.y+p.h/2;return Math.hypot(tx*TS+8-cx,ty*TS+8-cy)<=reach}
@@ -112,7 +164,7 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  const k=input.keys,left=k.KeyA,right=k.KeyD,down=k.KeyS;let up=k.KeyW||k.Space;
  if(G.tick%60===0)updateCold(p);
  const cx=p.x+p.w/2;const lb=liquidAt(cx,p.y+p.h-4),lm=liquidAt(cx,p.y+p.h/2),lh=liquidAt(cx,p.y+6);
- p.inWater=!!((lm&15)&&!(lm&LAVA))||!!((lb&15)>3&&!(lb&LAVA));p.headWater=!!((lh&15)>4&&!(lh&LAVA));const inLava=((lb|lm)&LAVA)&&((lb|lm)&15);
+ p.inWater=!!((lm&15)&&!(lm&LAVA))||!!((lb&15)>3&&!(lb&LAVA))||!!((((lb|lm)&LAVA))&&p.fx&&p.fx.fireres>0);p.headWater=!!((lh&15)>4&&!(lh&LAVA));const inLava=((lb|lm)&LAVA)&&((lb|lm)&15);
  const midT=W.get(Math.floor(cx/TS),Math.floor((p.y+p.h/2)/TS));const onRope=B[midT].climb||(G.shipCell&&B[G.shipCell(cx,p.y+p.h/2)].climb);
  if(p.crawl&&!p.inWater)up=false;
  if(onRope&&(up||down)&&!p.crawl)p.climb=true;if(!onRope||p.crawl)p.climb=false;
@@ -142,10 +194,10 @@ export function updatePlayer(input){_kb(G.player);const p=G.player,W=G.world;if(
  const AM=G.airMax?G.airMax(p):600;if(p.headWater){p.air--;if(p.air<=0){p.air=0;if(G.tick%40===0)hurtPlayer(10,null)}}else p.air=Math.min(AM,p.air+Math.max(4,AM/150));if(p.air>AM)p.air=AM;
  if(inLava&&G.tick%20===0&&!(p.fx&&p.fx.fireres>0)){hurtPlayer(22,null);for(let i=0;i<5;i++)part(cx,p.y+p.h,'#ff9a2a',2)}
  // hunger & regen
- p.fx=p.fx||{};const fx=p.fx;if(fx.nourish>0)fx.nourish--;{const cs=fx.cold>=COLD_T[1]?1.6:1;if(G.tick%Math.round((fx.nourish>0?6000:2400)/cs)===0)p.food=Math.max(0,p.food-1)}
+ p.fx=p.fx||{};const fx=p.fx;if(fx.nourish>0)fx.nourish--;{const hs=heatStage(p),cs=(fx.cold>=COLD_T[1]?1.6:1)*[1,1.15,1.4,1.4][hs];if(G.tick%Math.round((fx.nourish>0?6000:2400)/cs)===0)p.food=Math.max(0,p.food-1);thirstTick(p,hs)}
  if(fx.poison>0){fx.poison--;if(fx.poison%30===0&&p.hp>1&&!p.noclip){p.hp-=1;p.lastHurt=G.tick}if(fx.poison%9===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+8+Math.random()*30,vx:0,vy:-.4,c:'#8ad040',life:25,g:0})}
  if(p.food<=0){if(G.tick%240===0)hurtPlayer(4,null)}
- else{const st=coldStage(p),iv=Math.round((p.food>70?40:90)*[1,1.5,2.5,0][st]);if(iv&&p.hp<p.maxHp&&G.tick-p.lastHurt>300&&p.food>25&&G.tick%iv===0)p.hp=Math.min(p.maxHp,p.hp+1)}
+ else{const st=coldStage(p),iv=Math.round((p.food>70?40:90)*[1,1.5,2.5,0][st]);if(iv&&p.hp<p.maxHp&&G.tick-p.lastHurt>300&&p.food>25&&p.water>15&&G.tick%iv===0)p.hp=Math.min(p.maxHp,p.hp+1)}
  if(p.fx&&p.fx.fireres>0){p.fx.fireres--;if(p.fx.fireres%12===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+12+Math.random()*26,vx:0,vy:-.4,c:Math.random()<.5?'#ff9a3a':'#ffd060',life:22,g:0})}
  if(p.regenT>0){p.regenT--;if(p.regenT%10===0&&p.hp<p.maxHp)p.hp=Math.min(p.maxHp,p.hp+1);if(p.regenT%8===0)G.parts.push({x:p.x+Math.random()*p.w,y:p.y+10+Math.random()*28,vx:0,vy:-.5,c:Math.random()<.5?'#f08ac0':'#9af0a8',life:30,g:0})}
  playerTail(p,cx)}
@@ -194,7 +246,7 @@ function drinkMilk(p,s,it){if(p.useT>0)return;p.fx=p.fx||{};const i=p.inv.indexO
 function consume(p,s,it){if(p.useT>0)return;if(it.type==='essence'){p.vision=p.vision||0;if(p.vision>=10){msg('Your eyes cannot adapt any further','#c8c0e8');return}p.vision++;msg(p.vision>=10?'The darkness holds nothing from you now (sight 10/10)':`The dark feels thinner... (sight ${p.vision}/10)`,'#c8c0e8');for(let i=0;i<14;i++)part(p.x+6,p.y+10,'#c8c0e8',3,40);s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=24;p.useDur=24;sfx('essence');return}
  if(it.type==='potion'&&it.fireRes){p.fx=p.fx||{};p.fx.fireres=Math.max(p.fx.fireres||0,it.fireRes);s.n--;if(!s.n)p.inv[p.sel]=null;p.useT=20;p.useDur=20;sfx('eat');msg('Fire resistance for 2 minutes: lava and fireballs can\'t hurt you','#ffa040');return}
  if(it.type==='potion'){if(p.potionCD>0){msg('Potion sickness: wait a moment','#ffb070');return}if(p.hp>=p.maxHp)return;p.hp=Math.min(p.maxHp,p.hp+it.heal);p.potionCD=1800;addText(p.x+6,p.y-6,'+'+it.heal,'#70ff90');if(it.regen){p.regenT=it.regen;msg('Regeneration','#f08ac0')}}
- else{if(p.food>=100&&p.hp>=p.maxHp&&!it.nourish){msg('You are full','#ccc');return}p.food=Math.min(100,p.food+it.food);p.hp=Math.min(p.maxHp,p.hp+it.heal);addText(p.x+6,p.y-6,'+'+it.food+' food','#ffd070');p.fx=p.fx||{};
+ else{if(p.food>=100&&p.hp>=p.maxHp&&!it.nourish){if(!(G.tick-(G.fullMsgT||-99)<40))msg('You are full','#ccc');G.fullMsgT=G.tick;p.useT=12;return}p.food=Math.min(100,p.food+it.food);p.hp=Math.min(p.maxHp,p.hp+it.heal);addText(p.x+6,p.y-6,'+'+it.food+' food','#ffd070');p.fx=p.fx||{};
   if(it.lumi){const had=p.fx.lumi>0;p.fx.lumi=Math.max(p.fx.lumi||0,it.lumi);msg(had?'The glow in your eyes is renewed':'Your eyes drink in the glow: you see further in the dark for a while','#ffb050')}
   if(it.nourish){p.fx.nourish=Math.max(p.fx.nourish||0,it.nourish);msg(`Nourished for ${Math.round(it.nourish/3600)} minutes`,'#ffd070')}
   if(it.poison){p.fx.poison=Math.max(p.fx.poison||0,it.poison);msg('That tasted metallic... you feel sick','#9ad040')}
@@ -220,18 +272,33 @@ function updateGun(p){if(p.hyperCD>0)p.hyperCD--;const g=p.gun;if(!g)return;cons
 // ---------- farming ----------
 const TILLABLE=new Set([BID.grass,BID.dirt,BID.snowy_grass,BID.jungle_grass,BID.mud,BID.prairie_grass,BID.swamp_grass]);
 function till(p,tx,ty){const W=G.world;let id=W.get(tx,ty);if(!TILLABLE.has(id)){const below=W.get(tx,ty+1);if(TILLABLE.has(below)&&(!id||B[id].deco==='floor')&&!B[id].crop){ty++;id=below}else return false}
+ if(G.frozenAt&&G.frozenAt(W,tx,ty)){frozenMsg();return false}
  const up=W.get(tx,ty-1);if(SOLID[up]||B[up].crop)return false;if(up&&B[up].deco==='floor')breakBlock(tx,ty-1,true);else if(up)return false;
  W.set(tx,ty,BID.farmland);for(let i=0;i<5;i++)part(tx*TS+8,ty*TS+2,'#6e4a2e',2,16);sfx('dig',0);return true}
-function plantSeed(p,s,it,tx,ty){const W=G.world;if(W.get(tx,ty)===BID.farmland)ty--;if(W.get(tx,ty)||W.get(tx,ty+1)!==BID.farmland)return false;
+const frozenMsg=()=>{if(!(G.frozeMsgT>G.tick)){G.frozeMsgT=G.tick+120;msg('The ground is frozen hard. Farm under a roof until spring','#bfe0ff')}};
+function plantSeed(p,s,it,tx,ty){const W=G.world;if(W.get(tx,ty)===BID.farmland)ty--;if(W.get(tx,ty)||W.get(tx,ty+1)!==BID.farmland)return false;if(G.frozenAt&&G.frozenAt(W,tx,ty+1)){frozenMsg();return false}
  W.plant(tx,ty,it.crop);use1(p,s);sfx('place');return true}
 export function trample(e){const W=G.world;const y=Math.floor((e.y+e.h+1)/TS),a=Math.floor(e.x/TS),b=Math.floor((e.x+e.w-.01)/TS);
  for(let x=a;x<=b;x++){if(W.get(x,y)!==BID.farmland||Math.random()>.8)continue;if(B[W.get(x,y-1)].crop)W.breakAt(x,y-1);W.set(x,y,BID.dirt);for(let i=0;i<4;i++)part(x*TS+8,y*TS,'#6e4a2e',2,14)}}
+// waterskins fill from fresh water with a left click; a right click anywhere drinks (from a full bucket too)
+function useSkin(p,s,it,tx,ty){const W=G.world,lq=W.liq(tx,ty),nm=it.n.toLowerCase();
+ if(!(lq&15)||(lq&LAVA)){if(!(G.fullMsgT>G.tick)){G.fullMsgT=G.tick+120;msg('Left-click fresh water to fill it; right-click to drink','#ccc')}return false}
+ if((s.ch||0)>=it.skin){msg(`The ${nm} is full`,'#ccc');return false}
+ if((W.obio||W.biome[tx]===0)&&ty>=W.seaLevel-2){msg('Sea water is too salty to drink. Boil it into salt at a furnace','#9ad0ff');return false}
+ s.ch=it.skin;sfx('splash');msg(`Filled the ${nm} (${it.skin} drinks)`,'#9ad0ff');return true}
+G.drinkFrom=p=>{const s=p.inv[p.sel],it=s&&IT[s.k];if(!it||p.dead)return false;const notThirsty=()=>{if(!(G.fullMsgT>G.tick)){G.fullMsgT=G.tick+90;msg('You aren\'t thirsty','#ccc')}return true};
+ if(it.type==='waterskin'){if(!(s.ch>0)){msg(`The ${it.n.toLowerCase()} is empty. Left-click fresh water to fill it`,'#ccc');return true}if(p.water>=99.5)return notThirsty();s.ch--;drink(p,100/3);p.useT=18;p.useDur=18;return true}
+ if(it.type==='bucket'&&it.water){if(p.water>=99.5&&!it.salt)return notThirsty();drink(p,100,it.salt);p.inv[p.sel]={k:it.mat+'_bucket',n:1};p.useT=18;p.useDur=18;return true}
+ return false};
 function useBucket(p,s,it,tx,ty){const W=G.world;const lq=W.liq(tx,ty);
  if(!it.water&&G.scoopKrill&&G.scoopKrill(p,tx,ty))return true;
  {const f=G.mobs.find(m=>!m.dead&&m.d.fish&&IT['bucketed_'+m.type]&&(m.landed||(m.tame&&!it.water))&&tx*TS+16>m.x-4&&tx*TS<m.x+m.w+4&&ty*TS+16>m.y-4&&ty*TS<m.y+m.h+4);if(f){scoopFish(p,s,it,f);return true}}
- if(!it.water){if(!(lq&15))return false;if(lq&LAVA){msg('The bucket would melt in lava','#ffb070');return false}W.lq[ty*W.w+tx]=0;W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);
-  const full=it.mat+'_bucket_water';if(s.n>1){s.n--;const left=addItem(p,full,1);if(left)dropItem(p.x+6,p.y+10,full,1)}else p.inv[p.sel]={k:full,n:1};sfx('splash');return true}
- if(SOLID[W.get(tx,ty)]||(lq&15)>=8)return false;if(G.ugWater)G.ugWater(tx,ty);W.lq[ty*W.w+tx]=8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);p.inv[p.sel]={k:it.mat+'_bucket',n:1};sfx('splash');return true}
+ if(!it.water&&!it.ice){if(!(lq&15))return false;if(lq&LAVA){msg('The bucket would melt in lava','#ffb070');return false}const sl=lq&SLUSH;
+  {const seen=new Set([ty*W.w+tx]),q=[[tx,ty]],cells=[];while(q.length&&cells.length<60){const[cx,cy]=q.shift();const i=cy*W.w+cx,v=W.lq[i];if(!(v&15)||(v&LAVA)||(v&SLUSH)!==sl)continue;cells.push(i);for(const[dx,dy]of[[1,0],[-1,0],[0,-1],[0,1]]){const k=(cy+dy)*W.w+cx+dx;if(!seen.has(k)){seen.add(k);q.push([cx+dx,cy+dy])}}}
+   let tot=0;for(const i of cells)tot+=W.lq[i]&15;if(tot<8){msg('There isn\'t enough water here to fill a bucket','#ccc');return false}
+   let need=8;for(const i of cells){if(!need)break;const v=W.lq[i]&15,t=Math.min(v,need);need-=t;W.lq[i]=v-t?((v-t)|sl):0;const x=i%W.w,y=(i/W.w)|0;W.wake(x,y);if(G.netLq)G.netLq(i)}}
+  const full=it.mat+(sl?'_bucket_ice':(W.obio||W.biome[tx]===0)&&ty>=W.seaLevel-2?'_bucket_salt':'_bucket_water');if(s.n>1){s.n--;const left=addItem(p,full,1);if(left)dropItem(p.x+6,p.y+10,full,1)}else p.inv[p.sel]={k:full,n:1};sfx('splash');return true}
+ if(SOLID[W.get(tx,ty)]||(lq&15)>=8)return false;if(G.ugWater&&!it.ice)G.ugWater(tx,ty);W.lq[ty*W.w+tx]=it.ice?8|SLUSH:8;W.qL(ty*W.w+tx);W.wake(tx,ty);if(G.netLq)G.netLq(ty*W.w+tx);p.inv[p.sel]={k:it.mat+'_bucket',n:1};sfx('splash');return true}
 // the hyper bucket: scoop up water or lava once, then pour it forever; right click tips it out
 function useHyperBucket(p,s,it,tx,ty){const W=G.world,i=ty*W.w+tx,lq=W.liq(tx,ty);
  if(!it.liq){if(!(lq&15))return false;const k=lq&LAVA?'hyper_bucket_lava':'hyper_bucket_water';W.lq[i]=0;W.wake(tx,ty);if(G.netLq)G.netLq(i);p.inv[p.sel]={k,n:1};sfx('splash');return true}
@@ -259,17 +326,18 @@ export function updateUse(p,input,mouseW,tile){const s=selItem(p);const it=s?IT[
  if(it&&it.type==='pillar'){if(p.placeCD<=0&&G.placePillar&&G.placePillar(p,s,tx,ty)){p.placeLock=true;p.placeCD=7;p.useT=8;p.useDur=8}return}
  if(it&&(it.type==='block'||it.type==='wall'||it.type==='door')){if(p.placeCD<=0&&place(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=7;p.useT=8;p.useDur=8}return}
  if(it&&it.type==='seed'){if(p.placeCD<=0&&plantSeed(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=6;p.useT=8;p.useDur=8}return}
+ if(it&&it.type==='waterskin'){if(p.placeCD<=0&&useSkin(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=22;p.useT=20;p.useDur=20}return}
  if(it&&it.type==='bucket'){if(p.placeCD<=0&&useBucket(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=18;p.useT=12;p.useDur=12}return}
  if(it&&it.type==='hyperbucket'){if(p.placeCD<=0&&useHyperBucket(p,s,it,tx,ty)){p.placeCD=it.liq?5:12;p.useT=8;p.useDur=8}return}
  if(it&&it.type==='fishbucket'){if(p.placeCD<=0&&useFishBucket(p,s,it,tx,ty)){p.placeLock=true;p.placeCD=18;p.useT=12;p.useDur=12}return}
  const tool=it&&it.type==='tool'?it:HAND;
  if(tool.tool==='hoe'){if(p.placeCD<=0&&till(p,tx,ty))p.placeCD=Math.round(16/Math.sqrt(tool.spd));return}
- if(tool.tool==='hammer'){const wl=W.wall(tx,ty);if(!wl||W.get(tx,ty)&&SOLID[W.get(tx,ty)])return;mineProgress(p,tx,ty,.6/(tool.spd),()=>{W.setWall(tx,ty,0);dropItem(tx*TS+8,ty*TS+8,WL[wl].k,1);sfx('dig',1)});return}
+ if(tool.tool==='hammer'){const wl=W.wall(tx,ty);if(!wl||W.get(tx,ty)&&SOLID[W.get(tx,ty)])return;mineProgress(p,tx,ty,.6/(tool.spd),()=>{W.setWall(tx,ty,0);if(W.pwalls)W.pwalls.delete(ty*W.w+tx);dropItem(tx*TS+8,ty*TS+8,WL[wl].k,1);sfx('dig',1)});return}
  if(tool.tool==='sword')return;
  const id=W.get(tx,ty);if(!id){p.mine.p=0;return}const b=B[id];
- if(tool.hyper&&tool.tool==='pick'){if(b.p>=99){if(G.tick%45===0)msg('This cannot be broken','#ffb070');return}p.mine.p=0;breakBlock(tx,ty,true);return}
+ if(tool.hyper&&tool.tool==='pick'){if(b.p>=99){if(G.tick%45===0)msg(b.deny||'This cannot be broken','#ffb070');return}p.mine.p=0;breakBlock(tx,ty,true);return}
  const power=tool.tool==='pick'?tool.p:0,spd=(tool.tool==='pick'&&b.tool==='pick')||(tool.tool==='axe'&&b.tool==='axe')?tool.spd:(tool.tool==='hand'?.5:.4);
- if(b.p>=99){if(G.tick%45===0)msg('This cannot be broken','#ffb070');return}
+ if(b.p>=99){if(G.tick%45===0)msg(b.deny||'This cannot be broken','#ffb070');return}
  // too weak a tool (or bare hands): it still breaks, slowly, and drops nothing
  if(b.p>power&&!(b.tool==='axe'&&b.p===0)){const slow=Math.min(22,b.h/spd*(3+(b.p-power)));mineProgress(p,tx,ty,slow,()=>{breakBlock(tx,ty,true,true);const ore=b.tx&&(b.tx[0]==='ore'||b.tx[0]==='gemore');if(ore)msg(`Needs a stronger pickaxe (${tierName(b.p)}) to collect ${b.n.toLowerCase()}`,'#ffb070')});return}
  mineProgress(p,tx,ty,b.h/spd,()=>breakBlock(tx,ty,true))}
@@ -290,7 +358,9 @@ export function dropsFor(id,x,y){const b=B[id];const out=[];
  if(b.leaf){if(b.fruit&&Math.random()<.12)out.push([b.fruit,1]);if(id===BID.oak_leaves&&Math.random()<.05)out.push(['apple',1]);if(id===BID.date_cluster){out.push(['dates',2+Math.floor(Math.random()*2)]);return out}if(b.dfrond&&Math.random()<.08)out.push(['dates',1+Math.floor(Math.random()*2)]);if(Math.random()<.06)out.push(['stick',1]);return out}
  if(b.drop!==undefined){if(b.drop===null)return out;if(b.dropCh&&Math.random()>b.dropCh)return out;const n=b.dropN?b.dropN[0]+Math.floor(Math.random()*(b.dropN[1]-b.dropN[0]+1)):1;out.push([b.drop,n]);return out}
  if(IT[b.k])out.push([b.k,1]);return out}
-export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;if(/^lantern_mount.*_lit$/.test(B[id].k)&&!noDrop)dropItem(tx*TS+8,ty*TS+8,'lantern',1);if(id===BID.beacon&&W.beacons)W.beacons=W.beacons.filter(([x,y])=>x!==tx||y!==ty);
+export function breakBlock(tx,ty,byPlayer,noDrop){const W=G.world,id=W.get(tx,ty);if(!id)return;
+ // ice breaks into slush: it flows (slowly), and a bucket scoops it up
+ if(id===BID.ice){W.set(tx,ty,0);const i=ty*W.w+tx;W.lq[i]=8|SLUSH;W.qL(i);W.wake(tx,ty);if(G.netLq)G.netLq(i);if(W.frozen)W.frozen.delete(i);for(let k=0;k<6;k++)part(tx*TS+8,ty*TS+8,'#d8ecf8',2,16);sfx('break',1);return}if(/^lantern_mount.*_lit$/.test(B[id].k)&&!noDrop)dropItem(tx*TS+8,ty*TS+8,'lantern',1);if(id===BID.beacon&&W.beacons)W.beacons=W.beacons.filter(([x,y])=>x!==tx||y!==ty);
  if(id===BID.shipwright_table&&W.get(tx+1,ty)===BID.shipwright_table_r)W.set(tx+1,ty,0);if(id===BID.shipwright_table_r&&W.get(tx-1,ty)===BID.shipwright_table)W.set(tx-1,ty,0);
  // cutting the top off a grown plant leaves the short plant behind
  if(B[id].upper){const lo=W.get(tx,ty+1);if(B[lo].lower)W.set(tx,ty+1,BID[B[id].upper])}const b=B[id];
@@ -305,7 +375,7 @@ function fellTree(tx,ty){const W=G.world,id=W.get(tx,ty);const logs=[];const st=
  let n=0;for(const[x,y]of logs){W.set(x,y,0);n++;for(let dy=-5;dy<=3;dy++)for(let dx=-6;dx<=6;dx++){const lid=W.get(x+dx,y+dy);if(B[lid].leaf||lid===BID.vine){W.set(x+dx,y+dy,0);for(const[k,c]of dropsFor(lid))dropItem((x+dx)*TS+8,(y+dy)*TS+8,k,c);if(Math.random()<.12)part((x+dx)*TS+8,(y+dy)*TS+8,texCol(lid),2)}}}
  dropItem(tx*TS+8,ty*TS-8,B[id].k,n);const sp=B[id].k.replace('_log','_sapling');if(IT[sp]&&Math.random()<.85)dropItem(tx*TS+8,ty*TS-8,sp,1+(Math.random()<.35?1:0));sfx('tree');W.checkNeighbors(tx,ty)}
 function place(p,s,it,tx,ty){const W=G.world;
- if(it.type==='wall'){if(W.wall(tx,ty))return false;if(!(W.wall(tx-1,ty)||W.wall(tx+1,ty)||W.wall(tx,ty-1)||W.wall(tx,ty+1)||W.get(tx,ty)||W.get(tx-1,ty)||W.get(tx+1,ty)||W.get(tx,ty+1)||W.get(tx,ty-1)))return false;W.setWall(tx,ty,it.wall);use1(p,s);sfx('place');return true}
+ if(it.type==='wall'){if(W.wall(tx,ty))return false;if(!(W.wall(tx-1,ty)||W.wall(tx+1,ty)||W.wall(tx,ty-1)||W.wall(tx,ty+1)||W.get(tx,ty)||W.get(tx-1,ty)||W.get(tx+1,ty)||W.get(tx,ty+1)||W.get(tx,ty-1)))return false;W.setWall(tx,ty,it.wall);(W.pwalls||(W.pwalls=new Set())).add(ty*W.w+tx);use1(p,s);sfx('place');return true}
  if(it.type==='door'){if(!W.solid(tx,ty+1))return false;for(let k=0;k<3;k++)if(W.get(tx,ty-k))return false;const box={x:tx*TS,y:(ty-2)*TS,w:TS,h:3*TS};if(overlapsEnt(box))return false;for(let k=0;k<3;k++)W.set(tx,ty-k,it.doorB||BID.door_closed);use1(p,s);sfx('place');return true}
  const cur=W.get(tx,ty);if(cur&&!(B[cur].deco==='floor'&&!B[cur].solid&&B[it.place].solid))return false;
  let id=it.place;if(G.mountFor)id=G.mountFor(tx,ty,id);const b=B[id];
@@ -315,7 +385,7 @@ function place(p,s,it,tx,ty){const W=G.world;
  if(b.solid&&overlapsEnt({x:tx*TS,y:ty*TS,w:TS,h:TS}))return false;
  if(cur)breakBlock(tx,ty,false);
  if(id===BID.shipwright_table&&(W.get(tx+1,ty)||!W.inb(tx+1,ty))){msg("The Shipwright's Table needs two blocks of space",'#ccc');return false}
- W.set(tx,ty,id);if(G.notePlaced)G.notePlaced(tx,ty);if(id===BID.beacon)(W.beacons=W.beacons||[]).push([tx,ty]);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(id===BID.shipwright_table)W.set(tx+1,ty,BID.shipwright_table_r);if(id===BID.campfire&&G.onPlaceCamp)G.onPlaceCamp(ty*W.w+tx);if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
+ W.set(tx,ty,id);if(G.notePlaced)G.notePlaced(tx,ty);if(id===BID.giant_kelp_seed)(W.kelpGrow||(W.kelpGrow=[])).push({x:tx,y:ty,h:0,max:12+Math.floor(Math.random()*40)});if(id===BID.beacon)(W.beacons=W.beacons||[]).push([tx,ty]);if(b.chest)W.chests.set(ty*W.w+tx,new Array(20).fill(null));if(id===BID.shipwright_table)W.set(tx+1,ty,BID.shipwright_table_r);if(id===BID.campfire&&G.onPlaceCamp)G.onPlaceCamp(ty*W.w+tx);if(b.sapling)W.saplings.set(ty*W.w+tx,W.age+18000+Math.floor(Math.random()*18000));
  use1(p,s);sfx('place');return true}
 function use1(p,s){s.n--;if(!s.n){if(p.armor&&p.armor[4]===s)p.armor[4]=null;else p.inv[p.sel]=null}}
 // right click places a block (a torch, a lantern...) straight from the off-hand
@@ -330,7 +400,10 @@ const MACAW=['red','yellow','blue','green'];
 const BIRDS={0:[['seagull',3],['osprey',.6]],4:[['snowy_owl',.6],['sparrow',3],['cardinal',2]],6:[['eagle',.7],['vulture',2]],2:[['sparrow',3],['cardinal',2],['blue_jay',2],['barn_owl',.6]],1:[['sparrow',3],['crow',2],['hawk',.7]],3:[['hawk',.7],['vulture',2]],5:[['toucan',2],['macaw',2.5],['cockatoo',1.5]],7:[['crow',2],['vulture',2]]};
 function trySpawnBird(){const p=G.player,W=G.world;if(p.dead)return;const ptx=Math.floor(p.x/TS);if(zoneAt(ptx,Math.floor(p.y/TS))!=='surface')return;
  if(G.mobs.filter(m=>m.d.bird&&!m.tame).length>=6)return;const side=Math.random()<.5?-1:1,tx=ptx+side*(26+Math.floor(Math.random()*16));if(tx<5||tx>W.w-6)return;
- const tab=BIRDS[W.biome[tx]];if(!tab)return;const night=isNight();let tot=0;const wt=e=>{const d=MOB[e[0]];return e[1]*(night?(d.owl?3:d.kind==='small'||d.kind==='jungle'?.25:.5):(d.owl?.3:1))};for(const e of tab)tot+=wt(e);
+ let tab=BIRDS[W.biome[tx]];if(!tab)return;const night=isNight(),bb=W.biome[tx],wi=G.sw?G.sw('winter'):0;
+ // winter: only the common birds and owls stay, and few of them; no desert birds on cold winter nights
+ if(wi>.5&&(bb===1||bb===2||bb===7)){tab=tab.filter(e=>MOB[e[0]].kind==='small'||MOB[e[0]].owl);if(!tab.length||Math.random()<.6)return}
+ if(wi>.5&&bb===3&&night)return;let tot=0;const wt=e=>{const d=MOB[e[0]];return e[1]*(night?(d.owl?3:d.kind==='small'||d.kind==='jungle'?.25:.5):(d.owl?.3:1))};for(const e of tab)tot+=wt(e);
  let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=wt(e);if(r<=0){type=e[0];break}}const d=MOB[type];
  const gy=topAt(W,tx),n=d.kind==='small'||d.kind==='gull'?1+Math.floor(Math.random()*3):1;for(let k=0;k<n;k++){const y=(gy-8-Math.floor(Math.random()*8))*TS;if(W.get(tx,Math.floor(y/TS)))continue;const m=spawnMob(type,tx*TS+k*14,y);m.st='fly';m.home=gy;if(type==='macaw')m.v=MACAW[Math.floor(Math.random()*4)];if(d.kind==='prey')m.need=3+Math.floor(Math.random()*2)}}
 // ---------- fish ----------
@@ -341,12 +414,12 @@ export function depleteFish(x,amt){const k=Math.floor(x/TS/32);G.fishDep=G.fishD
 // wild fish only turn up in natural water: never in a little tank, or in water where your own fish live
 function wildWater(W,x,y){const tame=G.mobs.filter(m=>m.tame&&m.d.fish&&!m.dead&&Math.abs(m.x/TS-x)<80);const cap=tame.length?2500:40;
  const seen=new Set([y*W.w+x]),q=[[x,y]];while(q.length&&seen.size<cap){const[cx,cy]=q.pop();for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy,k=ny*W.w+nx;if(seen.has(k)||!isWater(W,nx,ny))continue;seen.add(k);q.push([nx,ny])}}
- if(seen.size<40)return false;// too small to be a pond: someone made this
+ if(seen.size<24)return false;// too small to be a pond: a bucket or two someone poured
  for(const m of tame)if(seen.has(Math.floor((m.y+m.h/2)/TS)*W.w+Math.floor((m.x+m.w/2)/TS)))return false;return true}
 function trySpawnFish(){const p=G.player,W=G.world;if(p.dead||W.obio)return;G.fishDep=G.fishDep||{};const pk=Math.floor(p.x/TS/32);for(const k in G.fishDep){if(Math.abs(k-pk)>1)G.fishDep[k]=Math.max(0,G.fishDep[k]-.012);if(!G.fishDep[k])delete G.fishDep[k]}
  if(G.mobs.filter(m=>m.d.fish&&!m.hooked).length>=10)return;
- for(let a=0;a<6;a++){const tx=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*70);if(tx<3||tx>=W.w-3)continue;if(Math.random()<(G.fishDep[Math.floor(tx/32)]||0))continue;if(p.inWater&&Math.abs(tx-p.x/TS)<12)continue;let y=W.skyH2[tx]-1;if(!isWater(W,tx,y))continue;let top=y;while(top>0&&isWater(W,tx,top-1))top--;if(y-top<1&&!(W.biome[tx]===3))continue;
-  if(Math.abs(top-W.surf[tx])>40)continue;if(!wildWater(W,tx,top))continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
+ for(let a=0;a<6;a++){const tx=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*70);if(tx<3||tx>=W.w-3)continue;if(Math.random()<(G.fishDep[Math.floor(tx/32)]||0))continue;if(p.inWater&&Math.abs(tx-p.x/TS)<12)continue;let y=W.skyH2[tx]-1;if(!isWater(W,tx,y))continue;let top=y;while(top>0&&isWater(W,tx,top-1))top--;
+  if(Math.abs(top-W.surf[tx])>40)continue;if(W.get(tx,top-1)===BID.ice)continue;if(!wildWater(W,tx,top))continue;const tab=FISHBY[W.biome[tx]];if(!tab)continue;let tot=0;for(const e of tab)tot+=e[1];let r=Math.random()*tot,type=tab[0][0];for(const e of tab){r-=e[1];if(r<=0){type=e[0];break}}
   const yy=top+1+Math.floor(Math.random()*Math.max(1,y-top));const big=type==='tuna'||type==='swordfish';const m=spawnMob(type,tx*TS+2,yy*TS+4);m.size=(big?.8:.7)+Math.random()*(big?.7:.7);m.hp=Math.round(m.hp*m.size);return}}
 // ---------- fish you keep: scooped in buckets, fed, and bred ----------
 // what each kind of fish will eat (and breed on): pond fish take seeds, berries, jerky or raw meat; sea fish only raw meat;
@@ -518,12 +591,12 @@ function gullThief(m,p,W,dist,mx,my,flyTo){
  if(Math.hypot(hx-mx,hy-my)<12){const k=s.k;if(G._tgt){if(G.net&&G.net.send)G.net.send({t:'snatch',k},G._tgt)}else{s.n--;if(!s.n)p.inv[p.sel]=null;msg(`A seagull snatched your ${IT[k].n.toLowerCase()}!`,'#ffd070')}
   m.loot=k;m.st='flee';m.stT=240;m.cd=900;m.wp=[mx+(mx>p.x?1:-1)*220,m.y-160];callAt('chirp',mx,my)}
  return true}
-function seedPeck(m,W,mx,my,flyTo){if(m.cd>0&&!m.seed)return false;
- if(m.t%30===0&&!m.seed){let best=16*TS;for(const d of G.drops){if(!IT[d.k]||IT[d.k].type!=='seed')continue;const dd=Math.hypot(d.x-mx,d.y-my);if(dd<best){best=dd;m.seed=d}}}
+function seedPeck(m,W,mx,my,flyTo,want){if(m.cd>0&&!m.seed)return false;want=want||(k=>IT[k]&&IT[k].type==='seed');
+ if(m.t%30===0&&!m.seed){let best=16*TS;for(const d of G.drops){if(!want(d.k))continue;if(isWater(W,Math.floor((d.x+4)/TS),Math.floor((d.y+4)/TS)))continue;const dd=Math.hypot(d.x-mx,d.y-my);if(dd<best){best=dd;m.seed=d}}}
  const d=m.seed;if(!d)return false;if(!G.drops.includes(d)){m.seed=null;return false}
  if(Math.abs(d.x+4-mx)>10||Math.abs(d.y-(m.y+m.h))>10){flyTo(d.x+4,d.y-4,m.d.spd,.1);moveEnt(m,false);return true}
  // landed beside it: hop and peck until it's gone
- m.vy=Math.min(m.vy+.3,5);m.vx*=.6;m.st='perch';moveEnt(m,true);if(m.t%26===0){m.peck=14;if(m.t%78===0){d.n--;if(d.n<=0){G.drops.splice(G.drops.indexOf(d),1);m.seed=null;m.cd=300}}if(Math.random()<.3)callAt('tweet',mx,my)}
+ m.vy=Math.min(m.vy+.3,5);m.vx*=.6;m.st='perch';moveEnt(m,true);if(m.t%26===0){m.peck=14;if(m.t%78===0){d.n--;if(d.n<=0){G.drops.splice(G.drops.indexOf(d),1);m.seed=null;m.cd=300}}if(Math.random()<.3&&m.d.kind==='small')callAt('tweet',mx,my)}
  return true}
 function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.love--;if(m.t%20===0)G.parts.push({x:mx,y:m.y-4,vx:0,vy:-.5,c:'#ff6a8a',life:30,g:0})}if(m.breedCD>0)m.breedCD--;if(m.baby>0)m.baby--;
  const tx0=Math.floor(mx/TS),ground=(topAt(W,tx0)||W.h)*TS;if(m.peck>0)m.peck--;
@@ -537,7 +610,15 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
   if(tgt){flyTo(tgt.x+tgt.w/2,m.cd>0?tgt.y-44:tgt.y+tgt.h/2,d.spd*1.6,.12);if(m.cd<=0&&Math.abs(tgt.x+tgt.w/2-mx)<14&&Math.abs(tgt.y+tgt.h/2-my)<16){hurtMob(tgt,d.dmg,m.face*3,m);m.cd=50;sfx('screech');m.vy=-3}}
   else if(m.sit){m.vy=Math.min(m.vy+.3,6);m.vx*=.8}
   else if(dist>40*TS){m.x=p.x;m.y=p.y-20;m.vx=m.vy=0}
-  else{const hx=p.x+p.w/2-p.face*12,hy=p.y-10+Math.sin(m.t*.08)*3;if(Math.hypot(hx-mx,hy-my)>10)flyTo(hx,hy,d.spd*(dist>8*TS?1.6:1),.1);else{m.vx*=.7;m.vy*=.7;m.face=p.face}}
+  else{// on foot beside you: it walks after you when you move, flies to catch up when you get too far ahead
+   // (or climb or drop out of reach), then lands again and waits until you set off
+   const feetDy=Math.abs(p.y+p.h-(m.y+m.h)),gx=p.x+p.w/2-p.face*18,wet=isWater(W,tx0,Math.floor((m.y+m.h+2)/TS))||isWater(W,tx0,Math.floor((m.y+m.h/2)/TS));
+   if(!m.tf&&(dist>8*TS||feetDy>3*TS||wet||p.inWater))m.tf=1;
+   if(m.tf){const hy=p.inWater?p.y-24:p.y+p.h-m.h-6;flyTo(gx,hy,d.spd*(dist>10*TS?1.7:1.2),.1);if(!p.inWater&&!p.fly&&Math.abs(gx-mx)<20&&Math.abs(hy-my)<14&&feetDy<2*TS&&p.ground)m.tf=0;moveEnt(m,false);return}
+   m.vy=Math.min(m.vy+.3,6);const dx=gx-mx,moving=Math.abs(p.vx)>.2;
+   if(Math.abs(dx)>14&&(moving||Math.abs(dx)>1.5*TS)){m.vx+=(Math.sign(dx)*Math.min(1.7,d.spd)-m.vx)*.3;m.face=Math.sign(dx);if(m.hitWall&&m.ground)m.vy=-3.5;if(m.ground&&m.t%14===0)m.vy=-1.2}
+   else{m.vx*=.6;if(Math.abs(m.vx)<.1)m.face=Math.sign(p.x+p.w/2-mx)||m.face}
+   moveEnt(m,true);return}
   moveEnt(m,false);return}
  // wild
  // owls are night birds: by day they sit still, and only flutter off if you come right up to them
@@ -565,6 +646,10 @@ function birdAI(m,p,W,dist,dir,px,py,mx,my){const d=m.d,K=d.kind;if(m.love>0){m.
   if(m.t%20===0){let best=14*TS;for(const f of G.drops)if(FRUIT.has(f.k)){const dd=Math.hypot(f.x-mx,f.y-my);if(dd<best){best=dd;m.food=f;m.st='eat'}}}}
  // small birds come down to peck at seeds you've dropped, even right by your feet
  if(K==='small'&&seedPeck(m,W,mx,my,flyTo))return;
+ // vultures come down to pick at meat and rotten flesh left lying on the ground
+ if(K==='scav'&&seedPeck(m,W,mx,my,flyTo,k=>k==='flesh'||RAWMEAT.has(k)))return;
+ // no bird settles on water: one that finds itself over it takes off again
+ if((m.st==='perch'||m.st==='walk')&&(isWater(W,tx0,Math.floor((m.y+m.h+2)/TS))||isWater(W,tx0,Math.floor((m.y+m.h/2)/TS)))){m.st='fly';m.wp=null;m.vy=-2.5}
  // small birds flee and land; scavengers and raptors circle overhead
  if(K==='small'&&dist<5*TS){flyTo(mx-dir*80,m.y-60,d.spd*1.6,.15);m.st='fly'}
  else if(m.st==='perch'){m.vy=Math.min(m.vy+.3,5);m.vx*=.7;if(m.ground&&m.t%50===0&&Math.random()<.4){m.vy=-2;m.vx=(Math.random()-.5)*2}if(m.t%300===0&&Math.random()<.5)m.st='fly';if(Math.random()<.004)sfx('chirp')}
@@ -585,7 +670,7 @@ export function jarRelease(p,mw){const s=p.inv[p.sel];const b=s&&IT[s.k]&&B[IT[s
   if(!spot){msg('Release the fish into water','#ccc');return true}const o={type:'small_fry',x:spot[0]*TS+4,y:spot[1]*TS+6,v:s.v||0,size:s.size||.8,owner:G.net&&G.net.client?(G.net.myName||'friend'):'host'};if(G.net&&G.net.client)G.net.send(Object.assign({t:'fishput'},o));else putFish(o)}
  else{const f=spawnMob('fairy',p.x+p.face*14,p.y-6);f.var=['blue','green','yellow','pink'].indexOf(s.k.replace('fairy_jar_',''));f.vy=-1}
  use1(p,s);const left=addItem(p,'jar',1);if(left)dropItem(p.x+6,p.y+10,'jar',left);sfx('chirp');msg('Released!','#9fe0ff');return true}
-export function interactMob(p,mw){const s=p.inv[p.sel];if(goatClick(p,mw,s))return true;for(const m of G.mobs){if(m.dead||!m.tame)continue;if(mw.x<m.x-6||mw.x>m.x+m.w+6||mw.y<m.y-8||mw.y>m.y+m.h+6)continue;if(Math.hypot(m.x-p.x,m.y-p.y)>7*TS)continue;
+export function interactMob(p,mw){const s=p.inv[p.sel];if(goatClick(p,mw,s))return true;for(const m of G.mobs){if(m.dead||!m.tame||m.d.fish)continue;if(mw.x<m.x-6||mw.x>m.x+m.w+6||mw.y<m.y-8||mw.y>m.y+m.h+6)continue;if(Math.hypot(m.x-p.x,m.y-p.y)>7*TS)continue;
   if(s&&petFood(m,s.k)&&feedPet(p,m,s))return true;
   if(m.d.bird&&s&&((m.d.kind==='jungle'&&FRUIT.has(s.k))||(m.d.kind==='prey'&&rawFor(m.d).has(s.k)))){if(m.love>0)continue;if(m.baby>0){msg('Too young to breed','#ccc');return true}if(m.breedCD>0){msg('It needs a rest before breeding again','#ccc');return true}s.n--;if(!s.n)p.inv[p.sel]=null;m.love=1800;sfx('eat');msg(`The ${m.d.n.toLowerCase()} is in love`,'#ff9ab0');return true}
   if(m.d.bird){m.sit=!m.sit;msg(m.sit?`Your ${m.d.n.toLowerCase()} perches and waits`:`Your ${m.d.n.toLowerCase()} follows you`,'#ffd8a0');return true}
@@ -630,7 +715,7 @@ export function spawnMob(type,x,y){const d=MOB[type];const m={male:(type==='goat
  G.mobs.push(m);return m}
 // meat from a creature the fire killed comes out cooked
 function cookedOf(k){for(const c of['cooked_'+k,'cooked_'+k.replace(/^raw_/,''),'cooked_'+k.replace(/_meat$/,'')])if(IT[c]&&IT[c].type==='food')return c;return k}
-export function hurtMob(m,dmg,kb,src){if(m.asleep)wakeBat(m,true);m.seenT=G.tick;if(m.dead||(m.tame&&src!=='mob')||m.ghost)return;if(m.d.invuln){m.flash=4;return}
+export function hurtMob(m,dmg,kb,src){if(m.asleep)wakeBat(m,true);m.seenT=G.tick;if(m.dead||(m.tame&&src!=='mob')||m.ghost)return;if(m.d.heart){if(G.heartHurt)G.heartHurt(m,dmg,kb,src);return}if(m.d.invuln){m.flash=4;return}
  if(src&&src.d){m.foe=src;m.foeT=G.tick+600}else if(src!=='mob')m.foe=null;if(G.net&&G.net.client&&m.netX!=null){G.net.send({t:'hit',id:m.nid,dmg,kb});m.flash=8;sfx('hit');return}if(m.type==='sentinel')m.provoked=1;if(m.d.fish&&!m.d.dmg&&!m.landed&&!m.hooked){if(!m.flee){m.flee=1;m.fade=1;depleteFish(m.x,.25)}return}const d=Math.max(1,Math.round(dmg-(m.d.def||0)*.5));m.hp-=d;m.flash=8;m.vx+=kb;m.vy=Math.min(m.vy,-2.5);m.aggro=true;if(m.type==='deer'&&m.male)m.pursue=(m.pursue||0)+120;if(m.type==='buffalo'){for(const o of G.mobs)if(o.type==='buffalo'&&Math.hypot(o.x-m.x,o.y-m.y)<12*TS){o.angry=900;if(o.st!=='charge')o.st='stomp',o.stT=40}}
  addText(m.x+m.w/2,m.y-4,''+d,'#fff');sfx('hit');for(let i=0;i<4;i++)part(m.x+m.w/2,m.y+m.h/2,m.d.col||'#a22',3);
  if(m.type==='goat'){if(m.male){if(m.st==='graze'||m.st==='rest'){m.st='stomp';m.stT=30}}else m.fear=360}
@@ -739,12 +824,14 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
    moveEnt(m,true)}
   else if(ai==='buffalo'){m.vy=Math.min(m.vy+.4,10);m.st=m.st||'graze';if(m.st!=='graze')m.eat=0;if(m.angry>0)m.angry--;
    const wander=sp=>{if(m.t%200===0||m.wd===undefined)m.wd=[-1,0,0,0,1][Math.floor(Math.random()*5)];const tgt=m.shelter!=null?m.shelter*.8:(m.wd||0)*sp;m.vx+=(tgt-m.vx)*.08;if(Math.abs(m.vx)>.1)m.face=Math.sign(m.vx);if(m.hitWall&&m.ground)m.vy=-6.5};
-   if(m.st==='graze'){if(m.t%260<90){m.vx*=.85;m.eat=1}else{m.eat=0;wander(.4)}if(m.t%400===0&&Math.random()<.4)sfx('moo');if(m.angry>0&&!p.dead&&dist<14*TS){m.st='stomp';m.stT=50}}
+   if(m.st==='graze'){if(m.t%260<90){m.vx*=.85;m.eat=1}else{m.eat=0;wander(.4)}if(m.t%400===0&&Math.random()<.4)sfx('moo');if(m.angry>0&&!p.dead&&dist<14*TS&&Math.abs(p.y+p.h-(m.y+m.h))<3*TS){m.st='stomp';m.stT=50}}
    else if(m.st==='stomp'){m.eat=0;m.vx*=.5;m.face=dir;if(m.stT%12===0){sfx('stomp');for(let i=0;i<5;i++)part(mx+m.face*14,m.y+m.h,'#8a7656',2,18)}if(--m.stT<=0){m.st='charge';m.stT=90;m.face=dir}}
    else if(m.st==='charge'){m.vx+=(m.face*3.8-m.vx)*.25;if(m.hitWall&&m.ground)m.vy=-6.5;if(G.tick%3===0)part(mx-m.face*14,m.y+m.h,'#8a7656',2,14);
+    // a charge that's going nowhere (a ledge, a gap, you out of reach above or below) peters out, and its temper cools
+    m.stall=Math.abs(m.x-(m.lastX??m.x))<.6?(m.stall||0)+1:0;m.lastX=m.x;if(m.stall>25||(Math.abs(p.y+p.h-(m.y+m.h))>3*TS&&m.stT<60)){m.st='rest';m.stT=140;m.stall=0;m.angry=Math.max(0,m.angry-450);m.vx=0}
     if(!p.dead&&m.x<p.x+p.w&&m.x+m.w>p.x&&m.y<p.y+p.h&&m.y+m.h>p.y){const hit=p.inv0<=0;hurtPlayer(m.d.dmg,m);if(hit){p.vx=m.face*7.5;p.vy=-5}m.st='rest';m.stT=120;m.vx=-m.face*1.2}
     if(--m.stT<=0){m.st='rest';m.stT=100}}
-   else{wander(.25);if(--m.stT<=0)m.st=m.angry>0?'stomp':'graze',m.stT=50}
+   else{wander(.25);if(--m.stT<=0)m.st=m.angry>0&&!p.dead&&Math.abs(p.y+p.h-(m.y+m.h))<3*TS?'stomp':'graze',m.stT=50}
    moveEnt(m,true)}
   else if(ai==='gator'){m.vy=Math.min(m.vy+(inW?.12:.4),inW?1.5:10);if(m.biteT>0)m.biteT--;
    if(m.st==='leave'){m.vx+=(m.face*.7-m.vx)*.1;if(--m.stT<=0)m.st=null}
@@ -797,23 +884,24 @@ export function updateMobs(){const W=G.world,P0=G.player;let p=P0;G.pStill=(Math
 // ---------- projectiles ----------
 export function updateProj(){const W=G.world,p=G.player;
  for(let i=G.proj.length-1;i>=0;i--){if(G.proj[i].net){const q=G.proj[i];q.x+=q.vx||0;q.y+=q.vy||0;continue}if(G.proj[i].t==='boomerang'){const q=G.proj[i];q.spin+=.5;if(q.out>0){q.out--;if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))])q.out=0}else{const tx=p.x+p.w/2,ty=p.y+16,dx=tx-q.x,dy=ty-q.y,l=Math.hypot(dx,dy)||1;q.vx+=(dx/l*8.5-q.vx)*.18;q.vy+=(dy/l*8.5-q.vy)*.18;if(l<14||p.dead){G.proj.splice(i,1);continue}}q.x+=q.vx;q.y+=q.vy;if(G.tick%6===0)sfx('reel');
-   for(const m of G.mobs){if(m.dead||m.tame||q.hit.has(m))continue;if(q.x>m.x-4&&q.x<m.x+m.w+4&&q.y>m.y-4&&q.y<m.y+m.h+4){q.hit.add(m);hurtMob(m,q.dmg,Math.sign(q.vx)*3)}}if(--q.life<=0)G.proj.splice(i,1);continue}const q=G.proj[i];q.vy+=q.g||0;
+   // it can strike the same creature once on the way out and once more on the way back
+   const HS=q.out>0?q.hit:(q.hit2||(q.hit2=new Set()));for(const m of G.mobs){if(m.dead||m.tame||HS.has(m))continue;if(q.x>m.x-4&&q.x<m.x+m.w+4&&q.y>m.y-4&&q.y<m.y+m.h+4){HS.add(m);hurtMob(m,q.dmg,Math.sign(q.vx)*3)}}if(--q.life<=0)G.proj.splice(i,1);continue}const q=G.proj[i];q.vy+=q.g||0;
   if(q.t==='ball'){q.life--;if(q.life<=0&&!q.drop){q.drop=1;q.life=300}if(q.drop){q.vy+=.3;q.vx*=.985}let rm=q.life<=0;const sp=Math.hypot(q.vx,q.vy),n=Math.max(1,Math.ceil(sp/6));
    for(let k=0;k<n&&!rm;k++){q.x+=q.vx/n;q.y+=q.vy/n;const tx=Math.floor(q.x/TS),ty=Math.floor(q.y/TS),id=W.get(tx,ty);
     if(SOLID[id]){rm=true;for(let j=0;j<3;j++)part(q.x-q.vx/n,q.y-q.vy/n,texCol(id),2.5,14);break}
     for(const m of G.mobs){if(m.dead||!(q.x>m.x-1&&q.x<m.x+m.w+1&&q.y>m.y&&q.y<m.y+m.h))continue;const it=IT[q.gun];let d=q.dmg;
      // a matchlock round punches through: full damage to the first two it hits, 55% to a third, where it stops
-     if(it.pierce){q.hitSet=q.hitSet||new Set();if(q.hitSet.has(m))continue;q.hitSet.add(m);const nth=q.hitSet.size;if(it.ranged){const dist=Math.hypot(q.x-q.x0,q.y-q.y0);d*=.75+.75*Math.min(1,dist/(28*TS))}if(nth>it.pierce)d*=.55;hurtMob(m,d,Math.sign(q.vx)*3.5);for(let j=0;j<4;j++)part(q.x,q.y,'#ffd070',2,10);if(nth>it.pierce){rm=true;break}continue}
+     if(it.pierce){q.hitSet=q.hitSet||new Set();if(q.hitSet.has(m))continue;q.hitSet.add(m);const nth=q.hitSet.size;if(it.ranged){const dist=Math.hypot(q.x-q.x0,q.y-q.y0);d*=.75+.75*Math.min(1,dist/(28*TS))}if(nth>it.pierce)d*=.55;G.hitKind='shot';hurtMob(m,d,Math.sign(q.vx)*3.5);G.hitKind=null;for(let j=0;j<4;j++)part(q.x,q.y,'#ffd070',2,10);if(nth>it.pierce){rm=true;break}continue}
      if(it.ranged){const dist=Math.hypot(q.x-q.x0,q.y-q.y0);d*=.75+.75*Math.min(1,dist/(28*TS))}
-     hurtMob(m,d,Math.sign(q.vx)*(q.pel>1?1.6:3.5));
-     if(q.pel>1){let h=G.shotHits.get(q.shot);if(!h){h=new Map();G.shotHits.set(q.shot,h);if(G.shotHits.size>40)G.shotHits.delete(G.shotHits.keys().next().value)}const c=(h.get(m)||0)+1;h.set(m,c);if(c===q.pel&&!m.dead){hurtMob(m,q.dmg*q.pel*it.bonus,Math.sign(q.vx)*4);addText(m.x+m.w/2,m.y-12,'POINT BLANK','#ffd040')}}
+     G.hitKind='shot';hurtMob(m,d,Math.sign(q.vx)*(q.pel>1?1.6:3.5));G.hitKind=null;
+     if(q.pel>1){let h=G.shotHits.get(q.shot);if(!h){h=new Map();G.shotHits.set(q.shot,h);if(G.shotHits.size>40)G.shotHits.delete(G.shotHits.keys().next().value)}const c=(h.get(m)||0)+1;h.set(m,c);if(c===q.pel&&!m.dead){G.hitKind='shot';hurtMob(m,q.dmg*q.pel*it.bonus,Math.sign(q.vx)*4);G.hitKind=null;addText(m.x+m.w/2,m.y-12,'POINT BLANK','#ffd040')}}
      rm=true;break}}
    if(rm)G.proj.splice(i,1);continue}
   q.x+=q.vx;q.y+=q.vy;q.life--;let rm=q.life<=0;
-  if(q.t==='molotov'){q.spin+=.3;let hit=SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]||isWater(W,Math.floor(q.x/TS),Math.floor(q.y/TS))||rm;for(const m of G.mobs)if(!m.dead&&!m.tame&&q.x>m.x-2&&q.x<m.x+m.w+2&&q.y>m.y-2&&q.y<m.y+m.h+2){hit=true;break}if(G.tick%3===0)part(q.x,q.y-5,'#ffb040',1,10);if(hit){if(G.ugIgnite)G.ugIgnite(q.x-q.vx,q.y-q.vy);sfx('break');rm=true}}
-  else if(q.t==='bomb'||q.t==='minibomb'){if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){q.x-=q.vx;q.y-=q.vy;q.vx*=-.35;q.vy*=-.35}if(--q.fuse<=0){if(q.t==='bomb')explode(q.x,q.y,3.6);else explode(q.x,q.y,2.3,true);rm=true}if(G.tick%4===0)part(q.x,q.y-4,'#ffcc40',1,10)}
+  if(q.t==='molotov'){q.spin+=.3;let hit=SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]||isWater(W,Math.floor(q.x/TS),Math.floor(q.y/TS))||rm;for(const m of G.mobs)if(!m.dead&&!m.tame&&q.x>m.x-2&&q.x<m.x+m.w+2&&q.y>m.y-2&&q.y<m.y+m.h+2){hit=true;if(m.d.heart&&G.heartFire)G.heartFire(m);break}if(G.tick%3===0)part(q.x,q.y-5,'#ffb040',1,10);if(hit){if(G.ugIgnite)G.ugIgnite(q.x-q.vx,q.y-q.vy);sfx('break');rm=true}}
+  else if(q.t==='bomb'||q.t==='minibomb'){if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){q.x-=q.vx;q.y-=q.vy;const hx=SOLID[W.get(Math.floor((q.x+q.vx)/TS),Math.floor(q.y/TS))],hy=SOLID[W.get(Math.floor(q.x/TS),Math.floor((q.y+q.vy)/TS))];if(hx)q.vx*=-.35;if(hy){q.vy*=-.35;q.vx*=.7}if(!hx&&!hy){q.vx*=-.35;q.vy*=-.35}}if(--q.fuse<=0){if(q.t==='bomb')explode(q.x,q.y,3.6);else explode(q.x,q.y,2.3,true);rm=true}if(G.tick%4===0)part(q.x,q.y-4,'#ffcc40',1,10)}
   else{if(SOLID[W.get(Math.floor(q.x/TS),Math.floor(q.y/TS))]){rm=true;if(q.t==='arrow'&&Math.random()<.4)dropItem(q.x-q.vx,q.y-q.vy,'flint_arrow',1)}
-   if(q.friendly){for(const m of G.mobs){if(!m.dead&&q.x>m.x&&q.x<m.x+m.w&&q.y>m.y&&q.y<m.y+m.h){hurtMob(m,q.dmg,Math.sign(q.vx)*3);rm=true;break}}}
+   if(q.friendly){for(const m of G.mobs){if(!m.dead&&q.x>m.x&&q.x<m.x+m.w&&q.y>m.y&&q.y<m.y+m.h){G.hitKind='shot';hurtMob(m,q.dmg,Math.sign(q.vx)*3);G.hitKind=null;rm=true;break}}}
    else if(!p.dead&&q.x>p.x&&q.x<p.x+p.w&&q.y>p.y&&q.y<p.y+p.h){if(!(q.t==='fireball'&&p.fx&&p.fx.fireres>0))hurtPlayer(q.dmg,q);rm=true}else if(G.netProjHit&&G.netProjHit(q))rm=true
    if(q.t==='fireball'&&G.tick%2===0)part(q.x,q.y,'#ff8a2a',1,12);if(q.t==='skybolt'&&G.tick%2===0)part(q.x,q.y,'#7ae8ff',1,12)}
   if(rm)G.proj.splice(i,1)}}
@@ -821,8 +909,9 @@ export function explode(x,y,r,mini){const W=G.world;const cx=Math.floor(x/TS),cy
  for(let dy=-Math.ceil(r);dy<=Math.ceil(r);dy++)for(let dx=-Math.ceil(r);dx<=Math.ceil(r);dx++){if(dx*dx+dy*dy>r*r)continue;const tx=cx+dx,ty=cy+dy,id=W.get(tx,ty);if(!id)continue;const b=B[id];if(b.p>(mini?5:6)||b.chest)continue;
   if(mini){const edge=Math.sqrt(dx*dx+dy*dy)/r;if(Math.random()>1/(1+b.h*1.6)*(1.15-edge*.5))continue;breakBlock(tx,ty,false);continue}
   if(Math.random()<.6)breakBlock(tx,ty,false);else{W.set(tx,ty,0)}}
+ if(W.pwalls&&W.pwalls.size)for(let dy=-Math.ceil(r);dy<=Math.ceil(r);dy++)for(let dx=-Math.ceil(r);dx<=Math.ceil(r);dx++){if(dx*dx+dy*dy>r*r)continue;const tx=cx+dx,ty=cy+dy,i=ty*W.w+tx;if(!W.pwalls.has(i))continue;const wl=W.wall(tx,ty);W.pwalls.delete(i);if(!wl)continue;W.setWall(tx,ty,0);if(Math.random()<.5&&WL[wl])dropItem(tx*TS+8,ty*TS+8,WL[wl].k,1)}
  for(let i=0;i<40;i++)part(x,y,['#ffcc40','#ff7a2a','#555','#888'][i%4],7,40);
- const mdmg=mini?48:80,pdmg=mini?30:50;for(const m of G.mobs){const d=Math.hypot(m.x+m.w/2-x,m.y+m.h/2-y);if(d<r*TS*1.4)hurtMob(m,mdmg*(1-d/(r*TS*1.6)),Math.sign(m.x-x)*6)}
+ const mdmg=mini?48:80,pdmg=mini?30:50;for(const m of G.mobs){const d=Math.hypot(m.x+m.w/2-x,m.y+m.h/2-y);if(d>=r*TS*1.4)continue;if(m.d.fish&&!m.tame){m.hp=0;m.dead=1;continue}G.hitKind='blast';hurtMob(m,mdmg*(1-d/(r*TS*1.6)),Math.sign(m.x-x)*6);G.hitKind=null}
  const p=G.player,d=Math.hypot(p.x+6-x,p.y+20-y);if(d<r*TS*1.3)hurtPlayer(pdmg*(1-d/(r*TS*1.5)),{x,y});G.shake=mini?9:14;
  for(let i=0;i<(mini?10:18);i++)G.parts.push({x:x+(Math.random()-.5)*r*TS,y:y+(Math.random()-.5)*r*TS,vx:(Math.random()-.5)*.8,vy:-.3-Math.random()*.6,c:'#8a8680',life:70+Math.random()*60,max:130,smoke:1,s:4+Math.random()*5,g:-.003})}
 
@@ -870,7 +959,10 @@ function seekShelter(m){if(!G.wx||G.wx.type<2||G.wx.p<.35)return null;const W=G.
 // a short plant with room above grows into its full two-block form
 const GROW2={prairie_tallgrass:['prairie_tallgrass_low','prairie_tallgrass_top'],tall_grass:['tall_grass_low','tall_grass_top'],fern:['fern_low','fern_top'],cattail:['cattail_low','cattail_top']};
 export function regrowPlants(){const W=G.world,p=G.player;for(let k=0;k<12;k++){const x=Math.floor(p.x/TS)+Math.floor((Math.random()-.5)*140);if(x<3||x>W.w-4)continue;const y=W.skyH2[x];if(y<=W.skyZ||y>=W.h)continue;
-  const top=W.get(x,y),b=W.biome[x];if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}{const pl=B[W.get(x,y-1)];if(pl&&GROW2[pl.k]&&!W.get(x,y-2)&&!W.liq(x,y-2)&&Math.random()<.5){const[lo,hi]=GROW2[pl.k];W.set(x,y-1,BID[lo]);W.set(x,y-2,BID[hi]);continue}}
+  const top=W.get(x,y),b=W.biome[x];
+  // nothing grows back under the winter snow, and fall growth is thin
+  if(G.sw&&(b===1||b===2||b===7||b===4)){if(G.sw('winter')>.5)continue;if(Math.random()<.6*G.sw('fall'))continue}
+  if(b===3&&top===BID.sand&&!W.get(x,y-1)&&!W.liq(x,y-1)){if(Math.random()<.25)W.set(x,y-1,Math.random()<.5?BID.prickly_pear_plant:BID.aloe_plant);continue}{const pl=B[W.get(x,y-1)];if(pl&&GROW2[pl.k]&&!W.get(x,y-2)&&!W.liq(x,y-2)&&Math.random()<.5){const[lo,hi]=GROW2[pl.k];W.set(x,y-1,BID[lo]);W.set(x,y-2,BID[hi]);continue}}
   if(top===BID.prairie_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,Math.random()<.85?BID.prairie_tallgrass:[BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*2)]);continue}if(top===BID.swamp_grass&&!W.get(x,y-1)&&!W.liq(x,y-1)){W.set(x,y-1,(W.liq(x-1,y)||W.liq(x+1,y))?BID.cattail:BID.swamp_tallgrass);continue}if(top!==BID.grass||W.get(x,y-1)||W.liq(x,y-1))continue;const v=Math.random();W.set(x,y-1,v<.62?BID.tall_grass:v<.74?BID.wild_onion:v<.86?BID.wild_carrot:[BID.flower_red,BID.flower_yellow,BID.flower_blue][Math.floor(Math.random()*3)])}}
 export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.dead)return;
  // creature limits count only what is around this player, so a second player in co-op gets their own share
@@ -890,8 +982,14 @@ export function trySpawn(viewTilesW,viewTilesH){const p=G.player,W=G.world;if(p.
  else if(zone==='surface'){}
  else if(zone==='sky')table=[['sentinel',3],['fairy',4]];else if(zone==='cave')table=[['bat',3],['slime',2],[b===4||b===6?'frostbitten':b===3?'stranded':'zombie',1.2]];else if(zone==='slate')table=[['skeleton',4],['bat',3],['spider',1]];
  else if(zone==='basalt')table=[['spider',4],['skeleton',2],['bat',2]];else if(zone==='abyss')table=[['wraith',3],['spider',2]];else table=[['imp',4],['lava_slime',3]];
+ // winter: of the wildlife in the temperate lands only foxes and rabbits are about, and rarely; on winter nights the
+ // desert's creatures stay hidden
+ const wintry=zone==='surface'&&G.sw&&G.sw('winter')>.5&&(b===1||b===2||b===7);
+ if(wintry){table=table.filter(e=>!(MOB[e[0]].animal||MOB[e[0]].passive)||e[0]==='rabbit'||e[0]==='red_fox');if(!table.length)return}
+ if(zone==='surface'&&b===3&&isNight()&&G.sw&&G.sw('winter')>.5){table=table.filter(e=>e[0]!=='scorpion');if(!table.length)return}
  if(zone!=='surface'&&zone!=='sky'&&ty0-W.surf[clamp(tx,0,W.w-1)]>=300&&!G.mobs.some(m=>m.type==='missing'))table=table.concat([['missing',.7]]);
  let tot=0;for(const e of table)tot+=e[1];let rr=Math.random()*tot,type=table[0][0];for(const e of table){rr-=e[1];if(rr<=0){type=e[0];break}}
+ if(wintry&&(type==='rabbit'||type==='red_fox')&&Math.random()<.65)return;
  // green slimes are a nuisance: fewer of them, and fewer still in a young world
  if(type==='slime'&&Math.random()<(W.age<60*60*40?.7:.45))return;
  const d=MOB[type];if(!d.passive&&hostile>=cap)return;if(d.passive&&G.mobs.filter(m=>m.d.passive&&!m.tame&&!m.d.bird&&near(m)).length>=4)return;
