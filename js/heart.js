@@ -15,15 +15,20 @@ const NEED=4;
 const UGLIFE=new Set(['nibbler','longeye','striker','lantern_fly','ammonite','glow_moth','trap_jaw','seeker','enforcer']);
 // the same colours as the halls above: forest orange, plains, jungle, swamp, and the frozen halls under tundra and mountains
 const FLOF={1:5,2:0,4:3,5:1,6:3,7:2};
+const V=(k,fl)=>BID[k+'_'+UGFLAV[fl].k]||BID[k];
+const BR=fl=>BID['barrier_roots_'+UGFLAV[fl].k]||BID.barrier_roots;
+let ROOTS=null;const isRoots=id=>{if(!ROOTS)ROOTS=new Set(B.filter(b=>b.k==='barrier_roots'||b.base==='barrier_roots').map(b=>b.id));return ROOTS.has(id)};
 const players=()=>[G.player,...(G.remotes||[])].filter(q=>q&&!q.dead);
 const halls=W=>(W.under||[]).filter(U=>!U.lair);
 const hurtQ=(q,d,m)=>{const prev=G._tgt;G._tgt=q===G.player?null:q;hurtPlayer(d,m);G._tgt=prev};
 
 // ---------------- the barrier tunnel ----------------
-function carveBarrier(W){const yc=W.layers.slate,R=BID.barrier_roots,mw=WID.moss_wall||WID.stone_wall,ST=BID.stone,MO=BID.moss_block;
+function carveBarrier(W){const yc=W.layers.slate,ST=BID.stone;
  let s=0;for(const ch of String(W.seed||'pixlz'))s=(s*31+ch.charCodeAt(0))%233280;const r=()=>(s=(s*9301+49297)%233280)/233280;
  let nextP=20+Math.floor(r()*40),pillar=0,pw=0;
  for(let x=0;x<W.w;x++){const roof=yc-6-Math.round(1.6*Math.sin(x*.045)+1.2*Math.sin(x*.13+2)+.8*Math.sin(x*.31));
+  // each stretch takes after the Undergrowth of the land above it: its walls, moss, roots and glow
+  const fl=FLOF[W.biome[x]]||0,R=BR(fl),mw=WID[UGFLAV[fl].wall]||WID.moss_wall||WID.stone_wall,MO=V('moss_block',fl);
   for(let y=roof;y<=yc;y++){const i=y*W.w+x;W.fg[i]=0;W.lq[i]=0;W.bg[i]=mw}
   for(let y=yc+1;y<=yc+3;y++){const i=y*W.w+x;W.fg[i]=R;W.lq[i]=0}
   // keep pools above from pouring straight in
@@ -32,9 +37,14 @@ function carveBarrier(W){const yc=W.layers.slate,R=BID.barrier_roots,mw=WID.moss
   if(!pillar&&x>=nextP&&x<W.w-4){pw=2+(r()<.4?1:0);pillar=pw;nextP=x+pw+25+Math.floor(r()*50)}
   if(pillar){const edge=pillar===pw||pillar===1;for(let y=roof;y<=yc;y++)W.fg[y*W.w+x]=edge?MO:ST;pillar--;continue}
   // roots, bulbs and vines hang from the roof; spore puffs and embers glow on the root floor
-  if(SOLID[W.fg[(roof-1)*W.w+x]]){const v=r();const id=v<.2?BID.hanging_roots:v<.26?BID.root_bulb:v<.36?BID.vine:0;if(id)W.fg[roof*W.w+x]=id}
-  const f=r();if(f<.07)W.fg[yc*W.w+x]=BID.spore_puff;else if(f<.11)W.fg[yc*W.w+x]=BID.ember_bloom}
- W.ugb={y:yc,dead:0,dying:0,k:0,x0:0};resetChunks()}
+  if(SOLID[W.fg[(roof-1)*W.w+x]]){const v=r();const id=v<.2?V('hanging_roots',fl):v<.26?V('root_bulb',fl):v<.36?V('vine',fl):0;if(id)W.fg[roof*W.w+x]=id}
+  const f=r();if(f<.07)W.fg[yc*W.w+x]=V('spore_puff',fl);else if(f<.11)W.fg[yc*W.w+x]=V('ember_bloom',fl)}
+ W.ugb={y:yc,dead:0,dying:0,k:0,x0:0,th:1};resetChunks()}
+// barriers dug before they took on the colours above: re-dress them
+function rethemeBarrier(W){const b=W.ugb,yc=b.y,MW=WID.moss_wall;
+ for(let x=0;x<W.w;x++){const fl=FLOF[W.biome[x]]||0;if(!fl)continue;const wall=WID[UGFLAV[fl].wall]||MW;
+  for(let y=yc-12;y<=yc+4;y++){const i=y*W.w+x,id=W.fg[i];if(isRoots(id))W.fg[i]=BR(fl);else if(id&&WITHER[id]){const base=B[id].base||B[id].k;if(['moss_block','hanging_roots','root_bulb','vine','spore_puff','ember_bloom'].includes(base))W.fg[i]=V(base,fl)}if(W.bg[i]===MW)W.bg[i]=wall}}
+ b.th=1;resetChunks()}
 const inBand=(W,ty)=>W.ugb&&ty>=W.ugb.y-10&&ty<=W.ugb.y+4;
 
 // ---------------- spawning the Heart's defenders ----------------
@@ -53,17 +63,22 @@ function placeHeart(W,U){const hw=Math.max(6,Math.floor((U.x1-U.x0)*.3));let bes
  for(let x=U.cx-hw;x<=U.cx+hw;x++){let y=Math.min(U.cy,U.y1-4);if(SOLID[W.get(x,y)])continue;let c=y,f=y,g=0;
   while(c>U.y0-8&&!SOLID[W.get(x,c-1)]&&g++<60)c--;if(!SOLID[W.get(x,c-1)])continue;g=0;while(f<U.y1+8&&!SOLID[W.get(x,f+1)]&&!(W.liq(x,f+1)&15)&&g++<80)f++;
   let clear=true;for(let dx=-1;dx<=1&&clear;dx++)for(let dy=1;dy<5;dy++)if(SOLID[W.get(x+dx,Math.max(c,f-9)+dy)]){clear=false;break}if(!clear||f-c<8)continue;
-  const wet=(W.liq(x,f+1)&15)?25:0,sc=Math.abs(x-U.cx)+wet;if(sc<bs){bs=sc;best={x,c,f}}}
+  // hang it out in the open, well clear of the walls on both sides and down the whole length of its stem
+  const by=Math.max(c+1,f-9);let cl=8,cr=8;for(let y=by;y<by+5;y++){for(let k=1;k<=8;k++){if(SOLID[W.get(x-k,y)]){cl=Math.min(cl,k-1);break}}for(let k=1;k<=8;k++){if(SOLID[W.get(x+k,y)]){cr=Math.min(cr,k-1);break}}}
+  let tight=0;for(let y=c;y<by;y++){if(SOLID[W.get(x-1,y)]||SOLID[W.get(x+1,y)])tight++;if(W.get(x,y))tight+=3}
+  const wet=(W.liq(x,f+1)&15)?25:0,sc=Math.abs(x-U.cx)*.5+Math.max(0,6-cl)*6+Math.max(0,6-cr)*6+tight*3+wet;if(sc<bs){bs=sc;best={x,c,f}}}
  if(!best){U.heart={x:U.cx,y:U.y0+2,by:U.y0+3,hp:MOB.ug_heart.hp,dead:0};return}
- U.heart={x:best.x,y:best.c,by:Math.max(best.c+1,best.f-9),hp:MOB.ug_heart.hp,dead:0}}
+ U.heart={x:best.x,y:best.c,by:Math.max(best.c+1,best.f-9),hp:MOB.ug_heart.hp,dead:0,v:2}}
 function heartFor(U){return G.mobs.find(m=>m.type==='ug_heart'&&!m.dead&&m.hall===U)}
 function manageHearts(W){if(G.tick%30)return;
- for(const q of players()){const U=ugAt(W,T(q.x+6),T(q.y+20),14);if(!U||U.lair)continue;if(!U.heart)placeHeart(W,U);const H=U.heart;if(H.dead||heartFor(U))continue;
+ for(const q of players()){const U=ugAt(W,T(q.x+6),T(q.y+20),14);if(!U||U.lair)continue;if(!U.heart||(U.heart.v!==2&&!U.heart.dead&&U.heart.hp>=MOB.ug_heart.hp&&!heartFor(U)))placeHeart(W,U);const H=U.heart;if(H.dead||heartFor(U))continue;
   if(Math.hypot(H.x*TS-q.x,(H.by||H.y)*TS-q.y)>90*TS)continue;
   const d=MOB.ug_heart,by=H.by||H.y+1,m=spawnMob('ug_heart',H.x*TS+8-d.w/2,by*TS+6);m.hall=U;m.ax=m.x;m.ay=m.y;m.stalk=(by-H.y)*TS+6;m.hp=H.hp;m.fl=U.fl||0;m.gc=UGFLAV[m.fl].g;m.face=1;m.aggro=false}}
 
 const nearHeart=(m,q)=>{const U=m.hall;if(U&&q.x>=(U.x0-8)*TS&&q.x<=(U.x1+8)*TS&&q.y>=(U.y0-8)*TS&&q.y<=(U.y1+8)*TS)return true;return Math.hypot(q.x-m.x,q.y-m.y)<45*TS};
 function heartAI(m,p,W){m.x=m.ax;m.y=m.ay;m.vx=m.vy=0;m.face=1;if(m.inv>0)m.inv--;
+ // keep its stem reaching right up to the ceiling above it
+ if(m.stalk==null||m.t%30===0){const cx=Math.floor((m.x+m.w/2)/TS);let y=Math.floor(m.ay/TS)-1,g=0;while(y>0&&!SOLID[W.get(cx,y)]&&g++<100)y--;m.stalk=Math.max(10,m.ay-(y+1)*TS+2)}
  if(m.dieT)return dying(m,W);
  const near=players().filter(q=>nearHeart(m,q));
  // flames licking at it from the ceiling count as fire too
@@ -89,7 +104,7 @@ function strike(m,d,kind){m.hp-=d;if(m.hall&&m.hall.heart)m.hall.heart.hp=Math.m
  if(!m.fight){m.fight=1;m.aggro=true;m.sT=30;m.eT=120;if(!m.woke){m.woke=1;msg('The Undergrowth Heart shudders awake. The hall turns on you!','#ffb070')}}
  if(m.hp<=0)startDeath(m)}
 function startDeath(m){const W=G.world;m.hp=0;m.dieT=1;m.inv=9999;m.fight=0;m.dieKind=m.lastKind==='fire'||m.lastKind==='burn'?'ash':'wither';if(m.dieKind!=='ash')m.burn=0;
- msg(m.dieKind==='ash'?'The Undergrowth Heart burns to ash. The hall\'s light begins to die.':'The Undergrowth Heart withers and draws up into the ceiling. The hall\'s light begins to die.','#ffd0a0');
+ msg(m.dieKind==='ash'?'The Undergrowth Heart burns to ash. The hall\'s light begins to die.':'The Undergrowth Heart withers and tears loose from its stem. The hall\'s light begins to die.','#ffd0a0');
  sfx('groan');G.shake=20;const U=m.hall;if(U){if(U.heart){U.heart.dead=1;U.heart.hp=0}U.dead=1;
   for(const o of G.mobs)if(o!==m&&!o.dead&&UGLIFE.has(o.type)&&o.x>=(U.x0-4)*TS&&o.x<=(U.x1+4)*TS&&o.y>=(U.y0-4)*TS&&o.y<=(U.y1+4)*TS){o.wither=40+Math.floor(Math.random()*260);o.aggro=false}}
  G.stats.uhearts=(G.stats.uhearts||0)+1;
@@ -99,7 +114,13 @@ function startDeath(m){const W=G.world;m.hp=0;m.dieT=1;m.inv=9999;m.fight=0;m.di
 function dying(m,W){m.dieT++;m.dark=m.dieT>30;const cx=m.x+m.w/2,cy=m.y+m.h/2;
  if(m.dieKind==='ash'){if(m.dieT<80&&m.dieT%2===0)G.parts.push({x:m.x+Math.random()*m.w,y:m.y+Math.random()*m.h,vx:(Math.random()-.5)*.5,vy:-.8,c:Math.random()<.5?'#ff8a2a':'#ffd060',life:18,g:-.02});
   if(m.dieT>50&&m.dieT%2===0)for(let i=0;i<2;i++)G.parts.push({x:m.x+Math.random()*m.w,y:m.y+m.h*(1-Math.min(1,(m.dieT-50)/90))*Math.random(),vx:(Math.random()-.5)*.4,vy:.3+Math.random()*.5,c:Math.random()<.5?'#3a3634':'#8a8480',life:70,g:.03})}
- else if(m.dieT%5===0)G.parts.push({x:cx+(Math.random()-.5)*m.w*(1-m.dieT/150),y:cy,vx:0,vy:.5,c:'#6a6458',life:40,g:.04});
+ else{// it withers on its stem, tears loose, falls and smashes on the ground
+  if(m.dieT<70){if(m.dieT%6===0)G.parts.push({x:cx+(Math.random()-.5)*m.w*.8,y:cy,vx:0,vy:.4,c:'#6a6458',life:40,g:.04})}
+  else if(!m.landed){if(m.dieT===70){m.fallV=0;m.dropY=0;sfx('break',1)}m.fallV=Math.min(12,m.fallV+.35);m.dropY+=m.fallV;
+   const bx=Math.floor(cx/TS),by=Math.floor((m.ay+m.h+m.dropY)/TS);
+   if(SOLID[W.get(bx,by)]||SOLID[W.get(bx-1,by)]||SOLID[W.get(bx+1,by)]||(W.liq(bx,by)&15)||m.dieT>500){m.landed=m.dieT;m.dropY=by*TS-m.ay-m.h;sfx('break');sfx('groan');G.shake=Math.max(G.shake||0,12);
+    const gy=m.ay+m.h+m.dropY-6;for(let i=0;i<44;i++)G.parts.push({x:cx+(Math.random()-.5)*m.w,y:gy-Math.random()*m.h*.6,vx:(Math.random()-.5)*4,vy:-1-Math.random()*3.5,c:['#4e4a44','#6a665e','#7a766c','#3a3632'][i%4],life:50+Math.random()*30,g:.2})}}
+  if(m.landed&&m.dieT>m.landed+45)m.dead=1;return true}
  if(m.dieT>=150){m.dead=1}return true}
 
 // ---------------- the Seekers and the Enforcers ----------------
@@ -140,12 +161,19 @@ const prevDie=G.ugDie;G.ugDie=m=>{if(prevDie)prevDie(m);if(m.type==='enforcer'&&
 // ---------------- withering ----------------
 const QUEUE=new Map();
 function witherHalls(W){for(const U of W.under||[]){if(!U.dead||U.withered)continue;let q=QUEUE.get(U);
-  if(!q){const cells=[],hx=U.heart?U.heart.x:U.cx,hy=U.heart?U.heart.y:U.cy;for(let y=Math.max(0,U.y0-4);y<=Math.min(W.h-1,U.y1+4);y++)for(let x=Math.max(0,U.x0-4);x<=Math.min(W.w-1,U.x1+4);x++){const id=W.fg[y*W.w+x];if(WITHER[id])cells.push([x,y,Math.hypot(x-hx,y-hy)+Math.random()*6])}
+  if(!q){const cells=[],got=new Set(),hx=U.heart?U.heart.x:U.cx,hy=U.heart?(U.heart.by||U.heart.y):U.cy;const add=(x,y)=>{const i=y*W.w+x;if(got.has(i)||!WITHER[W.fg[i]])return;got.add(i);cells.push([x,y,Math.hypot(x-hx,y-hy)+Math.random()*6])};
+   for(let y=Math.max(0,U.y0-4);y<=Math.min(W.h-1,U.y1+4);y++)for(let x=Math.max(0,U.x0-4);x<=Math.min(W.w-1,U.x1+4);x++)add(x,y);
+   // and on out along the tunnels and side caves that lead into the hall, as far as the Undergrowth reaches
+   {const live=(W.under||[]).filter(o=>o!==U&&!o.dead),seen=new Uint8Array(W.w*W.h),Q=[hy*W.w+hx];seen[Q[0]]=1;let n=0;
+    while(Q.length&&n<90000){const i=Q.pop(),x=i%W.w,y=(i/W.w)|0;n++;
+     for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<1||Y<1||X>=W.w-1||Y>=W.h-1)continue;const j=Y*W.w+X;if(seen[j])continue;seen[j]=1;const id=W.fg[j];
+      if(WITHER[id])add(X,Y);if(SOLID[id])continue;
+      if(X<U.x0-70||X>U.x1+70||Y<U.y0-50||Y>U.y1+50)continue;if(live.some(o=>X>=o.x0-2&&X<=o.x1+2&&Y>=o.y0-2&&Y<=o.y1+2))continue;Q.push(j)}}}
    cells.sort((a,b)=>a[2]-b[2]);q={cells,i:0,n:Math.max(1,Math.ceil(cells.length/(60*14)))};QUEUE.set(U,q)}
-  for(let k=0;k<q.n&&q.i<q.cells.length;k++,q.i++){const[x,y]=q.cells[q.i],id=W.get(x,y);if(WITHER[id])W.set(x,y,WITHER[id])}
+  for(let k=0;k<q.n&&q.i<q.cells.length;k++,q.i++){const[x,y]=q.cells[q.i],id=W.get(x,y);if(WITHER[id])W.swap(x,y,WITHER[id])}
   if(q.i>=q.cells.length){U.withered=1;QUEUE.delete(U)}}}
 function witherBarrier(W){const b=W.ugb;if(!b||!b.dying||b.dead)return;
- for(let j=0;j<6;j++){for(const s of b.k?[-1,1]:[1]){const x=b.x0+s*b.k;if(x<0||x>=W.w)continue;for(let y=b.y-12;y<=b.y+5;y++){const id=W.get(x,y);if(id===BID.barrier_roots)W.set(x,y,BID.withered_roots);else if(WITHER[id])W.set(x,y,WITHER[id])}}b.k++}
+ for(let j=0;j<6;j++){for(const s of b.k?[-1,1]:[1]){const x=b.x0+s*b.k;if(x<0||x>=W.w)continue;for(let y=b.y-12;y<=b.y+5;y++){const id=W.get(x,y);if(isRoots(id))W.set(x,y,BID.withered_roots);else if(WITHER[id])W.swap(x,y,WITHER[id])}}b.k++}
  if(b.x0-b.k<0&&b.x0+b.k>=W.w){b.dead=1;b.dying=0;msg('The Undergrowth Barrier has withered. Its dead roots can be broken now: the slate depths lie open.','#ffe0a0');sfx('groan')}}
 // while the barrier lives, anyone who comes down to it is met by a swarm
 function barrierSpawns(W){const b=W.ugb;if(!b||b.dead||G.tick%70)return;
@@ -165,17 +193,25 @@ G.zoneName=(tx,ty)=>{const W=G.world;if(!W||W.obio)return null;if(inBand(W,ty))r
 
 export function heartTick(host){const W=G.world;if(!W||W.obio||W.dim==='ocean')return;
  if(!W.ugb&&W.layers&&W.layers.slate&&host)carveBarrier(W);
+ if(W.ugb&&!W.ugb.th&&host)rethemeBarrier(W);
  if(host){manageHearts(W);barrierSpawns(W);witherHalls(W);witherBarrier(W)}
  bossBar()}
 
 // ---------------- drawing ----------------
 const R=(ctx,c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
 function drawHeart(ctx,m,c,w,h){const t=m.t,g=m.gc||'#ff9a3a',dk=m.dieT||0,ash=m.dieKind==='ash',wi=m.dieKind==='wither';
- const col=(a,dead)=>c(dk&&dead?dead:a);const dead=k=>dk>0?Math.min(1,dk/(ash?90:120)):0,dd=dead();
+ const col=(a,dead)=>c(dk&&dead?dead:a);const dead=k=>dk>0?Math.min(1,dk/(ash?90:70)):0,dd=dead();
  // the stalk of roots it hangs from
- const st=m.stalk||22;for(let k=0;k<3;k++){for(let y=-st;y<8;y+=2){const x=-6+k*5+Math.round(Math.sin(y*.18+k*2+t*.02)*1.5);R(ctx,col(k%2?'#5a3e22':'#3e2a18','#3a3632'),x,y,3,2)}}
+ // the stem it hangs from, all the way up to the ceiling: a thick twisted core of roots wound with thinner strands, a
+ // pulse of light running down it now and then
+ const st=m.stalk||22,sCore=col('#3a2616','#34302c'),sMid=col('#5a3e22','#4a4640'),sHi=col('#7a5632','#5a5650');
+ for(let y=-st;y<10;y+=2){const sw=Math.round(Math.sin(y*.06+t*.015)*1.5),wd=y>-10?8:6;R(ctx,sCore,-wd/2+sw,y,wd,2);R(ctx,sMid,-wd/2+sw+1,y,2,2);if(((y>>1)&3)===0)R(ctx,sHi,sw+1,y,1,2)}
+ for(let k=0;k<2;k++)for(let y=-st;y<8;y+=2){const sw=Math.round(Math.sin(y*.06+t*.015)*1.5),x=sw+Math.round(Math.sin(y*.21+k*Math.PI+t*.02)*4)-1;R(ctx,k?sMid:sCore,x,y,2,2)}
+ if(!dk){const pl=((t*2)%(st+120))-st;if(pl<8){ctx.globalAlpha=.8;R(ctx,c(g),-1+Math.round(Math.sin(pl*.06+t*.015)*1.5),pl,3,5);ctx.globalAlpha=1}}
+ // where it meets the ceiling, a knot of roots spreads into the rock
+ for(const[x,w]of[[-10,20],[-7,14],[-4,8]])R(ctx,sCore,x,-st+(w===20?0:w===14?2:4),w,2);
  ctx.save();const pulse=1+(m.fight?.07:.04)*Math.sin(t*(m.fight?.16:.07));let sc=pulse,oy=0;
- if(wi){sc*=1-dd*.75;oy=-dd*(h*.5+st*.6)}if(ash&&dd>.55){ctx.globalAlpha=Math.max(0,1-(dd-.55)/.45)}
+ if(wi){sc*=1-Math.min(1,dk/70)*.15;oy=m.dropY||0;if(m.landed){ctx.restore();return}}if(ash&&dd>.55){ctx.globalAlpha=Math.max(0,1-(dd-.55)/.45)}
  ctx.translate(0,h*.5+oy);ctx.scale(sc*1.4,sc*1.4);
  const husk=col('#3a2616',ash?'#1e1c1a':'#4e4a44'),mid=col('#5e3e22',ash?'#2a2826':'#6a665e'),lite=col('#7e5632',ash?'#3a3632':'#7a766c');
  // husk: a rounded seed of overlapping plates

@@ -203,7 +203,9 @@ export function ugTick(host,view){const W=G.world;if(!W)return;G.ugView=view;
 // ---------------- light ----------------
 // glowing creatures and fires light up the dark around them
 export function ugLights(L,rx,ry,rw,rh){const W=G.world;const put=(X,Y,v,R)=>{const qx=T(X)-rx,qy=T(Y)-ry,I=Math.ceil(R);for(let dy=-I;dy<=I;dy++)for(let dx=-I;dx<=I;dx++){const x=qx+dx,y=qy+dy;if(x<0||y<0||x>=rw||y>=rh)continue;const u=v*(1-Math.hypot(dx,dy)/R);if(u>L[y*rw+x])L[y*rw+x]=u}};
- for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,(m.type==='lantern_fly'?.62:m.type==='ug_heart'?.85:.5)*((m.fl&&UGFLAV[m.fl].dim)||1),m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:m.type==='ug_heart'?8:4)}
+ for(const m of G.mobs){if(m.dead)continue;if(m.burn)put(m.x+m.w/2,m.y+m.h/2,.75,6);else if(m.d.glow&&!m.dark&&!(m.flee&&m.fade<.5))put(m.x+m.w/2,m.y+m.h/2,(m.type==='lantern_fly'?.62:m.type==='ug_heart'?.85:.5)*((m.fl&&UGFLAV[m.fl].dim)||1),m.type==='lantern_fly'?5.5:m.type==='trap_jaw'?3.5:m.type==='ug_heart'?8:4);
+  // the Heart's stem glows faintly all the way up to the ceiling
+  if(m.type==='ug_heart'&&!m.dark&&m.stalk)for(let s=40;s<m.stalk;s+=48)put(m.x+m.w/2,m.y-s,.32*((m.fl&&UGFLAV[m.fl].dim)||1),2.2)}
  for(const[i]of G.fires){const x=i%W.w,y=(i/W.w)|0;if(x<rx-6||y<ry-6||x>rx+rw+6||y>ry+rh+6)continue;put(x*TS+8,y*TS+8,.95,6)}
  const p=G.player;if(p&&p.burn)put(p.x+6,p.y+20,.8,6)}
 

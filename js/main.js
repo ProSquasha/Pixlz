@@ -5,7 +5,7 @@ import {World,dbGet,dbPut,dbDel,saveAsync} from './world.js';
 import {generate,SIZES,BIONAME} from './worldgen.js';
 import {generateOcean,OBIO} from './ogen.js';
 import {oceanTick} from './ocean.js';
-import {seasonTick,seasonSkip,setSeason,seasonNotes,SEASONS} from './seasons.js';
+import {seasonTick,seasonSkip,setSeason,seasonNotes,seasonInfo,SEASONS} from './seasons.js';
 import {diveTick,diveLights,useFlare} from './diving.js';
 import {startArrival,startReturn,cineTick,drawCine,cineActive,skipCine} from './voyage.js';
 import {shipsTick,shipClick,weldAt,anchoredRepair,shipsSave,shipsLoad,takeShip,putShip,shipLights} from './ships.js';
@@ -209,7 +209,7 @@ function findItem(q){q=q.trim().toLowerCase();if(!q)return null;const u=q.replac
 function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(/^\/+/,'').split(/\s+/),c=(parts.shift()||'').toLowerCase();
  // /kill and /help work for everyone; the rest need the playtest cheat code
  if(c==='kill'){if(!p.dead)killPlayer('You gave up and respawned');return}
- if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
+ if(c==='help'){msg((G.cheats?'Commands: /kill, /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>, /season [spring|summer|fall|winter] [day 1-10]':'Commands: /kill (respawn if you are stuck)')+(NET.on?', /tp <player> <player>':''),'#9fe0ff');return}
  // co-op: /tp <who> <to whom>, by name (or "me")
   if(c==='tp'){if(!NET.on){msg('/tp works in co-op: /tp <player> <player>','#f88');return}const all=players();
   const who=q=>{q=(q||'').toLowerCase();if(!q)return null;if(q==='me')return all[0];return all.find(o=>(o.name||'').toLowerCase()===q)||all.find(o=>(o.name||'').toLowerCase().startsWith(q))||null};
@@ -223,13 +223,13 @@ function runCmd(v){const p=G.player;if(!v||v==='/')return;const parts=v.replace(
  else if(c==='fullbright'){const a=(parts[0]||'').toLowerCase(),on=a==='true'||a==='on'||(a===''&&!G.fullbright);G.fullbright=on;msg(on?'Fullbright on: everything is lit':'Fullbright off','#9fe0ff')}
  else if(c==='find')findBiome(parts.join(' '));
  else if(c==='dimension'||c==='dim'){const t=(parts[0]||'').toLowerCase();if(t!=='ocean'&&t!=='overworld'&&t!=='shore'){msg('Usage: /dimension <ocean|overworld>','#f88');return}const to=t==='ocean'?'ocean':'overworld';if((G.world.dim||'overworld')===to){msg('You are already there','#9fe0ff');return}travel(to,-1)}
- else if(c==='season'){if(!setSeason(parts[0]))msg('Usage: /season '+SEASONS.join('|'),'#f88')}
+ else if(c==='season'){if(!parts[0]){msg('It is '+seasonInfo()+'. Usage: /season <'+SEASONS.join('|')+'> [day 1-10]','#cfe8ff')}else if(!setSeason(parts[0],parts[1]))msg('Usage: /season <'+SEASONS.join('|')+'> [day 1-10]','#f88')}
  else if(c==='day'||c==='night'){G.time=c==='day'?.25:.75;msg(c==='day'?'Time set to midday':'Time set to midnight','#9fe0ff')}
  else if(c==='weather'){const a=parts.join(' ').toLowerCase().replace(/\s+/g,'');const T={clear:0,sunny:0,none:0,off:0,light:1,lightrain:1,rain:1,lightsnow:1,snow:1,drizzle:1,heavy:2,heavyrain:2,downpour:2,snowstorm:2,heavysnow:2,storm:3,thunder:3,thunderstorm:3,blizzard:3,sandstorm:4,sand:4,duststorm:4}[a];
   if(T===undefined){msg('Weather: clear, rain, heavy rain, storm, sandstorm (snow, snowstorm and blizzard in cold places)','#f88');return}
   if(T===4){G.setDesertWeather(3,360);msg('Weather set: Sandstorm (in deserts)','#9fe0ff');return}
   loadWeather({type:T,timer:60*60*6,dir:WX.dir,dt:[0,1,1,2][T],dtimer:60*60*6});const cold=isCold(G.world.biome[Math.floor((p.x+6)/16)]),nm=T?['','Light rain','Heavy rain','Thunderstorm'][T]+(cold?` (${['','light snow','a snowstorm','a blizzard'][T]} here)`:''):'Clear skies';msg(`Weather set: ${nm}`,'#9fe0ff')}
- else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>','#9fe0ff');
+ else if(c==='help')msg('Commands: /give <item> <amount>, /fly, /noclip, /fullbright <true|false>, /find <biome>, /day, /night, /weather <clear|rain|heavy rain|storm|sandstorm>, /season [spring|summer|fall|winter] [day 1-10]','#9fe0ff');
  else msg(`Unknown command: /${c}`,'#f88')}
 // /find <biome>: off to the nearest stretch of that biome; already in one, the next nearest. /find shore swaps between the two coasts
 function findBiome(q){const p=G.player,W=G.world,n=(q||'').toLowerCase().trim();if(!n){msg('Usage: /find <biome>','#f88');return}const px=Math.floor((p.x+p.w/2)/16);

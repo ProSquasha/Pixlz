@@ -289,7 +289,7 @@ function drawBall(ctx,q){const k=(q.gun||'').replace('hyper_',''),sz=k==='blunde
  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(a);const gs=L+10;ctx.drawImage(BALLG,-gs*.65,-gs/2,gs,gs);
  ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-L,0);ctx.quadraticCurveTo(-L*.35,-r,0,-r);ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);ctx.quadraticCurveTo(-L*.35,r,-L,0);ctx.fill();
  ctx.fillStyle='#fff6b0';ctx.beginPath();ctx.moveTo(-L*.45,0);ctx.quadraticCurveTo(-L*.15,-r*.55,0,-r*.55);ctx.arc(0,0,r*.55,-Math.PI/2,Math.PI/2);ctx.quadraticCurveTo(-L*.15,r*.55,-L*.45,0);ctx.fill();ctx.restore()}
-function drawMob(ctx,m){const T=m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].mobT;if(!T||(m.v>0&&m.d.fish)){drawMobRaw(ctx,m);return}
+function drawMob(ctx,m){const T=m.fl&&UGFLAV[m.fl]&&UGFLAV[m.fl].mobT;if(!T||(m.v>0&&m.d.fish)||m.d.heart){drawMobRaw(ctx,m);return}
  const S=Math.ceil(Math.max(m.w,m.h)*2+90);if(MOBC.width<S){MOBC.width=MOBC.height=MOBM.width=MOBM.height=S}MOBX.setTransform(1,0,0,1,0,0);MOBX.clearRect(0,0,S,S);MOBX.imageSmoothingEnabled=false;
  const ox=m.x+m.w/2-S/2,oy=m.y+m.h/2-S/2;MOBX.setTransform(1,0,0,1,-ox,-oy);drawMobRaw(MOBX,m);MOBX.setTransform(1,0,0,1,0,0);
  if(T.shade){MOBX.globalCompositeOperation='source-atop';MOBX.fillStyle=T.shade;MOBX.fillRect(0,0,S,S)}

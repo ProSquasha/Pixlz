@@ -23,13 +23,13 @@ function heatNear(W,x,y){for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){cons
 
 export function freezeTick(host){const W=G.world;if(!host||!W||W.obio)return;
  if(!W.packedGen){const n=packedVeins(W);if(n)resetChunks()}
- if(G.tick%60!==31)return;const F=W.frozen||(W.frozen=new Set()),M=W.melt||(W.melt={});const done=new Set();
+ const inst=G.freezeInstant;if(G.tick%60!==31&&!inst)return;G.freezeInstant=0;const pr=inst?1:.25;const F=W.frozen||(W.frozen=new Set()),M=W.melt||(W.melt={});const done=new Set();
  for(const q of players()){const cx=Math.floor(q.x/TS),cy=Math.floor(q.y/TS);
   // the surface of lakes: freeze in the cold, thaw when it passes
-  for(let x=Math.max(2,cx-70);x<Math.min(W.w-2,cx+70);x++){if(done.has(x))continue;done.add(x);const b=W.biome[x];if(b===0||b===3||b===5)continue;
+  for(let x=Math.max(2,cx-(inst?160:70));x<Math.min(W.w-2,cx+(inst?160:70));x++){if(done.has(x))continue;done.add(x);const b=W.biome[x];if(b===0||b===3||b===5)continue;
    const c=cold(b);for(let y=Math.max(1,W.surf[x]-30);y<Math.min(W.h-1,W.surf[x]+12);y++){const i=y*W.w+x,v=W.lq[i];
-    if(c&&(v&15)>=6&&!(v&(LAVA|SLUSH))&&!W.fg[i]&&!W.fg[i-W.w]&&!(W.lq[i-W.w]&15)&&W.skyH[x]>y){if(Math.random()<.25){W.lq[i]=0;W.set(x,y,BID.ice);F.add(i)}break}
-    if(!c&&F.has(i)){if(W.fg[i]!==BID.ice){F.delete(i);continue}if(Math.random()<.25){W.set(x,y,0);W.lq[i]=8;W.qL(i);W.wake(x,y);if(G.netLq)G.netLq(i);F.delete(i)}}}}
+    if(c&&(v&15)>=6&&!(v&(LAVA|SLUSH))&&!W.fg[i]&&!W.fg[i-W.w]&&!(W.lq[i-W.w]&15)&&W.skyH[x]>y){if(Math.random()<pr){W.lq[i]=0;W.set(x,y,BID.ice);F.add(i)}break}
+    if(!c&&F.has(i)){if(W.fg[i]!==BID.ice){F.delete(i);continue}if(Math.random()<pr){W.set(x,y,0);W.lq[i]=8;W.qL(i);W.wake(x,y);if(G.netLq)G.netLq(i);F.delete(i)}}}}
   // slush only keeps in the cold; elsewhere it melts into water. Ice and packed ice melt beside a fire or a lit furnace
   for(let y=Math.max(1,cy-30);y<Math.min(W.h-1,cy+30);y++)for(let x=Math.max(1,cx-50);x<Math.min(W.w-1,cx+50);x++){const i=y*W.w+x,v=W.lq[i],id=W.fg[i];
    if(v&SLUSH){const b=W.biome[x],keeps=(cold(b)&&y<W.surf[x]+20)||(COLDLAND(b)&&y<W.surf[x]+120);if(!keeps&&Math.random()<.12){W.lq[i]=v&15;W.qL(i);if(G.netLq)G.netLq(i)}continue}

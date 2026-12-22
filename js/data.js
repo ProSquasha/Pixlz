@@ -325,6 +325,8 @@ D('cobweb',{n:'Cobweb',solid:false,h:.05,tr:1,web:1,noItem:1,drop:'string',dropC
 D('barrier_roots',{n:'Barrier Roots',h:999,p:99,light:.2,tint:'#ff9a3a',noItem:1,deny:'Your wrists ache, the roots are too dense.',tx:['broots',0]});
 // packed ice: denser and bluer than ice; it cools the air around it, and in the heat it slowly melts back to ice
 D('packed_ice',{n:'Packed Ice',h:.8,p:1,tr:.35,tx:['ice','#6aa2e0','#5288cc','#a4ccf2']});
+// the barrier glows the colour of the Undergrowth above it
+for(const f of UGFLAV)if(f.k&&f.k!=='heart')D('barrier_roots_'+f.k,{n:'Barrier Roots',h:999,p:99,light:.2,tint:f.g,noItem:1,base:'barrier_roots',deny:'Your wrists ache, the roots are too dense.',tx:['broots',0,f.g]});
 D('withered_roots',{n:'Withered Roots',h:1.4,tool:'axe',noItem:1,drop:'plant_fiber',dropN:[1,2],tx:['broots',1]});
 // when an Undergrowth Heart dies its whole hall withers: every living plant there turns to a grey, lightless twin
 export const WITHER=new Uint16Array(1024);

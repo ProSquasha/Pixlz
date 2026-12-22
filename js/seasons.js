@@ -39,8 +39,15 @@ export function seasonTick(){const S=cal();S.calT+=1/DAY;if(G.tick%10)return;con
 export function seasonSkip(ticks){cal().calT+=ticks/DAY}
 
 // /season <name>: jump to that season, already fully settled in
-export function setSeason(name){const i=SEASONS.indexOf((name||'').toLowerCase());if(i<0)return false;const S=cal(),year=Math.floor(S.calT/(SEASON_DAYS*4));
- S.calT=year*SEASON_DAYS*4+i*SEASON_DAYS+FADE+.01;S.snowC=i===3?1:i===0?.6:0;msg(`It is now ${SNAME[i]}`,'#cfe8ff');return true}
+// /season <name> jumps into the heart of that season, with its look already in place: spring's leaves back and snow
+// gone, fall in full colour, winter snowed in and its lakes frozen. /season <name> <day> goes to an exact day instead
+const HEART=[4,3,6,3];
+export function setSeason(name,day){const i=SEASONS.indexOf((name||'').toLowerCase());if(i<0)return false;const S=cal(),year=Math.floor(S.calT/(SEASON_DAYS*4));
+ let d=day==null||day===''?HEART[i]:Math.round(+day);if(!(d>=1&&d<=SEASON_DAYS))return false;
+ S.calT=year*SEASON_DAYS*4+i*SEASON_DAYS+(d===1?.99:d-1+.5);
+ S.snowC=i===3?1:i===0?Math.max(0,1-(d-1)/2.5)*.8:0;G.freezeInstant=1;lastS=i;
+ msg(`It is now ${SNAME[i]}, day ${d}`,'#cfe8ff');return true}
+export function seasonInfo(){const q=season();return`${SNAME[q.s]}, day ${q.day} of ${SEASON_DAYS} (year ${q.year+1})`}
 
 // a note when a new season begins
 let lastS=-1;export function seasonNotes(){const q=season();if(lastS<0){lastS=q.s;return}if(q.s!==lastS){lastS=q.s;msg({spring:'Spring arrives: the thaw begins',summer:'Summer arrives: long, hot days ahead',fall:'Fall arrives: the leaves are turning',winter:'Winter arrives: stock up, the cold is coming'}[q.name],'#e8d8a8')}}

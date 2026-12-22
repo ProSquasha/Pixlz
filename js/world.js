@@ -19,6 +19,8 @@ export class World{
   // sky islands sit above skyZ: sunlight below that height ignores them, so they never shade the land
   let y2=this.skyZ;while(y2<this.h&&!OPAQUE[fg[y2*w+x]])y2++;this.skyH2[x]=y2}
  computeSky(){for(let x=0;x<this.w;x++)this.updateSky(x)}
+ // swap a block for a twin of the same shape (a plant for its withered self) without re-checking what holds it up
+ swap(x,y,id){if(!this.inb(x,y))return;const i=y*this.w+x,old=this.fg[i];if(old===id)return;this.fg[i]=id;this.markDirty(x,y);if(this.onSet)this.onSet(i);if(OPAQUE[old]!==OPAQUE[id])this.updateSky(x)}
  set(x,y,id){if(!this.inb(x,y))return;const i=y*this.w+x,old=this.fg[i];if(old===id)return;this.fg[i]=id;this.markDirty(x,y);if(this.onSet)this.onSet(i);
   if(OPAQUE[old]!==OPAQUE[id])this.updateSky(x);this.wake(x,y);
   if(id&&SOLID[id]&&!WETOK[id])this.lq[i]=0;
