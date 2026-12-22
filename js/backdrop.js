@@ -4,6 +4,7 @@
 import {makeNoise,clamp,hash2} from './util.js';
 import {G} from './entities.js';
 import {WX} from './weather.js';
+import {seasonLook,snowCover} from './seasonfx.js';
 const PN=makeNoise(4242);
 let cv=null,c=null;const LY=[[],[]];
 let cur=-1,prev=-1,fade=1;
@@ -46,6 +47,7 @@ function feature(t,x,y,s,dark,lite,k){const S=v=>Math.max(1,Math.round(v*s));
  case'dead':R(dark,x,y-3,1,3);R(dark,x-2,y-2,2,1);R(dark,x+1,y-3,2,1);break;
  case'canopy':{const th=S(10+k*6),r=S(4+k*2);R(dark,x,y-th,S(1.5),th);for(let j=-Math.round(r*.6);j<=Math.round(r*.6);j++){const w=Math.round(Math.sqrt(r*r-(j/.6)*(j/.6)*.36)*1.7);R(dark,x-w,y-th-Math.round(r*.4)+j,w*2+1,1)}R(lite,x-r,y-th-Math.round(r*.9),Math.round(r*.9),1);break}
  case'deadtree':{const h=S(10+k*6);R(dark,x,y-h,1,h);for(let i=0;i<3;i++){const by=y-h+Math.round(h*(.15+i*.22)),d=i%2?1:-1,l=S(3-i*.6);for(let j=1;j<=l;j++)R(dark,x+d*j,by-j,1,1)}break}
+ case'bareoak':{const r=S(3+k*2),th=S(3)+r;R(dark,x,y-th,1,th);for(let i=0;i<4;i++){const by=y-th+Math.round(r*(.1+i*.35)),d=i%2?1:-1,l=Math.max(1,r-i);for(let j=1;j<=l;j++)R(dark,x+d*j,by-j+1,1,1)}R(dark,x-1,y-th-1,3,1);if(lite!==dark)for(let i=0;i<3;i++)R(lite,x-r+i*r,y-th-1+(i%2),2,1);break}
  case'reed':{const h=S(4+k*3);R(dark,x,y-h,1,h);R('#6a4a2a',x,y-h,1,S(2));break}
  case'isle':{const w=S(10);for(let j=0;j<4;j++)R(dark,x-w+j*2,y-j,(w-j*2)*2,1);R('#6a5232',x+1,y-10,1,6);R(dark,x-2,y-11,6,1);R(dark,x-1,y-12,3,1);break}}}
 
@@ -57,14 +59,25 @@ const STARS=[];for(let i=0;i<120;i++)STARS.push([Math.random(),Math.random()*.6,
 function drawLayer(g,bio,L,bw,bh,ps,z,camx,vOff,k,day,skyLow){const set=BD[bio]||BD[1],Ly=set[L];g.clearRect(0,0,bw+2,bh+2);if(!Ly)return[0,0];const save=c;c=g;
  const dk=day*(1-WX.d*.55)+WX.flash*.4,f=.1+L*.14,a=Ly.a*k;
  const sh=camx*f*z/ps,si=Math.floor(sh),fx=sh-si,bF=bh*(.43+L*.085)-vOff/ps*(1+L*.6),base=Math.floor(bF),fy=bF-base;
- let col=hex(Ly.c);col=mixA(col,skyLow,[.42,.2,0][L]);col=mixA(col,NIGHT,clamp(1-dk,0,.82));if(WX.c>.5)col=mixA(col,GREY,(WX.c-.5)*.3);
+ // the seasons: golden in fall, snowed over in winter (once snow lies), fresh in spring; tundra greens up in summer
+ const SL=seasonLook(),temp=bio===1||bio===2||bio===7,sn=temp||bio===4?snowCover(bio):0;let col=hex(Ly.c);
+ if(temp){if(SL.turn>0)col=mixA(col,hex(bio===7?'#8a7a48':'#b49a4c'),.38*Math.min(1,SL.turn+SL.bare*.5));if(SL.q.name==='spring')col=mixA(col,hex('#9ad46e'),.18*(1-SL.bare))}
+ if(bio===4&&SL.lush>0)col=Ly.snow?mixA(col,hex('#8a9cae'),SL.lush*.5):mixA(col,hex(['#a8c08c','#8cb070','#7aa060'][L]),SL.lush*.85);
+ const snL=Ly.snow?Ly.snow+(bio===4?SL.lush*.25:0):0;
+ if(sn>0&&!Ly.snow)col=mixA(col,hex('#e6eef6'),sn*[.55,.7,.8][L]);
+ col=mixA(col,skyLow,[.42,.2,0][L]);col=mixA(col,NIGHT,clamp(1-dk,0,.82));if(WX.c>.5)col=mixA(col,GREY,(WX.c-.5)*.3);
  const fill=css(col),edge=css(mixA(col,WHITE,.12)),dark=css(mixA(col,[10,14,20],.28)),lite=css(mixA(col,WHITE,.18)),snow=css(mixA(mixA(hex('#f2f6fa'),skyLow,[.3,.12,0][L]),NIGHT,clamp(1-dk,0,.8)));
  const uOf=X=>(X-bw/2+si)*ps/z;
  for(let X=0;X<=bw+1;X++){const h=gen(Ly.g,uOf(X),L,a),top=Math.round(base-h);g.fillStyle=fill;g.fillRect(X,top,1,bh+2-top);g.fillStyle=edge;g.fillRect(X,top,1,1);
-  if(Ly.snow&&h>a*Ly.snow){g.fillStyle=snow;g.fillRect(X,top,1,Math.max(1,Math.round((h-a*Ly.snow)*.9)))}}
+  if(snL&&h>a*snL){g.fillStyle=snow;g.fillRect(X,top,1,Math.max(1,Math.round((h-a*snL)*.9)))}}
  if(Ly.f)for(const[t,dens,S0]of Ly.f){const S=S0*(1+L*.15)*ps/z,uL=uOf(-20),uR=uOf(bw+20),k0=Math.floor(uL/S),k1=Math.ceil(uR/S);
   for(let q=k0;q<=k1;q++){if(hash2(q,L*7+bio*13+t.length)>dens)continue;const u0=q*S+hash2(q,99+L)*S*.8,X=Math.round(u0*z/ps-si+bw/2),y=Math.round(base-gen(Ly.g,u0,L,a));
-   feature(t,X,y+1,[.55,.8,1.05][L]*Math.max(.7,k),dark,lite,hash2(q,7))}}
+   let ft=t,dk2=dark,lt2=lite;const hq=hash2(q,L*5+3);
+   if(temp&&(t==='oak'||t==='bush')){if(SL.bare>hq){if(t==='bush'){if(sn>hq)continue}else{ft='bareoak';dk2=css(mixA(mixA(hex('#4a3a2c'),skyLow,[.42,.2,0][L]),NIGHT,clamp(1-dk,0,.82)));lt2=sn>.3?snow:dk2}}
+    else if(SL.turn>hash2(q,L*5+4)){const P=['#c8702a','#d8a432','#a8402a'][(hash2(q,11)*3)|0];dk2=css(mixA(mixA(hex(P),skyLow,[.42,.2,0][L]),NIGHT,clamp(1-dk,0,.82)));lt2=css(mixA(hex(P),WHITE,.25))}}
+   if(t==='tuft'&&(sn>.4||(temp&&SL.q.name==='winter')))continue;
+   if(t==='pine'&&sn>.3&&temp)ft='snowpine';if(t==='snowpine'&&bio===4&&SL.lush>.5)ft='pine';
+   feature(ft,X,y+1,[.55,.8,1.05][L]*Math.max(.7,k),dk2,lt2,hash2(q,7))}}
  if(bio===7&&L===1){g.fillStyle=css(mixA(mixA(hex('#b8c4b0'),NIGHT,clamp(1-dk,0,.8)),skyLow,.3));g.globalAlpha=.35;for(let y=base-3;y<base+6;y+=2)g.fillRect(0,y,bw+2,1);g.globalAlpha=1}
  c=save;return[fx,fy]}
 

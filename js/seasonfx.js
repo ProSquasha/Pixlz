@@ -34,10 +34,10 @@ function tinted(id,v,pi){const key=id*64+v*8+pi;let c=cache.get(key);if(c)return
  for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const l=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)/150;a[i]=clamp(P[0]*l,0,255);a[i+1]=clamp(P[1]*l,0,255);a[i+2]=clamp(P[2]*l,0,255)}
  x.putImageData(d,0,0);cache.set(key,c);return c}
 // bare branches where a leaf block stood: the canopy's outline kept as a sparse tangle of twigs
-const twigs=new Map();function twig(id,v){const key=id*8+v;let c=twigs.get(key);if(c)return c;c=document.createElement('canvas');c.width=c.height=TS;const x=c.getContext('2d'),[sx,sy]=atlasXY(id,v);
+const twigs=new Map();function twig(id,v,bud){const key=id*16+v*2+(bud?1:0);let c=twigs.get(key);if(c)return c;c=document.createElement('canvas');c.width=c.height=TS;const x=c.getContext('2d'),[sx,sy]=atlasXY(id,v);
  x.drawImage(atlas,sx,sy,TS,TS,0,0,TS,TS);const d=x.getImageData(0,0,TS,TS),a=d.data;
  for(let py=0;py<TS;py++)for(let px=0;px<TS;px++){const i=(py*TS+px)*4;if(!a[i+3])continue;const h=hash2(px+v*31,py+id*7,60),line=((px+py*2+v)%5===0)||((px*2-py+v*3)%7===0);
-  if(line&&h<.75||h<.08){const dk=hash2(px,py,61)<.5;a[i]=dk?78:104;a[i+1]=dk?56:76;a[i+2]=dk?36:50;a[i+3]=255}else a[i+3]=0}
+  if(line&&h<.9){const dk=hash2(px,py,61)<.5;if(bud&&hash2(px,py,64)<.22){a[i]=128;a[i+1]=196;a[i+2]=72}else{a[i]=dk?78:104;a[i+1]=dk?56:76;a[i+2]=dk?36:50}a[i+3]=255}else a[i+3]=0}
  x.putImageData(d,0,0);twigs.set(key,c);return c}
 // a layer of snow on top of a block
 function snowCap(ctx,X,Y,tx,ty){ctx.fillStyle='#c9d6e2';ctx.fillRect(X,Y+3,TS,1);ctx.fillStyle='#f3f7fb';ctx.fillRect(X,Y,TS,3);
@@ -45,7 +45,7 @@ function snowCap(ctx,X,Y,tx,ty){ctx.fillStyle='#c9d6e2';ctx.fillRect(X,Y+3,TS,1)
 
 // what to draw for a leaf tile: null for its normal look, or a canvas (tinted or bare)
 export function leafLook(W,id,v,tx,ty){if(!DECID[id]||ty>=W.skyH[tx]+30)return null;const b=W.biome[tx];if(!TEMPERATE(b))return null;const L=seasonLook();
- const h=hash2(tx,ty,41);if(L.bare>h)return twig(id,v);if(L.turn>hash2(tx,ty,42))return tinted(id,v,(hash2(tx,ty,43)*(L.bare>0?4:3))|0);return null}
+ const h=hash2(tx,ty,41);if(L.bare>h)return twig(id,v,L.q.name==='spring');if(L.turn>hash2(tx,ty,42))return tinted(id,v,(hash2(tx,ty,43)*(L.bare>0?4:3))|0);return null}
 
 // snow lying on top of leaves open to the sky
 export function leafSnow(ctx,W,tx,ty,X,Y){const id=W.get(tx,ty-1);if(id&&(B[id].leaf||OPAQUE[id]))return;const s=snowCover(W.biome[tx]);if(s<=hash2(tx,ty,44))return;
